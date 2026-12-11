@@ -44,7 +44,7 @@ line in `catalog.js` with `status: "art"` (from Sam's sheets) or `"bible"` (from
   Example: `lab: Mina gets the STARLIGHT shield action (codex)`.
 - End of session: update STATE.md (status + Next) and add one line to docs/LOG.md. Push. Then from the studio root:
   `git add afterlight-web-MAX && git commit -m "afterlight-web-MAX: <what>" && git push` (moves the umbrella pointer).
-- Never commit renders, videos, .blend/.glb or reference images: they stay on disk (see .gitignore).
+- Never commit renders, videos or .blend/.glb: they stay on disk (see .gitignore). All PNG/JPG images live in `assets/` (Sam 12-11), see assets/README.md.
 - Quality floor: equal to or better than the approved sheets and the current lab. Never a downgrade.
 - Hand-offs between agents go in STATE.md, not only in chat.
 - Write `awaiting Sam` in the Next line when the task needs Sam (the studio runner stops on it).

@@ -12,3 +12,5 @@ node_modules/
 Thumbs.db
 # reference art lives in github.com/samrat10000/Hinterland- (afterlight/)
 refs/
+# Ep1 render frames (11 GB) stay on disk under assets/episodes/*/part*/v*/; too big for GitHub
+assets/episodes/*/part*/v*/
