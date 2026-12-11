@@ -9,7 +9,7 @@
 ============================================================ */
 const TOWN = (() => {
 const S = TK.SURF, V3 = THREE.Vector3, M4 = THREE.Matrix4;
-const T = { coll: [], floors: [], districts: [], poi: {}, lamps: [], pools: [], npcPaths: [], carLoops: [], roadsMap: [], lotsMap: [], tiles: new Map(), updaters: [], bounds: [-240, -230, 240, 230] };
+const T = { staff: [], coll: [], floors: [], districts: [], poi: {}, lamps: [], pools: [], npcPaths: [], carLoops: [], roadsMap: [], lotsMap: [], tiles: new Map(), updaters: [], bounds: [-240, -230, 240, 230] };
 const TILE = 64;
 const linC = {}; const lin = h => linC[h] || (linC[h] = TK.lin(h));
 let seed = 1977; const rnd = () => { seed = (seed*16807) % 2147483647; return (seed - 1)/2147483646; };
@@ -169,6 +169,19 @@ ATLAS.add("poster2", 96, 136, (c, w, h) => { c.fillStyle = "#efe8d8"; c.fillRect
   c.fillStyle = "#5a4a40"; c.beginPath(); c.arc(48, 56, 13, 0, 7); c.fill(); c.fillRect(32, 70, 32, 18); c.fillStyle = "#2a2a2a"; c.font = `600 9px ${TK.MONO}`; c.fillText("HAVE YOU SEEN", w/2, 102); c.fillText("THIS MAN?", w/2, 114); grime(c, w, h, .3, 7); });
 ATLAS.add("poster3", 96, 136, (c, w, h) => { c.fillStyle = "#d8e4e8"; c.fillRect(0, 0, w, h); c.fillStyle = "#2a5a8a"; c.font = `700 18px ${JPG}`; c.textAlign = "center"; c.fillText("防犯", w/2, 30); c.fillStyle = "#2a2a2a"; c.font = `600 10px ${TK.MONO}`; c.fillText("LOCK YOUR BIKE", w/2, 54);
   c.strokeStyle = "#2a5a8a"; c.lineWidth = 3; c.beginPath(); c.arc(34, 96, 14, 0, 7); c.arc(66, 96, 14, 0, 7); c.stroke(); grime(c, w, h, .25, 8); });
+ATLAS.add("departures", 384, 128, (c, w, h) => { c.fillStyle = "#121314"; c.fillRect(0, 0, w, h); c.fillStyle = "#2a2c2e"; c.fillRect(0, 0, w, 22); c.fillStyle = "#e8e4d8"; c.font = `700 13px ${JPG}`; c.textAlign = "left"; c.textBaseline = "middle";
+  c.fillText("発車", 8, 11); c.font = `600 9px ${TK.MONO}`; c.fillText("DEPARTURES", 44, 12); c.textAlign = "right"; c.fillText("TRACK", w - 8, 12);
+  const rows = [["21:04", "普通", "LOCAL", "KAIHIN", "1"], ["21:12", "快速", "RAPID", "THE CITY", "2"], ["21:31", "普通", "LOCAL", "THE YARDS", "1"], ["21:47", "普通", "LOCAL", "THE CITY", "2"]];
+  rows.forEach((r, i) => { const y = 36 + i*24; c.fillStyle = i % 2 ? "#17191a" : "#121314"; c.fillRect(0, y - 12, w, 24); c.fillStyle = r[1] === "快速" ? "#ff8a4a" : "#ffb648"; c.textAlign = "left"; c.font = `700 15px ${TK.MONO}`; c.fillText(r[0], 8, y);
+    c.font = `700 13px ${JPG}`; c.fillText(r[1], 70, y); c.font = `600 9px ${TK.MONO}`; c.fillText(r[2], 104, y + 1); c.fillStyle = "#e9e0c8"; c.font = `700 13px ${TK.MONO}`; c.fillText(r[3], 160, y); c.textAlign = "right"; c.fillStyle = "#7affa0"; c.fillText(r[4], w - 12, y); });
+  c.globalAlpha = .12; c.fillStyle = "#000"; for (let y = 0; y < h; y += 2) c.fillRect(0, y, w, 1); c.globalAlpha = 1; });
+ATLAS.add("fares", 256, 128, (c, w, h) => { c.fillStyle = "#f3f1ea"; c.fillRect(0, 0, w, h); c.fillStyle = "#1c1c1c"; c.font = `700 12px ${JPG}`; c.textAlign = "left"; c.fillText("運賃表", 8, 16); c.font = `600 8px ${TK.MONO}`; c.fillText("FARES FROM HERE", 54, 16);
+  c.strokeStyle = "#1b4a8a"; c.lineWidth = 5; c.beginPath(); c.moveTo(16, 70); c.lineTo(240, 70); c.stroke(); c.strokeStyle = "#c0332a"; c.lineWidth = 3; c.beginPath(); c.moveTo(128, 70); c.lineTo(128, 112); c.lineTo(220, 112); c.stroke();
+  const st = [[16, 70, 190], [52, 70, 160], [88, 70, 140], [128, 70, 0], [168, 70, 140], [204, 70, 190], [240, 70, 230], [174, 112, 170], [220, 112, 210]];
+  for (const [x, y, f] of st){ c.fillStyle = f ? "#fff" : "#c0332a"; c.beginPath(); c.arc(x, y, f ? 5 : 7, 0, 7); c.fill(); c.strokeStyle = "#1c1c1c"; c.lineWidth = 1.5; c.stroke(); if (f){ c.fillStyle = "#1c1c1c"; c.font = `700 10px ${TK.MONO}`; c.textAlign = "center"; c.fillText(String(f), x, y - 12); } }
+  grime(c, w, h, .2, 11); });
+ATLAS.add("lost", 96, 136, (c, w, h) => { c.fillStyle = "#f2ecd8"; c.fillRect(0, 0, w, h); c.fillStyle = "#2a2a2a"; c.font = `700 15px ${JPG}`; c.textAlign = "center"; c.fillText("お忘れ物", w/2, 24); c.font = `600 9px ${TK.MONO}`; c.fillText("LOST PROPERTY", w/2, 42); c.fillText("ASK AT THE WINDOW", w/2, 56);
+  c.strokeStyle = "#2a2a2a"; c.lineWidth = 2; c.strokeRect(26, 72, 44, 30); c.beginPath(); c.moveTo(40, 72); c.lineTo(40, 64); c.lineTo(56, 64); c.lineTo(56, 72); c.stroke(); grime(c, w, h, .3, 12); });
 ATLAS.add("platform1", 192, 64, (c, w, h) => { c.fillStyle = "#f3f1ea"; c.fillRect(0, 0, w, h); c.fillStyle = "#1b4a8a"; c.fillRect(0, 0, 54, h); c.fillStyle = "#fff"; c.font = `700 40px ${JPG}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("1", 27, h/2 + 2);
   c.fillStyle = "#1c1c1c"; c.font = `700 24px ${JPG}`; c.fillText("のりば", 122, h/2 - 6); c.font = `600 10px ${TK.MONO}`; c.fillText("PLATFORM 1", 122, h/2 + 18); });
 ATLAS.add("platform2", 192, 64, (c, w, h) => { c.fillStyle = "#f3f1ea"; c.fillRect(0, 0, w, h); c.fillStyle = "#1b4a8a"; c.fillRect(0, 0, 54, h); c.fillStyle = "#fff"; c.font = `700 40px ${JPG}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("2", 27, h/2 + 2);
@@ -889,6 +902,7 @@ function buildStation(){
   for (let k = -1; k <= 1; k += 2) for (let q = 0; q < 3; q++) fr.window(k*(5 + q*3.6), 2.2, .22, 2.4, 1.6, { lattice: q === 2, on: .02, tint: "#ffe8c4" });
   // the floor inside and the ramp to platform level
   c.geo(U1, "#b5ad9c", "", S.paving, mat(0, .02, d/2, 0, 0, 0, w - .4, .06, d - .4));
+  SURF.push({ x0: S0.x0 + .2, x1: S0.x1 - .2, z0: S0.z0 + .2, z1: S0.z1 - .2, y: flat(.17) }); // the hall floor, so feet sit on the paving
   SURF.push({ x0: -3, x1: 3, z0: S0.z0 + 7, z1: S0.z1 + .3, y: (x, z) => TK.lerp(.12, PY, clamp((z - (S0.z0 + 7))/(S0.z1 - S0.z0 - 7), 0, 1)) });
   c.geo(U1, "#a8a090", "", S.paving, mat(0, (PY - .12)/2 - .05, d - 4.5, 0, -Math.atan2(PY - .12, 9), 0, 6, .12, 9.1));
   // ticket gates, the window, benches, the kiosk inside; warm light all night
@@ -897,7 +911,24 @@ function buildStation(){
   bench(-12, 6 + S0.z0, 0, 2.4); bench(12, 6 + S0.z0, 0, 2.4); bench(-12, 3 + S0.z0, Math.PI, 2.4);
   c.geo(U1, "#1e5a3a", "", S.paint, mat(10, 1.1, 10.2, 0, 0, 0, 3, 2.2, 1.4)); c.sign("kiosk", 10, 2.4, 9.47, 2.8, .7, Math.PI); c.win(10, 1.35, 9.48, 2.6, 1.0, .02, "#fff2d8", .05, Math.PI);
   for (let x = -14; x <= 14; x += 4) c.lampG(U1, mat(x, h - .1, d/2, 0, 0, 0, .8, .05, .25), "#fff6e6");
-  T.lamps.push({ x: c.pt(0, 3, 4), col: "#ffe8c8", r: 16 });
+  T.lamps.push({ x: c.pt(0, 3, 4), col: "#ffe8c8", r: 16 }); { const hp = c.pt(0, 0, 2.4); T.poi.hall = { x: hp.x, z: hp.z }; }
+  // Version 5: the hall dressed for use. Departure board over the gates, ticket machines and the fare chart on the west wall,
+  // a row of seats on the east wall, the clock, posters, bins, the yellow guide line, and the people who work here
+  c.geo(U1, "#1c1d1e", "m", S.metal, mat(0, 3.45, 5.05, 0, 0, 0, 3.9, 1.3, .14)); c.sign("departures", 0, 3.45, 4.97, 3.7, 1.18, Math.PI); c.sign("departures", 0, 3.45, 5.13, 3.7, 1.18);
+  for (const sx of [-1.6, 1.6]) c.geo(U1, "#2a2a2a", "m", S.metal, mat(sx, 4.15, 5.05, 0, 0, 0, .04, .3, .04));
+  for (let k = 0; k < 3; k++){ const z = 2.2 + k*1.4; c.geo(blk(.62, 1.55, 1.0, .08), "#6f8a9e", "s", S.plastic, mat(-w/2 + .55, .8, z)); c.geo(U1, "#3a4a56", "s", S.plastic, mat(-w/2 + .86, 1.3, z, 0, 0, -.35, .04, .42, .7));
+    c.lampG(U1, mat(-w/2 + .885, 1.32, z, 0, 0, -.35, .01, .34, .56), "#bfe6ff"); c.geo(U1, "#1a1a1a", "m", S.metal, mat(-w/2 + .87, .95, z - .3, 0, 0, 0, .02, .12, .05)); c.geo(U1, "#2a2a2a", "m", S.metal, mat(-w/2 + .87, .5, z, 0, 0, 0, .04, .08, .4)); }
+  c.coll(-w/2, 1.5, -w/2 + 1.1, 5.4); c.geo(U1, "#2a2a2a", "m", S.metal, mat(-w/2 + .24, 2.75, 3.6, 0, 0, 0, .04, 1.7, 3.3)); c.sign("fares", -w/2 + .27, 2.75, 3.6, 3.2, 1.6, Math.PI/2);
+  for (let k = 0; k < 7; k++){ const z = 2 + k*.62; c.geo(blk(.5, .1, .48, .3), "#2a5aa8", "s", S.plastic, mat(w/2 - .7, .46, z)); c.geo(blk(.08, .5, .46, .3), "#2a5aa8", "s", S.plastic, mat(w/2 - .42, .72, z)); }
+  c.geo(U1, "#8a8f90", "m", S.metal, mat(w/2 - .65, .38, 3.86, 0, 0, 0, .1, .06, 4.4)); for (const z of [1.9, 5.8]) c.geo(U1, "#8a8f90", "m", S.metal, mat(w/2 - .65, .2, z, 0, 0, 0, .06, .4, .06)); c.coll(w/2 - 1, 1.6, w/2, 6.1);
+  c.geo(gCyl(.4, .4, .1, 24), "#2a221c", "", S.wood, mat(-6, 3.4, d - .3, 0, Math.PI/2)); c.sign("clock", -6, 3.4, d - .36, .7, .7, Math.PI);
+  for (let k = 0; k < 4; k++) c.sign("poster" + k, w/2 - .25, 1.75, 9 + k*.7, .5, .7, -Math.PI/2); c.sign("lost", -w/2 + .25, 1.7, 8.6, .5, .7, Math.PI/2);
+  for (const [bx, col] of [[-4.2, "#2a6ab0"], [-4.8, "#3a8a4a"], [4.5, "#c0a030"]]){ c.geo(gCyl(.24, .22, .8, 14), col, "s", S.plastic, mat(bx, .4, .6)); c.geo(gCyl(.25, .25, .05, 14), "#2a2a2a", "s", S.plastic, mat(bx, .82, .6)); }
+  c.coll(-5.1, .3, -3.9, .9); c.coll(4.2, .3, 4.8, .9);
+  for (let z = .4; z < 5.2; z += .3) c.geo(U1, "#e8c23a", "s", S.plastic, mat(.55, .06, z, 0, 0, 0, .3, .02, .26));
+  c.geo(gCyl(.3, .24, .5, 12), "#7a4a30", "", S.wood, mat(-16.6, .25, 13.5)); for (let i = 0; i < 9; i++){ const a = i*.7; c.geo(blk(.06, .9 + (i % 3)*.2, .2, .4), "#3e6a3a", "", S.foliage, mat(-16.6 + Math.cos(a)*.12, .9, 13.5 + Math.sin(a)*.12, a, Math.cos(a)*.3, Math.sin(a)*.3)); }
+  { const p0 = c.pt(-8, 0, 10.5), q0 = c.pt(-8, 0, 9.2); T.staff.push({ kind: "worker", x: p0.x, z: p0.z, ry: Math.atan2(q0.x - p0.x, q0.z - p0.z), act: "idle", talk: true, role: "ticket window" });
+    const p1 = c.pt(3.5, 0, 6.3), q1 = c.pt(3.5, 0, 4); T.staff.push({ kind: "worker", x: p1.x, z: p1.z, ry: Math.atan2(q1.x - p1.x, q1.z - p1.z), act: "idle", talk: true, role: "gate" }); }
   c.tileRoof(w + .6, d + .6, h + .05, { p: .46, oh: 1.2, os: .6, z0: d + .3 });
   // the entrance porch: posts and a gable facing the square, the clock in it
   const porch = c.sub(mat(0, 0, 0, Math.PI)); for (const sx of [-1, 1]) porch.geo(blk(.3, 3.6, .3, .1), "#3e2c20", "", S.wood, mat(sx*3.6, 1.8, 3.8));
@@ -920,6 +951,9 @@ function buildStation(){
     // notice board with posters
     sgn.geo(U1, "#4a3a2c", "", S.wood, mat(-30, 1.4, 0, 0, 0, 0, 2.2, 1.3, .08)); for (let k = 0; k < 4; k++) sgn.sign("poster" + k, -30.8 + k*.55, 1.4, .05, .45, .64);
     for (const ex of [PL.x0, PL.x1]){ sgn.geo(U1, "#9aa0a0", "m", S.metal, mat(ex - Math.sign(ex)*.05, .55, 0, 0, 0, 0, .06, 1.1, z1 - z0)); }
+    // people waiting for the train, a step back from the yellow line, facing the track
+    const ry = edgeZ > cz ? 0 : Math.PI, wz = edgeZ + (edgeZ > cz ? -2.1 : 2.1), KD = ["suit", "varsity", "elder", "suit", "striped", "worker", "laundry"], AC = ["idle", "phone", "look", "read", "idle", "phone", "look"];
+    [-22, -13.5, -5, 6.5, 13, 20.5].forEach((x, i) => { const j = (i + (edgeZ > cz ? 0 : 3)) % KD.length; T.staff.push({ kind: KD[j], x, z: wz + ((i*7) % 3 - 1)*.25, ry: ry + ((i*5) % 3 - 1)*.25, act: AC[j], talk: false, role: "waiting" }); });
   };
   plat(RAIL.cor0, RAIL.z1 - 1.5, RAIL.z1 - 1.5, "platform1"); plat(RAIL.z2 + 1.5, RAIL.cor1 - .6, RAIL.z2 + 1.5, "platform2");
   // footbridge: stairs from each platform up to a deck across both tracks
@@ -1036,15 +1070,55 @@ PLACE.school = () => {
     T.poi.school = { x: X1 + 6, z: Z0 + 43 }; }
 };
 PLACE.konbini = () => {
-  // the corner store by the square: glass front, lit sign band, a car park
-  { reserve(46.5, -46, 64, -20); const c = new Ctx(46.5, -33, -Math.PI/2, .05), w = 13, d = 11, h = 3.8;
-    c.geo(U1, "#e9e6de", "", S.concrete, mat(0, h/2, -d/2 - 6, 0, 0, 0, w, h, d)); c.coll(-w/2, -d - 6, w/2, -6);
-    c.geo(U1, "#f4f2ec", "s", S.plastic, mat(0, h + .3, -6 + .2, 0, 0, 0, w + .3, .9, .5)); c.sign("konbini", 0, h + .3, -5.54, w, .82);
-    c.win(0, 1.4, -5.98, w - 1.2, 2.4, 0, "#f2f8ff", .0); c.geo(U1, "#9aa0a0", "m", S.metal, mat(0, .1, -5.95, 0, 0, 0, w, .2, .08)); for (let x = -w/2 + .6; x <= w/2; x += 2.4) c.geo(U1, "#9aa0a0", "m", S.metal, mat(x, 1.4, -5.93, 0, 0, 0, .08, 2.6, .08));
-    c.lampG(U1, mat(0, h - .1, -6 + .6, 0, 0, 0, w - 1, .05, .3), "#f4f8ff"); T.lamps.push({ x: c.pt(0, 2.5, -4), col: "#eef6ff", r: 12 });
+  // the corner store by the square: glass front you can walk through, fridges along the back, three aisles, the till by the door
+  { reserve(46.5, -46, 64, -20); const c = new Ctx(46.5, -33, -Math.PI/2, .05), w = 13, d = 11, h = 3.8, zF = -6, zB = -6 - d, DX0 = 2.4, DX1 = 4.2;
+    const box = (col, fin, surf, x, y, z, sx, sy, sz, ry = 0) => c.geo(U1, col, fin, surf, mat(x, y, z, ry, 0, 0, sx, sy, sz));
+    // shell: back and side walls, roof slab, a pale ceiling, a vinyl floor with a darker border
+    box("#e9e6de", "", S.concrete, 0, h/2, zB + .1, w, h, .2); for (const sx of [-1, 1]) box("#e9e6de", "", S.concrete, sx*(w/2 - .1), h/2, zF - d/2, .2, h, d);
+    box("#dedad0", "", S.concrete, 0, h + .15, zF - d/2, w + .1, .3, d + .1); box("#f3f2ee", "", S.plaster, 0, h - .03, zF - d/2, w - .4, .04, d - .3);
+    box("#d8d6ce", "s", S.paint, 0, .03, zF - d/2, w - .4, .04, d - .3); box("#8d9290", "s", S.paint, 0, .052, zF - d/2, w - 1.2, .006, d - 1.1); box("#dcdad3", "s", S.paint, 0, .056, zF - d/2, w - 1.4, .006, d - 1.3);
+    c.coll(-w/2, zB, w/2, zB + .2); c.coll(-w/2, zB, -w/2 + .2, zF); c.coll(w/2 - .2, zB, w/2, zF);
+    // front: sign band, glass in steel mullions, the door gap with its two sliding panels pushed open
+    box("#f4f2ec", "s", S.plastic, 0, h + .3, zF + .2, w + .3, .9, .5); c.sign("konbini", 0, h + .3, zF + .46, w, .82);
+    box("#9aa0a0", "m", S.metal, 0, .1, zF + .02, w, .2, .08); box("#9aa0a0", "m", S.metal, 0, 2.75, zF + .02, w, .12, .1);
+    for (const [a, b] of [[-w/2, DX0], [DX1, w/2]]){ box("#cfe0e6", "g", S.plastic, (a + b)/2, 1.45, zF + .02, b - a, 2.5, .03);
+      for (let x = a + .05; x <= b - .04; x += Math.max(1, (b - a)/Math.round((b - a)/2.4))) box("#9aa0a0", "m", S.metal, x, 1.4, zF + .04, .08, 2.6, .08); box("#9aa0a0", "m", S.metal, b - .04, 1.4, zF + .04, .08, 2.6, .08);
+      c.coll(a, zF - .1, b, zF + .1); }
+    for (const sd of [-1, 1]){ box("#cfe0e6", "g", S.plastic, (sd < 0 ? DX0 - .45 : DX1 + .45), 1.35, zF - .14, .9, 2.4, .03); box("#9aa0a0", "m", S.metal, (sd < 0 ? DX0 - .45 : DX1 + .45), 2.6, zF - .14, .92, .07, .06); }
+    box("#5d6360", "m", S.metal, (DX0 + DX1)/2, 2.72, zF - .14, DX1 - DX0 + 1.2, .14, .16); box("#7fbf8a", "s", S.plastic, (DX0 + DX1)/2, .055, zF - .7, 1.6, .012, 1.1);
+    // ceiling light strips in three rows, one lamp for the room
+    for (const x of [-3.6, 0, 3.6]) for (let z = zF - 1.6; z > zB + 1; z -= 2.6) c.lampG(U1, mat(x, h - .08, z, 0, 0, 0, .22, .04, 1.9), "#f4f8ff");
+    T.lamps.push({ x: c.pt(0, 3, -11.5), col: "#eef6ff", r: 11 }); T.lamps.push({ x: c.pt(0, 2.5, -4), col: "#eef6ff", r: 12 });
+    // the fridge wall: lit cases behind glass doors, rows of cans and bottles
+    const DR = ["#c8352a", "#2a6ab0", "#f0b030", "#3a9a4a", "#e9e6de", "#7a3a8a", "#e06a20", "#2a2a2e", "#9ad0e0"];
+    for (let k = 0; k < 8; k++){ const x = -w/2 + 1.15 + k*1.5; box("#3a3e42", "m", S.metal, x, 1.15, zB + .55, 1.46, 2.3, .8); c.lampG(U1, mat(x, 1.25, zB + .22, 0, 0, 0, 1.3, 2.0, .02), "#eaf4ff");
+      for (let r = 0; r < 5; r++){ const y = .35 + r*.42; box("#c4c8ca", "m", S.metal, x, y - .02, zB + .55, 1.3, .02, .6);
+        for (let n = 0; n < 7; n++){ const col = DR[(k*5 + r*3 + n*(1 + (k % 3))) % DR.length], tall = r === 4 ? .3 : (k + n) % 3 ? .14 : .24; box(col, "s", S.plastic, x - .54 + n*.18, y + tall/2, zB + .7, .1, tall, .1); } }
+      box("#cfe0e6", "g", S.plastic, x, 1.2, zB + .97, 1.4, 2.2, .02); box("#9aa0a0", "m", S.metal, x + .6, 1.2, zB + 1.0, .03, .9, .04); }
+    c.coll(-w/2, zB, w/2, zB + 1.02);
+    // three aisles of shelving, both faces stocked
+    const PK = ["#e8d6a0", "#d8452f", "#2a8a4a", "#f0a030", "#3a6ab0", "#f2f0ea", "#b04a6a", "#8a6a3a", "#c9c2b0", "#4ab0b0"];
+    for (const [ai, ax] of [[0, -4.3], [1, -1.6], [2, 1.1]]){ const z0 = zB + 2.6, z1 = zF - 2.2, L = z0 < z1 ? z1 - z0 : z0 - z1, zm = (z0 + z1)/2;
+      box("#e4e2dc", "s", S.paint, ax, .78, zm, .34, 1.56, L); box("#cfccc4", "s", S.paint, ax, 1.62, zm, .9, .06, L + .1); box("#2a8a4a", "s", S.plastic, ax, 1.42, zm - L/2 - .02, .9, .2, .03);
+      for (const sd of [-1, 1]) for (let r = 0; r < 4; r++){ const y = .14 + r*.38; box("#d6d3cb", "s", S.paint, ax + sd*.32, y, zm, .3, .03, L);
+        for (let n = 0; n < Math.floor(L/.22); n++){ const col = PK[(ai*7 + r*3 + n*(2 + ai) + (sd > 0 ? 5 : 0)) % PK.length], ph = .14 + ((n*7 + r) % 4)*.05; box(col, "s", S.plastic, ax + sd*.36, y + ph/2 + .015, zm - L/2 + .14 + n*.22, .2, ph, .17); }
+        box("#f4d040", "s", S.paint, ax + sd*.48, y + .01, zm, .01, .05, L); }
+      c.coll(ax - .48, zm - L/2, ax + .48, zm + L/2); }
+    // magazines along the window, the till counter by the door, a hot case, the coffee machine
+    box("#c9c6bc", "s", S.paint, -3.6, .45, zF - .45, 5, .9, .5); for (let n = 0; n < 20; n++){ const x = -5.9 + n*.24; c.geo(U1, PK[(n*3) % PK.length], "s", S.paint, mat(x, .98, zF - .5, 0, -.35, 0, .2, .26, .02)); } c.coll(-6.1, zF - .7, -1.1, zF - .2);
+    box("#e9e6de", "s", S.plastic, 5.1, .5, -9.6, .7, 1.0, 5); box("#cfccc4", "s", S.plastic, 5.0, 1.03, -9.6, .9, .06, 5.1); box("#2a8a4a", "s", S.plastic, 4.74, .55, -9.6, .02, .5, 5);
+    box("#2a2a2e", "s", S.plastic, 5.05, 1.2, -8.2, .4, .28, .32); c.lampG(U1, mat(4.84, 1.3, -8.2, 0, 0, 0, .02, .16, .26), "#9ad0e0"); box("#3a3a40", "s", S.plastic, 5.05, 1.1, -7.6, .3, .1, .3);
+    box("#3a3e42", "m", S.metal, 5.05, 1.36, -10.6, .7, .6, 1.1); c.lampG(U1, mat(4.72, 1.36, -10.6, 0, 0, 0, .02, .48, 1.0), "#ffd7a0");
+    for (let n = 0; n < 6; n++) box(n % 2 ? "#c88a3a" : "#e8c070", "s", S.plastic, 5.0 - (n % 2)*.12, 1.15 + Math.floor(n/2)*.18, -10.95 + (n % 3)*.35, .14, .08, .2);
+    box("#1f1f22", "m", S.metal, 5.1, 1.35, -11.8, .5, .64, .45); box("#c8352a", "s", S.plastic, 4.86, 1.5, -11.8, .02, .16, .3);
+    box("#c9c2b0", "s", S.paint, 6.0, 1.1, -12.9, .4, 2.2, 1.6); for (let r = 0; r < 4; r++) for (let n = 0; n < 6; n++) box(PK[(r*4 + n) % PK.length], "s", S.plastic, 5.85, .5 + r*.45, -13.5 + n*.22, .12, .3, .16);
+    c.coll(4.7, -12.1, 5.5, -7.1); c.coll(5.75, -13.7, 6.3, -12.1);
+    // outside: car park bays, two vending machines, the bin
     for (let k = -2; k <= 2; k++) wbox(c.pt(k*2.6, 0, -3).x, .065, c.pt(k*2.6, 0, -3).z, .1, .01, 4.8, 0, "#ecebe4", S.paint);
-    vending(c, -w/2 - .7, -6.6, 0); vending(c, -w/2 - 1.8, -6.6, 0, "#c8352a"); c.geo(U1, "#5a6a5a", "s", S.plastic, mat(w/2 - .6, .45, -5.5, 0, 0, 0, 1.4, .9, .5));
-    T.poi.konbini = { x: 42, z: -30 }; T.parked.push({ x: c.pt(-2.6, 0, -3).x, z: c.pt(-2.6, 0, -3).z, ry: -Math.PI/2 }); }
+    vending(c, -w/2 - .7, -6.6, 0); vending(c, -w/2 - 1.8, -6.6, 0, "#c8352a"); box("#5a6a5a", "s", S.plastic, w/2 - .6, .45, zF + .5, 1.4, .9, .5);
+    const ck = c.pt(5.85, 0, -9.6), cf = c.pt(5.1, 0, -9.6); T.poi.konbini = { x: 42, z: -30 }; T.poi.clerk = { x: ck.x, z: ck.z, ry: Math.atan2(cf.x - ck.x, cf.z - ck.z) }; T.staff.push({ kind: "apron", x: ck.x, z: ck.z, ry: T.poi.clerk.ry, act: "idle", talk: true, role: "till" });
+    const door = c.pt((DX0 + DX1)/2, 0, zF - 1.4); T.poi.storeDoor = { x: door.x, z: door.z }; const bk = c.pt(-.3, 0, zB + 2); T.poi.storeBack = { x: bk.x, z: bk.z };
+    T.parked.push({ x: c.pt(-2.6, 0, -3).x, z: c.pt(-2.6, 0, -3).z, ry: -Math.PI/2 }); }
 };
 PLACE.laundry = () => {
   // the laundromat on the shopping street: open all night, washers behind the glass

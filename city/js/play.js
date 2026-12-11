@@ -297,8 +297,8 @@ function trafficStep(dt){ const cp = cam.position;
 
 /* ---------- the crowd: townspeople on the pavements, platforms and the square; only the near ones move ---------- */
 const CROWD = [], TEMPL = {}; let ADJ = null;
-function buildCrowd(n){ for (const k of ["halcyonA", "halcyonB", "varsity", "striped", "laundry"]){ try { const r = CAST.crowd(k); hideProps(r); TEMPL[k] = r; } catch (e) {} }
-  const keys = Object.keys(TEMPL); if (!keys.length) return;
+function buildCrowd(n){ for (const k of ["suit", "halcyonA", "worker", "varsity", "elder", "halcyonB", "apron", "striped", "laundry"]){ try { const r = CAST.crowd(k); hideProps(r); TEMPL[k] = r; } catch (e) {} }
+  const MIX = ["suit", "varsity", "worker", "striped", "elder", "laundry", "suit", "halcyonB", "varsity", "apron", "elder", "halcyonA", "worker", "striped"], keys = MIX.filter(k => TEMPL[k]); if (!keys.length) return;
   // join path ends so walkers can carry on round corners
   ADJ = new Map(); const key = v => Math.round(v.x/2) + "," + Math.round(v.z/2); TOWN.npcPaths.forEach((s, i) => { for (const e of [s.a, s.b]){ const k = key(e); if (!ADJ.has(k)) ADJ.set(k, []); ADJ.get(k).push(i); } });
   for (let i = 0; i < n; i++){ const t = TEMPL[keys[i % keys.length]], r = cloneRig(t); r.group.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
@@ -309,13 +309,21 @@ function buildCrowd(n){ for (const k of ["halcyonA", "halcyonB", "varsity", "str
   CAST_IN_TOWN.forEach((id, i) => { const def = PEOPLE.find(q => q.id === id); if (!def) return; let r; try { r = def.make(); } catch (e) { return; } hideProps(r);
     r.group.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(r.group);
     const c = { rig: r, castId: id, name: def.name.split(" ")[0] === "Director" ? "Sugi" : def.name.split(" ")[0], p: new V3(), y: 0, yaw: 0, seg: 0, k: 0, dir: 1, sp: 1.15 + i*.05, side: (i - 2)*.4, ta: i*1.3, vis: true, stand: id === "sugi" ? "phone" : id === "nia" ? "look" : null, standT: 0 };
-    spawnWalker(c, true); CROWD.push(c); }); }
+    spawnWalker(c, true); CROWD.push(c); });
+  // people who stay at their post: station staff, the shop clerk, and everyone waiting on the platforms
+  for (const st of (TOWN.staff || [])){ const t = TEMPL[st.kind]; if (!t) continue; const r = cloneRig(t); r.group.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(r.group);
+    STAFF.push({ rig: r, x: st.x, z: st.z, ry: st.ry, y: TOWN.groundAt(st.x, st.z, 3), ta: st.x*.37, act0: st.act || "idle", act: st.act || "idle", talk: !!st.talk, role: st.role }); } }
+const STAFF = [];
+function staffStep(dt){ const cp = cam.position; for (const s of STAFF){ const d = Math.hypot(s.x - cp.x, s.z - cp.z); s.rig.group.visible = d < 120; if (!s.rig.group.visible) continue;
+  s.ta += dt; const near = s.talk && Math.hypot(s.x - PL.p.x, s.z - PL.p.z) < 3.2 && !PL.inCar; s.act = near ? "talk" : s.act0; let want = s.ry; if (near) want = Math.atan2(PL.p.x - s.x, PL.p.z - s.z);
+  let dd = want - s.yaw0; if (s.yaw0 === undefined){ s.yaw0 = s.ry; dd = 0; } dd = Math.atan2(Math.sin(dd), Math.cos(dd)); s.yaw0 += dd*(1 - Math.exp(-dt*3));
+  placeRig(s.rig, s.x, s.y, s.z, s.yaw0); driveRig(s.rig, s.act, s.ta, dt); } }
 const CAST_IN_TOWN = ["kagari", "mina", "kade", "nia", "sugi"];
 function spawnWalker(c, anywhere){ const P = TOWN.npcPaths, cx = PL.inCar ? CAR.p.x : PL.p.x, cz = PL.inCar ? CAR.p.z : PL.p.z;
   for (let tries = 0; tries < 40; tries++){ const i = Math.floor(Math.random()*P.length), s = P[i], m = s.a.clone().lerp(s.b, Math.random()), d = Math.hypot(m.x - cx, m.z - cz);
     if (anywhere ? d < 160 : (d > 45 && d < 120)){ c.seg = i; c.k = s.a.distanceTo(m)/Math.max(.01, s.a.distanceTo(s.b)); c.dir = Math.random() < .5 ? 1 : -1; c.y = TOWN.groundAt(m.x, m.z, s.a.y + .5); return; } }
   c.seg = Math.floor(Math.random()*P.length); c.k = .5; }
-function crowdStep(dt){ const P = TOWN.npcPaths; if (!ADJ) return; const cp = cam.position, key = v => Math.round(v.x/2) + "," + Math.round(v.z/2);
+function crowdStep(dt){ staffStep(dt); const P = TOWN.npcPaths; if (!ADJ) return; const cp = cam.position, key = v => Math.round(v.x/2) + "," + Math.round(v.z/2);
   for (const c of CROWD){ const s = P[c.seg], L = Math.max(.5, s.a.distanceTo(s.b)), fx = (s.b.x - s.a.x)/L*c.dir, fz = (s.b.z - s.a.z)/L*c.dir;
     const d = Math.hypot(c.p.x - cp.x, c.p.z - cp.z); if (d > 190){ spawnWalker(c, false); }
     let sp = c.stand && c.standT > 0 ? 0 : c.sp;
@@ -443,8 +451,8 @@ const POST = (() => { let comp = null, bloom = null, grade = null;
 
 /* ---------- places: what the map and the title cards call each part of town ---------- */
 const PLACES = [
-  ["station", "The station", 0, -22], ["crossing-150", "Lantern Crossing", -156, 7], ["crossing190", "The east crossing", 184, 7], ["crossingW", "The west crossing", -438, 7], ["crossingE", "The far crossing", 426, 7], ["westq", "The west houses", -505, -110], ["yards", "The yards", 505, -110], ["stair", "The long stair", null], ["shrine", "The shrine on the hill", null],
-  ["school", "The school", null], ["konbini", "The corner shop", null], ["laundry", "The laundromat", null], ["garage", "Halcyon's garage", null], ["bath", "The bathhouse", null],
+  ["station", "The station", 0, -22], ["hall", "Inside the station", null], ["crossing-150", "Lantern Crossing", -156, 7], ["crossing190", "The east crossing", 184, 7], ["crossingW", "The west crossing", -438, 7], ["crossingE", "The far crossing", 426, 7], ["westq", "The west houses", -505, -110], ["yards", "The yards", 505, -110], ["stair", "The long stair", null], ["shrine", "The shrine on the hill", null],
+  ["school", "The school", null], ["konbini", "The corner shop", null], ["storeDoor", "Inside the corner shop", null], ["laundry", "The laundromat", null], ["garage", "Halcyon's garage", null], ["bath", "The bathhouse", null],
   ["pagoda", "The pagoda", null], ["river", "The river", null], ["paddies", "The rice fields", null], ["viaduct", "Under the viaduct", null]];
 function placeList(){ return PLACES.map(([k, name, x, z]) => { const p = TOWN.poi[k]; return { k, name, x: x ?? (p && p.x), z: z ?? (p && p.z) }; }).filter(p => p.x !== undefined && p.x !== null); }
 function placeAt(x, z){ let best = null, bd = 1e9; for (const p of placeList()){ const d = Math.hypot(p.x - x, p.z - z); if (d < bd){ bd = d; best = p; } }
@@ -591,5 +599,5 @@ function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick
   $("unhide").onclick = () => toggleUI(true); }
 wire(); resize(); requestAnimationFrame(frame); boot();
 // a handle for tests and for the console
-window.TOWNPLAY = { G, PL, CAR, CAMR, TRAF, CROWD, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
+window.TOWNPLAY = { G, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
 })();

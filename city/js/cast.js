@@ -196,10 +196,10 @@ CAST.sugi = () => { const s = CAST.spec(1.6, .95, { skin: "#cf9f78", hairH: .1 }
   return c.finish({ id: "sugi" }); };
 
 /* ---------------- CROWD KIT (approved design 08): faceless base body, swappable heads, hair and outfits ---------------- */
-CAST.crowd = (kind) => { const tall = { halcyonA: 1.62, halcyonB: 1.6, varsity: 1.5, striped: 1.46, laundry: 1.5, base: 1.55 }[kind];
-  const s = CAST.spec(tall, kind === "varsity" || kind === "striped" ? .5 : .85, { skin: { halcyonB: "#9a6a48", varsity: "#c59573", striped: "#d6a884", laundry: "#b98a66", base: "#b8b0a6" }[kind] || "#c08457", hairH: .12 });
+CAST.crowd = (kind) => { const tall = { halcyonA: 1.62, halcyonB: 1.6, varsity: 1.5, striped: 1.46, laundry: 1.5, base: 1.55, suit: 1.64, worker: 1.62, elder: 1.48, apron: 1.52 }[kind];
+  const s = CAST.spec(tall, kind === "varsity" || kind === "striped" ? .5 : .85, { skin: { halcyonB: "#9a6a48", varsity: "#c59573", striped: "#d6a884", laundry: "#b98a66", base: "#b8b0a6", suit: "#c9966f", worker: "#a8714c", elder: "#c08a68", apron: "#d0a07c" }[kind] || "#c08457", hairH: .12 });
   const c = new BChar(s); const face = kind !== "base" && kind !== "halcyonA";
-  c.hairCol = { halcyonB: "#201a17", varsity: "#3a2a20", striped: "#6e4a30", laundry: "#47403c" }[kind] || "#2b2420";
+  c.hairCol = { halcyonB: "#201a17", varsity: "#3a2a20", striped: "#6e4a30", laundry: "#47403c", suit: "#1c1816", worker: "#2a221d", elder: "#a8a49e", apron: "#3d2a1f" }[kind] || "#2b2420";
   c.skull({ r: kind === "base" ? .3 : .18, jaw: .1, chin: .05, ears: kind !== "base", nose: kind !== "base" }); CAST.neck(c);
   if (kind === "halcyonA" || kind === "halcyonB"){ // white padded suit with quilted bands, gold details, sunrise patch
     const Wh = "#e9e7e1", q = p => (Math.sin(p.y*90) > .82 ? "#d6d3cb" : Wh);
@@ -233,6 +233,34 @@ CAST.crowd = (kind) => { const tall = { halcyonA: 1.62, halcyonB: 1.6, varsity: 
     CAST.sleeves(c, knit, { r0: .07, r1: .062, t1: .88, cuffCol: "#6e5544" }); c.hands(c.skin); CAST.pants(c, "#3c3a40", { r0: .078, r1: .07 }); c.shoes("#2c2a28", { len: .27, ht: .09, w: .11 });
     c.clump([0, 1.2, -.15], [2.2, .7, 2.2], null, c.hairCol, { r: .4 }); c.clump([0, 1.5, -.85], [.9, .7, .7], null, "#5a524e", { r: .45 }); for (let i = 0; i < 4; i++) c.clump([-.6 + i*.4, 1.05, .85], [.5, .4, .4], [-.3, 0, 0], c.hairCol, { r: .4 });
     c.prop("remote", "handR", g => { const r = PROP.remote(); r.rotation.x = -PI/2*.9; r.position.set(0, -.08, .04); g.add(r); });
+  } else if (kind === "suit"){ // office worker on the way to the station: charcoal suit, white shirt, narrow tie
+    const Ch = "#2e3036", sh = "#ecebe6", vee = p => (Math.abs(p.x) < (p.y - (s.shY - .2))*.55 && p.z > 0 && p.y > s.shY - .2 ? sh : (Math.sin(p.x*260) > .96 ? "#3a3c43" : Ch));
+    CAST.top(c, vee, { hem: s.crotch - .05 }); CAST.front(c, s.shY - .1, .028, .17, .012, "#5a2a30", { r: .3 }); CAST.front(c, s.shY - .015, .05, .03, .012, "#5a2a30", { r: .3 });
+    CAST.sleeves(c, Ch, { cuffCol: sh }); c.hands(c.skin); CAST.pants(c, Ch, { r0: .078, r1: .07 }); c.shoes("#141210", { len: .29, ht: .09, w: .11, tongue: false, sole: "#0c0b0a" });
+    c.clump([0, 1.28, -.1], [2.3, .85, 2.25], null, c.hairCol, { r: .4 }); c.clump([.3, 1.05, .8], [1.4, .45, .45], [-.2, 0, -.15], c.hairCol, { r: .4 });
+    for (const sd of [-1, 1]) c.clump([sd*1.08, .75, -.15], [.3, .6, 1.2], null, c.hairCol, { r: .4 });
+    c.prop("bag", "handR", g => { const b = TK.model([[TK.blk(.34, .25, .08, .2), "#1d1a17", "s"], [TK.at(TK.blk(.1, .04, .02, .4), [0, .14, 0]), "#1d1a17"], [TK.at(TK.blk(.04, .02, .084, .3), [.1, .06, 0]), "#a8924e"]]); b.position.set(0, -.2, 0); g.add(b); }, { always: true });
+  } else if (kind === "worker"){ // rail crew: navy work jacket with a reflective band, khaki trousers, boots, cap
+    const Nv = "#24304a", band = p => (Math.abs(p.y - (s.shY - .2)) < .018 ? "#c8cfb4" : (Math.sin(p.y*120 + p.x*40) > .97 ? "#1d283f" : Nv));
+    CAST.top(c, band, { hem: s.crotch - .02 }); CAST.front(c, s.shY - .06, .02, .3, .02, "#9aa0a8", { r: .2 });
+    CAST.sleeves(c, Nv, { cuffCol: "#1a2236" }); c.hands("#3a3226"); CAST.pants(c, p => (Math.sin(p.y*70) > .95 ? "#86795c" : "#948664"), { r0: .085, r1: .078 });
+    c.shoes("#3a2c20", { len: .3, ht: .14, w: .12, boot: .09, sole: "#1a1410" });
+    const hh = c.head; c.add(TK.at(TK.blk(hh.w*1.08, hh.h*.42, hh.d*1.08, .45), [0, hh.c[1] + hh.h*.42, -.005]), Nv, BI.head);
+    c.add(TK.at(TK.blk(hh.w*.9, .018, hh.d*.42, .3), [0, hh.c[1] + hh.h*.25, hh.d*.62]), "#1a2236", BI.head);
+    for (const sd of [-1, 1]) c.clump([sd*1.08, .55, -.2], [.3, .45, 1.0], null, c.hairCol, { r: .4 });
+  } else if (kind === "elder"){ // a neighbour from the hill houses: beige quilted jacket, grey slacks, cane
+    const Be = "#bfae8c", qj = p => (Math.sin(p.y*70) > .85 ? "#ab9a78" : Be);
+    CAST.top(c, qj, { hem: s.crotch - .04, keys: [[0, s.shX*2.5, s.shX*1.7], [.5, s.shX*2.45, s.shX*1.68], [.9, s.shX*2.3, s.shX*1.62], [1, s.shX*1.6, s.shX*1.2]] });
+    CAST.front(c, s.shY - .005, .15, .05, .035, "#a89676", { r: .4 });
+    CAST.sleeves(c, qj, { r0: .075, r1: .066, t1: .9, cuffCol: "#9d8b6b" }); c.hands(c.skin); CAST.pants(c, "#6c6a68", { r0: .08, r1: .074 }); c.shoes("#3d2f26", { len: .27, ht: .1, w: .115, tongue: false });
+    c.clump([0, 1.05, -.25], [2.2, .7, 2.0], null, c.hairCol, { r: .5 }); for (const sd of [-1, 1]) c.clump([sd*1.08, .7, -.15], [.32, .65, 1.2], null, c.hairCol, { r: .45 });
+    c.prop("cane", "handR", g => { const k = TK.model([[TK.at(new THREE.CylinderGeometry(.012, .014, .7, 6), [0, -.35, 0]), "#4a3424"], [TK.at(new THREE.TorusGeometry(.04, .012, 5, 8, Math.PI), [.04, 0, 0]), "#4a3424"], [TK.at(new THREE.CylinderGeometry(.015, .015, .03, 6), [0, -.7, 0]), "#1a1a1a"]]); k.position.set(0, 0, .02); g.add(k); }, { always: true });
+  } else if (kind === "apron"){ // corner store clerk: striped shirt, dark canvas apron, rolled sleeves, headband
+    const St = p => (Math.floor(p.x*60) % 2 ? "#e4e1da" : "#9fb2c4"), Ap = "#2f3b33", ap = p => (p.z > 0 && Math.abs(p.x) < s.shX*.85 && p.y < s.shY - .04 ? (Math.abs(p.y - (s.shY - .32)) < .01 ? "#c2b28a" : Ap) : St(p));
+    CAST.top(c, ap, { hem: s.crotch - .01 }); CAST.front(c, s.crotch - .14, s.shX*1.7, .32, .012, Ap, { r: .1 }); CAST.front(c, s.shY - .32, .14, .08, .014, "#26302a", { r: .3 });
+    CAST.sleeves(c, St, { t1: .7, cuffCol: "#e4e1da" }); c.hands(c.skin); CAST.pants(c, "#2b2a2c", { r0: .078, r1: .07 }); c.shoes("#e6e2da", { len: .27, ht: .1, w: .11, stripe: "#2f3b33" });
+    c.clump([0, 1.28, -.12], [2.35, .95, 2.3], null, c.hairCol, { r: .42 }); c.clump([0, .1, -1.1], [.8, .9, .6], null, c.hairCol, { r: .45 });
+    const hh = c.head; c.add(TK.at(TK.blk(hh.w*1.12, .035, hh.d*1.12, .48), [0, hh.c[1] + hh.h*.36, -.01]), "#b33a2e", BI.head);
   } else { // the faceless base body: a clean mannequin for the crowd kit
     const B = "#b8b0a6"; CAST.top(c, B, { hem: s.crotch - .02 }); CAST.sleeves(c, B, { cuff: false, t1: .95 }); c.hands(B); CAST.pants(c, B, { r0: .075, r1: .065 }); c.shoes("#a39b91", { len: .27, ht: .1, w: .11, tongue: false });
     for (const y of [s.shY - .02, s.crotch + .02]) c.add(TK.loft([TK.ring(y, s.shX*1.13, s.shX*.71, 3.4), TK.ring(y + .006, s.shX*1.13, s.shX*.71, 3.4)], 30, {}), "#8e867c", c.wT());
