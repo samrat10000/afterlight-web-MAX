@@ -3,10 +3,13 @@
 | Page | Link | Source | Slug (for Claude republish) |
 |---|---|---|---|
 | AFTERLIGHT UI kit and model lab | https://claude.ai/artifact/3LgWgxo24X7FqT89YK3H2X | `lab/` | 12f1c24e-878f-437a-b16a-31ab6ef06de8 |
+| AFTERLIGHT UI kit and model lab (Duet account copy, current) | https://claude.ai/artifact/5Lek61ieHN6Vy7bRYzN8Kk | `lab/` | 2322f236-3491-45f8-8886-d4c93ed56573 |
+| AFTERLIGHT town set (walk and drive the town) | https://claude.ai/artifact/Rg2iPDxe4APUfr24kdRzCD | `city/` | c7ce640e-f733-4551-ac71-cb4286c3b1ae |
 | Hinterland: Day 1 reel (original cast) | https://claude.ai/artifact/CgXLSdiYPhip5Q29MVvmmn | `reference/hinterland/reels/hinterland-reel.html` | 5e993a1e-4c68-4e58-bee7-0d61d418745d |
 | Konoha Village: Day 1 reel | https://claude.ai/artifact/J4784aM8uNQ7j5ypydbudB | `reference/hinterland/reels/konoha-reel.html` | 8a1a5c77-31a7-4636-ab0d-81b4e7b4d7d2 |
 
-Republish (Claude with the artifacts tool): publish the files in `lab/` to the same slug, patch mode, so the link stays.
+Republish (Claude with the artifacts tool): publish the files in `lab/` (or `city/`) to the same slug, patch mode, so the link stays.
+The 3LgW... lab belongs to another Claude account; the Duet copy and the town set are the ones kept current.
 Other agents: open `lab/index.html` locally in Chrome; tell Sam if the published page needs a refresh.
 
 Older Hinterland pages (vision, garage, UI kit, journeys, Konoha, Hinoki): links in `reference/hinterland/artifacts/INDEX.md`.

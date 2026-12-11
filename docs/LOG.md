@@ -1,5 +1,9 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-11 · Claude (Duet) · Version 3: lab now 117 models (12 named places from town.js); five of the cast walk the town and show on the map; about 1,300 small things added at wall feet and kerbs (town.js buildSmall); town.js split so places, crossings, portals and track can be built alone.
+- 2026-12-11 · Claude (Duet) · Version 2: lab now 105 models (every town building, street piece and town car, made by town.js itself via TOWN.piece / TOWN.car); town widened to 1.2 km with the west houses and the yards, four level crossings, 20 town cars, far tiles culled by distance.
+- 2026-12-11 · Claude (Duet) · Version 1: town set built in city/ (walk or drive as any cast member, trains, crossings, traffic, crowd, time of day, rain, rift, paper map); lab screens redone as pinned prints, dot labels removed from all on-screen text, Maps link added.
+
 - 2026-12-11 · Claude (Duet) · Hinterland + Konoha work added as reference/hinterland/ (Sam asked).
 - 2026-12-11 · Claude (Duet) · repo created under the studio umbrella; lab, bible, build plan, docs moved in.
 - 2026-12-11 · Claude (Duet) · UI kit + model lab built and published (51 models, 19 screens).
