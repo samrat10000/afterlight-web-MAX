@@ -1,0 +1,247 @@
+<title>Konoha Village</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Marcellus&family=Noto+Serif+JP:wght@600;900&display=swap" rel="stylesheet">
+<style>
+/* Layout: one shared WebGL canvas. Model Lab = a ninja-registry archive: file list (left), turntable stage, registration card (right).
+   Village = full-bleed walk with paper chips at the edges. A single committed look (dusk paper over ink), no theme switch. */
+:root{
+  --paper:#F2EAD8; --paper-a:rgba(242,234,216,.9); --paper2:#E6DCC4; --ink:#221E1B; --ink2:rgba(34,30,27,.7); --ink3:rgba(34,30,27,.42);
+  --leaf:#3F6B3A; --leaf2:#5E8F45; --verm:#C0392B; --amber:#E89A3C; --night:#12141F; --night2:#1B1F30; --rule:rgba(34,30,27,.14);
+  --bp:#173A63; --bp-line:rgba(170,205,240,.55);
+  --serif:"Marcellus","Iowan Old Style","Palatino Linotype",Georgia,serif; --sans:"Jost","Avenir Next","Segoe UI",system-ui,sans-serif; --jp:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;
+  --ease:cubic-bezier(.45,0,.2,1);
+  color-scheme: dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--paper);font:300 15px/1.5 var(--sans)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#ov{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:1.5px solid var(--amber);outline-offset:3px;border-radius:4px}
+.chip{background:var(--paper-a);color:var(--ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.5);border-radius:999px;box-shadow:0 6px 24px rgba(10,10,20,.25)}
+
+/* top bar (both modes) */
+#bar{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;right:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:4;pointer-events:none}
+#bar > *{pointer-events:auto}
+#brand{display:flex;align-items:baseline;gap:10px;padding:7px 16px 8px}
+#brand b{font:400 19px/1 var(--serif);letter-spacing:.02em}
+#brand span{font:600 13px/1 var(--jp);color:var(--leaf)}
+#modes{display:flex;padding:4px;gap:2px}
+#modes button{padding:6px 14px;border-radius:999px;font-size:14px;color:var(--ink2)}
+#modes button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+#tod{display:flex;padding:4px;gap:2px}
+#tod button{padding:6px 12px;border-radius:999px;font-size:13px;color:var(--ink2)}
+#tod button[aria-pressed="true"]{background:var(--leaf);color:#F4F0E4}
+
+/* ---------- MODEL LAB ---------- */
+#lab{position:fixed;inset:0;pointer-events:none;z-index:3}
+#lab > *{pointer-events:auto}
+#lib{position:absolute;left:16px;top:calc(68px + env(safe-area-inset-top,0px));bottom:16px;width:272px;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;background:var(--paper-a);color:var(--ink);border-radius:14px;padding:14px 12px 10px;box-shadow:0 10px 40px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#lib h2{margin:0;font:400 20px/1.1 var(--serif);display:flex;justify-content:space-between;align-items:baseline;padding:0 4px}
+#lib h2 small{font:500 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);font-variant-numeric:tabular-nums}
+#q{width:100%;box-sizing:border-box;border:1px solid var(--rule);background:rgba(255,255,255,.55);border-radius:999px;padding:7px 14px;font-size:14px;color:var(--ink)}
+#q::placeholder{color:var(--ink3)}
+#list{overflow:auto;margin:0 -4px;padding:0 4px;scrollbar-width:thin}
+#list h3{margin:12px 6px 4px;font:500 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--verm);display:flex;justify-content:space-between}
+#list h3 span{color:var(--ink3);font-variant-numeric:tabular-nums}
+#list button{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:left;padding:6px 8px;border-radius:8px}
+#list button:hover{background:rgba(34,30,27,.06)}
+#list button[aria-current="true"]{background:var(--ink);color:var(--paper)}
+#list .sw{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.25)}
+#list .nm{font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .nm small{display:block;font-size:11.5px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#card{position:absolute;right:16px;top:calc(68px + env(safe-area-inset-top,0px));width:300px;max-height:calc(100% - 84px - env(safe-area-inset-top,0px));overflow:auto;background:var(--paper);color:var(--ink);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.3);display:grid;gap:0}
+#card .stamp{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px dashed var(--rule);font:500 10.5px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--ink3)}
+#card .stamp b{font:900 15px/1 var(--jp);color:var(--verm);border:1.5px solid var(--verm);border-radius:4px;padding:4px 5px;letter-spacing:0;transform:rotate(-6deg)}
+#card .who{padding:14px 16px 4px;display:grid;gap:4px}
+#c-group{font:500 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--leaf)}
+#c-name{font:400 26px/1.1 var(--serif);margin:0;text-wrap:balance}
+#c-role{margin:0;color:var(--ink2);font-size:14.5px}
+#card dl{margin:0;padding:10px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13.5px;border-top:1px solid var(--rule);margin-top:10px}
+#card dt{color:var(--ink3);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding-top:2px}
+#card dd{margin:0;font-variant-numeric:tabular-nums}
+#c-pal{display:flex;gap:6px;flex-wrap:wrap}
+#c-pal i{width:20px;height:20px;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+#card .sect{padding:10px 16px 14px;border-top:1px solid var(--rule);display:grid;gap:8px}
+#card .sect h4{margin:0;font:500 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+#acts{display:flex;flex-wrap:wrap;gap:6px}
+#acts button{padding:5px 11px;border-radius:999px;border:1px solid var(--rule);font-size:13px;background:rgba(255,255,255,.5)}
+#acts button[aria-pressed="true"]{background:var(--verm);border-color:var(--verm);color:#FFF6EC}
+#c-does{margin:0;font-size:14px;color:var(--ink2)}
+
+#views{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:2px;padding:4px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 32px)}
+#views button{padding:7px 13px;border-radius:999px;font-size:13.5px;color:var(--ink2)}
+#views button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+#views .sep{width:1px;background:var(--rule);margin:4px 4px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));font-size:12.5px;color:rgba(242,234,216,.7);text-shadow:0 1px 8px rgba(0,0,0,.5);white-space:nowrap}
+.bplabel{position:absolute;font:500 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:rgba(214,232,250,.9);pointer-events:none}
+
+/* ---------- VILLAGE ---------- */
+#vil{position:fixed;inset:0;pointer-events:none;z-index:3}
+#vil > *{pointer-events:auto}
+#where{position:absolute;left:16px;top:calc(68px + env(safe-area-inset-top,0px));padding:8px 16px 9px;display:grid}
+#where .k{font:500 10px/1.2 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--verm)}
+#where #place{font:400 17px/1.25 var(--serif)}
+#vtools{position:absolute;right:16px;top:calc(68px + env(safe-area-inset-top,0px));display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#vtools button{padding:8px 14px;font-size:14px;display:flex;gap:8px;align-items:center}
+#vtools b{font-weight:500;font-variant-numeric:tabular-nums}
+kbd{font:500 11px/1 var(--sans);padding:3px 5px;border:1px solid var(--rule);border-radius:4px;color:var(--ink2)}
+#caption{position:fixed;left:0;right:0;top:22%;text-align:center;color:#FFF8EA;opacity:0;pointer-events:none;text-shadow:0 2px 18px rgba(20,16,30,.55);z-index:3}
+#caption.on{animation:cap 5.2s var(--ease) forwards}
+@keyframes cap{0%{opacity:0;transform:translateY(8px)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
+#cap-name{font:400 clamp(32px,5.5vw,58px)/1.05 var(--serif);letter-spacing:.02em}
+#cap-jp{font:600 clamp(15px,2vw,20px)/1 var(--jp);color:#F3C98C;margin-bottom:8px}
+#cap-sub{font:300 clamp(14px,1.8vw,18px)/1.4 var(--sans);opacity:.9;margin-top:8px}
+#toast{position:fixed;left:50%;top:calc(120px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:8px 18px;opacity:0;pointer-events:none;font-size:14px;white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;z-index:6}
+#toast.on{animation:toast 3.6s var(--ease) forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#prompt{position:absolute;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 18px;display:flex;gap:10px;align-items:center;font-size:15px;white-space:nowrap}
+#prompt-name{font-family:var(--serif);font-size:17px}
+#dialog{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(660px,calc(100% - 32px));background:var(--paper-a);color:var(--ink);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;padding:16px 22px 14px;box-shadow:0 10px 40px rgba(20,18,30,.28);cursor:pointer;display:grid;gap:6px;box-sizing:border-box}
+#dialog header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+#dlg-name{font:400 22px/1.1 var(--serif)}
+#dlg-role{font:500 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--verm)}
+#dlg-text{font-size:17px;line-height:1.55;min-height:3.1em;max-width:62ch}
+#dlg-acts{display:flex;gap:8px;flex-wrap:wrap}
+#dlg-acts button{padding:5px 12px;border-radius:999px;border:1px solid var(--rule);font-size:13px;background:rgba(255,255,255,.55)}
+#dialog footer{font-size:12px;color:var(--ink3);text-align:right}
+#jutsu{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;padding:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px)}
+#jutsu button{padding:7px 12px;border-radius:999px;font-size:13.5px;display:flex;gap:7px;align-items:center}
+#jutsu button:hover{background:rgba(34,30,27,.08)}
+.panel{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,10,20,.5);padding:16px;z-index:8}
+.sheet{background:var(--paper);color:var(--ink);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:20px 22px 22px;display:grid;gap:14px;width:min(620px,100%);max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box}
+.sheet header{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sheet h2{font:400 26px/1.1 var(--serif);margin:0}
+.sheet .x{font-size:14px;color:var(--ink2);padding:6px 10px;border:1px solid var(--rule);border-radius:999px}
+.sheet p.note{margin:0;color:var(--ink2);font-size:14px}
+#map-canvas{width:100%;aspect-ratio:1;max-width:100%;border-radius:8px;cursor:pointer;display:block;background:#E8DEC6}
+#journal-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px}
+#journal-list li{padding:6px 0;border-top:1px solid var(--rule);font-size:14px;color:var(--ink3);display:flex;gap:8px;align-items:center}
+#journal-list li i{width:12px;height:12px;border-radius:50%;flex:none;opacity:.35}
+#journal-list li.met{color:var(--ink)} #journal-list li.met i{opacity:1}
+#touch{position:absolute;inset:auto 0 0 0;height:0}
+#stick{position:absolute;left:28px;bottom:calc(36px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:rgba(242,234,216,.18);border:1px solid rgba(242,234,216,.35)}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(242,234,216,.7)}
+#tbtns{position:absolute;right:20px;bottom:calc(90px + env(safe-area-inset-bottom,0px));display:grid;gap:10px}
+#tbtns button{width:58px;height:58px;border-radius:50%;background:rgba(242,234,216,.75);color:var(--ink);font-size:13px}
+
+/* ---------- TITLE ---------- */
+#title{position:fixed;inset:0;display:grid;align-items:end;background:linear-gradient(to top,rgba(12,12,22,.9) 0%,rgba(12,12,22,.55) 45%,rgba(12,12,22,.06) 100%);color:#F7F0E2;z-index:10;transition:opacity 1s var(--ease),visibility 1s;padding:0 16px calc(36px + env(safe-area-inset-bottom,0px))}
+#title.off{opacity:0;visibility:hidden}
+#title .in{max-width:1040px;margin:0 auto;width:100%;display:grid;gap:14px}
+#title .eyebrow{font:500 12px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#F3C98C}
+#title h1{font:400 clamp(48px,9vw,108px)/.95 var(--serif);margin:0;letter-spacing:.01em}
+#title h1 span{font-family:var(--jp);font-weight:900;font-size:.4em;vertical-align:.6em;margin-left:.3em;color:#F3A85A}
+#title p{margin:0;max-width:60ch;font-size:clamp(15px,1.8vw,18px);color:rgba(247,240,226,.86)}
+#title .row{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center;margin-top:8px}
+#title .row button{padding:12px 24px;border-radius:999px;font-size:16px;transition:transform .3s var(--ease)}
+#title .row button:hover{transform:translateY(-1px)}
+#go-lab{background:#F7F0E2;color:var(--ink)}
+#go-vil{border:1px solid rgba(247,240,226,.6)}
+#title .keys{font-size:13px;color:rgba(247,240,226,.62)}
+#title .load{font-size:13px;color:#F3C98C;font-variant-numeric:tabular-nums}
+
+@media (max-width: 860px){
+  #lib{top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px));left:16px;right:16px;width:auto;height:150px;grid-template-rows:auto minmax(0,1fr)}
+  #lib h2{display:none}
+  #card{top:auto;left:16px;right:16px;width:auto;bottom:calc(224px + env(safe-area-inset-bottom,0px));max-height:30%}
+  #card dl,#card .stamp{display:none}
+  #hint{display:none}
+  #brand span{display:none}
+  #tod{display:none}
+}
+@media (prefers-reduced-motion: reduce){ *{animation-duration:.01ms!important;transition-duration:.01ms!important} }
+</style>
+
+<canvas id="c" tabindex="0" aria-label="Konoha 3D view"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+
+<div id="bar">
+  <div id="brand" class="chip"><b>Konoha</b><span>木ノ葉隠れの里</span></div>
+  <div id="modes" class="chip" role="group" aria-label="Mode">
+    <button id="m-lab" aria-pressed="true">Model Lab</button>
+    <button id="m-vil" aria-pressed="false">Village</button>
+  </div>
+  <div id="tod" class="chip" role="group" aria-label="Time of day">
+    <button data-tod="day" aria-pressed="true">Day</button>
+    <button data-tod="golden" aria-pressed="false">Sunset</button>
+    <button data-tod="night" aria-pressed="false">Night</button>
+  </div>
+</div>
+
+<section id="lab" hidden>
+  <aside id="lib" aria-label="Model files">
+    <h2>Registry <small id="count"></small></h2>
+    <input id="q" type="search" placeholder="Search Naruto, Kurama, ramen…" aria-label="Search models" autocomplete="off">
+    <nav id="list"></nav>
+  </aside>
+  <article id="card" aria-live="polite">
+    <div class="stamp"><span id="c-file">File 001</span><b>忍</b></div>
+    <div class="who"><span id="c-group"></span><h2 id="c-name"></h2><p id="c-role"></p></div>
+    <dl>
+      <dt>Size</dt><dd id="c-size"></dd>
+      <dt>Mesh</dt><dd id="c-tris"></dd>
+      <dt>Palette</dt><dd><div id="c-pal"></div></dd>
+    </dl>
+    <div class="sect"><h4>Actions</h4><div id="acts"></div></div>
+    <div class="sect" id="c-jutsu-s"><h4>Jutsu</h4><p id="c-jutsu" style="margin:0;font-size:14px"></p></div>
+    <div class="sect"><h4>In the village</h4><p id="c-does"></p></div>
+  </article>
+  <div id="hint">Drag to turn · scroll or pinch to zoom · ← → for the next file</div>
+  <div id="views" class="chip" role="group" aria-label="View">
+    <button data-v="34" aria-pressed="true">¾</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="back">Back</button><button data-v="top">Top</button>
+    <span class="sep"></span><button data-v="blueprint">Blueprint</button><button data-v="lineup">Line-up</button><button data-v="spin" aria-pressed="true">Spin</button>
+  </div>
+</section>
+
+<section id="vil" hidden>
+  <div id="where" class="chip"><span class="k">Konoha</span><span id="place">Main Street</span></div>
+  <div id="vtools">
+    <button class="chip" id="b-friends">Shinobi <b id="met">0/0</b></button>
+    <button class="chip" id="b-map">Map <kbd>M</kbd></button>
+  </div>
+  <div id="prompt" class="chip" hidden><kbd>E</kbd><span>Talk to</span><span id="prompt-name"></span></div>
+  <div id="dialog" hidden>
+    <header><span id="dlg-name"></span><span id="dlg-role"></span></header>
+    <div id="dlg-text"></div>
+    <div id="dlg-acts"></div>
+    <footer>Click or press E to continue</footer>
+  </div>
+  <div id="jutsu" class="chip" aria-label="Jutsu">
+    <button data-j="rasengan"><kbd>1</kbd>Rasengan</button>
+    <button data-j="clones"><kbd>2</kbd>Shadow clones</button>
+    <button data-j="handsign"><kbd>3</kbd>Hand signs</button>
+    <button data-j="wave"><kbd>4</kbd>Wave</button>
+  </div>
+  <div id="touch" hidden><div id="stick"><i></i></div><div id="tbtns"><button id="t-jump">Jump</button><button id="t-talk">Talk</button></div></div>
+</section>
+<div id="caption"><div id="cap-jp"></div><div id="cap-name"></div><div id="cap-sub"></div><div class="rule"></div></div>
+<div id="toast" class="chip"></div>
+
+<div class="panel" id="map-panel" hidden>
+  <div class="sheet"><header><h2>Konoha</h2><button class="x" data-close>Close</button></header>
+  <canvas id="map-canvas" width="900" height="900"></canvas>
+  <p class="note">Tap a place to travel there.</p></div>
+</div>
+<div class="panel" id="friends-panel" hidden>
+  <div class="sheet"><header><h2>Shinobi you've met</h2><button class="x" data-close>Close</button></header>
+  <ul id="journal-list"></ul></div>
+</div>
+
+<section id="title">
+  <div class="in">
+    <span class="eyebrow">Hinterland · Region II</span>
+    <h1>Konoha<span>木ノ葉</span></h1>
+    <p>The Hidden Leaf, built as the second great region of Hinterland. Every shinobi, tailed beast and building, cel-shaded and posable in the Model Lab, then alive in the village: walk it as Naruto and stop to talk.</p>
+    <div class="row">
+      <button id="go-lab">Open the Model Lab</button>
+      <button id="go-vil">Walk the village</button>
+      <span class="keys">WASD walk · Shift run · Space jump · E talk · 1–4 jutsu · M map</span>
+    </div>
+    <span class="load" id="load">Preparing the registry…</span>
+  </div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

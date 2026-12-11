@@ -25,13 +25,14 @@ Lives in the studio umbrella at `studio/afterlight-web-MAX/` (git submodule). Pu
 | `lab/js/catalog.js` | AK9 every model's file card (`rigDef`/`TK.def` calls with num, name, src, status, palette, parts) | 17 KB |
 | `lab/js/screens.js` | 19 in-show 2D screens (system plates, phones, CRT news, title cards, rank badges, fuel gauge), HTML/CSS | 22 KB |
 | `lab/js/app.js` | AL0 lab UI: views, turnaround/blueprint sheets, finishes, exploded view, states, lights, bloom | 38 KB |
+| `reference/hinterland/` | Sam's earlier Hinterland + Konoha work, the code base the lab forks from. Read-only reference; its README maps it | 38 MB |
 | `docs/ARTIFACTS.md` | published pages (links) and how to republish | small |
 | `docs/LOG.md` | dated one-line history, newest first | small |
 
 Add a model: builder in the matching js file (returns a THREE.Group in metres, base at y=0), then one `TK.def`/`rigDef`
 line in `catalog.js` with `status: "art"` (from Sam's sheets) or `"bible"` (from text only = proposal).
 
-## Reference art (NOT in this repo, too big)
+## Reference art for AFTERLIGHT (NOT in this repo, too big)
 - Approved sheets, keyframes, `shots.json` (all 51 shots P1-P7): github.com/samrat10000/Hinterland- , folder `afterlight/`
   (`01-EP1-Keyframes-P1-P4/.../shots.json`, `03-EP1-Continuity`, `05-Kagari-Art-and-Head-Studies`, `06-CP01-02-Hatchback`).
 - Blender series repo `../afterlight/` has `BIBLE.md` and `assets/REGISTRY.md`. Bible tie-breaker: `docs/STORY-BIBLE.md`.

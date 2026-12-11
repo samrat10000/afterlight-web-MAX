@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#08080e">
+<title>Hinterland: Day 1 reel</title>
+<style>
+:root{--serif:"Cormorant Garamond","Iowan Old Style","Palatino Linotype",Georgia,serif;--sans:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--jp:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Noto Serif CJK JP",serif;--paper:#fff8ea;--gold:#f3c98c;--verm:#c0392b;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#08080e;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100vw;height:100vh;overflow:hidden;--u:4px;background:#000}
+#c{display:block;width:100%;height:100%}
+.ov{position:absolute;pointer-events:none;color:var(--paper);text-align:center;opacity:0}
+#title{left:5%;right:5%;top:20%;text-shadow:0 4px 30px rgba(10,10,20,.7)}
+#title .jp{font:900 calc(var(--u)*6)/1 var(--jp);color:var(--gold);letter-spacing:.32em;margin-left:.32em;margin-bottom:calc(var(--u)*1.5)}
+#title .big{font:500 calc(var(--u)*24)/.95 var(--serif);letter-spacing:.01em}
+#title .small{font:500 calc(var(--u)*3.9)/1.3 var(--sans);letter-spacing:.18em;text-transform:uppercase;margin-top:calc(var(--u)*2)}
+#cap{left:6%;right:6%;top:13%;text-shadow:0 2px 18px rgba(20,16,30,.7)}
+#cap .jp{font:700 calc(var(--u)*4.6)/1 var(--jp);color:var(--gold);letter-spacing:.16em;margin-bottom:calc(var(--u)*1.8)}
+#cap .en{font:500 calc(var(--u)*9)/1.05 var(--serif);letter-spacing:.02em}
+#sub{left:7%;right:7%;bottom:17%;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.2)}
+#sub .who{font:700 calc(var(--u)*3.2)/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#sub .line{font:500 calc(var(--u)*5.1)/1.3 var(--sans);background:rgba(10,10,18,.62);padding:calc(var(--u)*1.6) calc(var(--u)*3);border-radius:calc(var(--u)*2);max-width:100%}
+#cover{inset:0;background:#08080e;opacity:0}
+#card{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2)}
+#card .big{font:500 calc(var(--u)*22)/1 var(--serif)}
+#card .small{font:500 calc(var(--u)*4)/1.3 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+#count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--paper);font:400 calc(var(--u)*30)/1 var(--serif)}
+#loading,#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--paper);font-family:var(--sans);padding:24px}
+#loading{background:#08080e;font-size:17px;letter-spacing:.06em}
+#start{background:linear-gradient(180deg,rgba(8,8,14,.15),rgba(8,8,14,.72) 70%)}
+#start h1{font:500 clamp(48px,10vw,88px)/1 var(--serif);margin:0 0 6px;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+#start .sub{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 28px}
+#play{appearance:none;border:0;border-radius:14px;background:var(--verm);color:var(--paper);font:600 19px/1.2 var(--sans);padding:18px 30px;width:min(360px,100%);box-shadow:0 10px 30px rgba(192,57,43,.45);cursor:pointer}
+#play:active{transform:scale(.98)}
+#start .row{display:flex;gap:18px;margin:20px 0 6px;font-size:15px;flex-wrap:wrap;justify-content:center}
+#start label{display:flex;gap:8px;align-items:center;cursor:pointer}
+#start input{width:18px;height:18px;accent-color:var(--verm)}
+#start .tip{max-width:360px;font-size:14px;line-height:1.45;opacity:.82;margin:14px 0 0}
+[hidden]{display:none!important}
+@media (pointer:coarse){#frameL{display:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="title" class="ov"><div class="jp">隠れ里</div><div class="big">Day 1</div><div class="small">of my own ninja village</div></div>
+  <div id="cap" class="ov"><div class="jp" id="capJ"></div><div class="en" id="capE"></div></div>
+  <div id="sub" class="ov"><span class="who" id="who"></span><span class="line" id="line"></span></div>
+  <div id="cover" class="ov"></div>
+  <div id="card" class="ov"><div class="big">Day 1</div><div class="small">see you on day 2</div></div>
+  <div id="count"></div>
+</div>
+<div id="start" hidden>
+  <h1>Hinterland</h1>
+  <p class="sub">Day 1 reel · about 34 seconds</p>
+  <button id="play" type="button">Play the Day 1 reel</button>
+  <div class="row"><label><input type="checkbox" id="capT" checked> Captions</label><label id="frameL"><input type="checkbox" id="frameT" checked> 9:16 frame</label></div>
+  <p class="tip">Start your screen recording, then tap play. A 3 second countdown runs on black first. Double tap or press Esc to stop.</p>
+</div>
+<div id="loading">Building the village…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if (!window.THREE) document.getElementById("loading").textContent = "Couldn't load the 3D library. Check your connection and reload.";
+</script>
+<script>

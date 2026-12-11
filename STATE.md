@@ -8,6 +8,7 @@ Working now: nobody
 - Phase 2 UI kit + model lab: built (`lab/`), published privately (see `docs/ARTIFACTS.md`).
   51 models (6 cast, 6 crowd kit, 2 creatures, 4 vehicles, 5 sets, 24 props, 4 effects) + 19 in-show screens.
   Checked with a headless smoke test (every model, view, finish, state: 0 failures). NOT yet seen in a real browser.
+- Hinterland + Konoha work copied in as `reference/hinterland/` (reference only, the base the lab forks from).
 - Not built: Ren, Hannah, blank test card (no art yet, Sam's rule). Boss eyes X-02 and rank badges P-13..18 are
   proposals built from bible text (`status: "bible"` in catalog.js).
 

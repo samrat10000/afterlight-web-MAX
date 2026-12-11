@@ -1,0 +1,386 @@
+<title>Hinterland UI Kit</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Marcellus&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3EDE0; --fg:#2B2622; --dim:rgba(43,38,34,.66); --faint:rgba(43,38,34,.16); --panel:#FBF7EF; --accent:#B8693F;
+  --ink:#F6F1E7; --ink-dim:rgba(246,241,231,.7); --sun:#E9C47E; --sun-soft:#F2C48D; --glass:rgba(22,26,30,.38); --glass-line:rgba(255,255,255,.14);
+  --stamp:#E38B6B; --paper:#F3EDE0; --paper-ink:#2B2622; --ease:cubic-bezier(.45,0,.2,1);
+  --serif:"Marcellus",Georgia,serif; --sans:"Jost","Avenir Next","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#15181C; --fg:#F1EBDF; --dim:rgba(241,235,223,.66); --faint:rgba(241,235,223,.14); --panel:#1D2126; --accent:#E9A47A; } }
+:root[data-theme="dark"]{ --bg:#15181C; --fg:#F1EBDF; --dim:rgba(241,235,223,.66); --faint:rgba(241,235,223,.14); --panel:#1D2126; --accent:#E9A47A; }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 16px 80px}
+header h1{font:400 clamp(30px,5vw,48px)/1.05 var(--serif);margin:0 0 8px}
+header p{margin:0;max-width:62ch;color:var(--dim);font-weight:300;font-size:17px;line-height:1.5}
+.tag{display:inline-block;font-size:12px;letter-spacing:.06em;color:var(--accent);margin-bottom:10px}
+h2{font:400 26px/1.1 var(--serif);margin:56px 0 6px}
+h2 + p{margin:0 0 18px;color:var(--dim);font-weight:300;max-width:70ch;line-height:1.5}
+/* the world: a painted coast at golden hour */
+.world{position:relative;overflow:hidden;border-radius:14px;color:var(--ink);isolation:isolate;
+  background:
+    radial-gradient(60% 40% at 72% 58%,rgba(255,214,150,.75),transparent 70%),
+    linear-gradient(180deg,#7E9CC4 0%,#B9B3C6 30%,#F0C9A0 52%,#F5D2A6 58%,#7C9A6A 58.2%,#6E8C5C 70%,#5C7A4E 100%)}
+.world svg.land{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.world.film{filter:sepia(.25) saturate(.9) contrast(1.05)}
+.world.water{filter:saturate(.8) brightness(1.06) contrast(.92) blur(.3px)}
+.world.ink{filter:grayscale(1) contrast(1.4) brightness(1.1) sepia(.35)}
+.screen{aspect-ratio:16/9;width:100%}
+.glass{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--glass-line);border-radius:14px}
+.lbl{position:absolute;font:500 10px var(--sans);letter-spacing:.06em;background:var(--accent);color:#fff;border-radius:9px;padding:2px 7px;z-index:4;pointer-events:none;opacity:.92}
+/* U2 compass */
+.compass{position:absolute;left:50%;top:3.5%;transform:translateX(-50%);width:min(360px,46%);height:30px;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.compass .strip{position:absolute;top:0;height:30px;white-space:nowrap;font:400 13px/30px var(--sans);transition:transform .2s linear}
+.compass .strip span{display:inline-block;width:40px;text-align:center;opacity:.72;position:relative}.compass .strip span.c{opacity:1;font-family:var(--serif);font-size:15px}
+.compass .strip span.wonder:after{content:"";position:absolute;left:50%;top:3px;width:6px;height:6px;background:var(--sun);transform:translateX(-50%) rotate(45deg)}
+.compass:after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:7px;background:var(--ink);transform:translateX(-1px);border-radius:1px}
+/* U3 speed ring */
+.speedo{position:absolute;right:2.2%;bottom:5%;width:clamp(78px,12%,128px);aspect-ratio:1}
+.speedo .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:400 clamp(18px,2.6vw,30px)/1 var(--serif)}.speedo small{display:block;font:300 11px var(--sans);opacity:.75}
+.speedo .arc{transition:stroke-dasharray .3s var(--ease)}
+/* journey card + stamps + sky dial */
+.jcard{position:absolute;left:2%;top:3.5%;padding:10px 14px;max-width:34%}
+.jcard b{display:block;font:400 clamp(15px,1.9vw,21px)/1.1 var(--serif)}.jcard span{display:block;font-weight:300;font-size:clamp(11px,1.2vw,13px);opacity:.85;margin-top:3px}
+.stamps{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}.stamps i{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(246,241,231,.5);display:block;cursor:pointer;transition:background .8s var(--ease),box-shadow .8s var(--ease)}.stamps i.on{background:var(--stamp);border-color:#F6D3C2;box-shadow:0 0 0 3px rgba(227,139,107,.25)}
+.dial{position:absolute;left:2%;width:54px;height:54px}
+/* U5 radio */
+.radio{position:absolute;right:2%;top:3.5%;padding:7px 13px 7px 9px;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:12.5px;color:var(--ink)}
+.radio .disc{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#F6F1E7 0 3px,#3a3633 4px 8px,#6b5f55 9px 13px);animation:spin 3s linear infinite;animation-play-state:paused}
+.radio.on .disc{animation-play-state:running}.radio small{display:block;opacity:.72;font-size:11px}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* U7 toast */
+.toast{position:absolute;left:50%;top:15%;transform:translate(-50%,-6px);padding:8px 15px;font-size:14px;opacity:0;transition:opacity .8s,transform .8s var(--ease);white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* U11 hold prompt */
+.prompt{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-weight:300;font-size:15px;color:var(--ink-dim);cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.prompt svg{width:24px;height:24px}.prompt .ring{transition:none}
+/* U12 bubble */
+.bubble{position:absolute;left:24%;top:30%;background:var(--paper);color:var(--paper-ink);border-radius:12px;padding:9px 13px 10px;max-width:250px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.bubble:after{content:"";position:absolute;left:28px;bottom:-9px;border:10px solid transparent;border-top-color:var(--paper);border-bottom:0}
+.bubble b{font:400 14px var(--serif);display:block;margin-bottom:2px}.bubble span{font-size:15px;line-height:1.35}
+.bubble span i{font-style:normal;opacity:0;transition:opacity .5s var(--ease)}.bubble span i.on{opacity:1}
+/* U13 arrival */
+.arrive{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+.arrive b{font:400 clamp(26px,4.4vw,48px)/1 var(--serif);opacity:0;transition:opacity 1.2s var(--ease)}.arrive span{font-weight:300;font-size:clamp(13px,1.5vw,17px);opacity:0;transition:opacity 1.2s var(--ease) .4s;margin-top:8px}
+.arrive.on b,.arrive.on span{opacity:1}
+/* U8 photo */
+.letter{position:absolute;left:0;right:0;height:0;background:#0f0f12;transition:height .9s var(--ease);z-index:3}.letter.t{top:0}.letter.b{bottom:0}
+.photo .letter{height:9%}.photo .hud{opacity:0}
+.hud{transition:opacity .6s var(--ease)}
+.cap{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);font:400 clamp(13px,1.7vw,18px) var(--serif);opacity:0;transition:opacity 1.2s;z-index:4;white-space:nowrap}
+.photo .cap{opacity:1}
+.frame-post .shot{outline:14px solid #F6F1E7;outline-offset:-14px}
+.frame-pola .shot{outline:14px solid #FBFAF6;outline-offset:-14px;border-bottom:44px solid #FBFAF6}
+.shot{position:absolute;inset:0;pointer-events:none;z-index:2}
+.pbar{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-weight:300}
+.pbar span{color:var(--dim)}.pbar button{font:inherit;color:var(--fg);background:none;border:0;padding:2px 0;cursor:pointer;position:relative}
+.pbar button.on{color:var(--accent)}.pbar button.on:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:var(--accent)}
+/* gallery */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.tile{background:var(--panel);border:1px solid var(--faint);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.tile .world{border-radius:0;height:190px;display:grid;place-items:center}
+.tile .meta{padding:12px 14px 14px}
+.tile .meta b{font:400 18px var(--serif)}.tile .meta em{font-style:normal;font-size:12px;color:var(--accent);margin-right:6px}
+.tile .meta p{margin:5px 0 0;color:var(--dim);font-weight:300;font-size:14px;line-height:1.45}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{font:400 14px var(--sans);color:var(--fg);background:transparent;border:1px solid var(--faint);border-radius:20px;padding:7px 14px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--dim);flex-wrap:wrap}
+input[type=range]{accent-color:var(--accent);width:min(260px,60vw)}
+/* garage strip */
+.cards{display:flex;gap:8px;overflow-x:auto;padding:4px 10px;scrollbar-width:none;width:100%;scroll-snap-type:x mandatory}.cards::-webkit-scrollbar{display:none}
+.card{flex:0 0 auto;width:118px;padding:9px 11px;cursor:pointer;scroll-snap-align:center;transition:background .35s,color .35s}
+.card.on{background:rgba(246,241,231,.88);color:#2B2622}
+.card .id{font-size:10px;opacity:.65}.card b{display:block;font:400 16px/1.1 var(--serif);margin:2px 0}.card .k{font-size:11px;font-weight:300;opacity:.8;white-space:nowrap}
+.bars{display:grid;gap:3px;margin-top:6px}.bars div{height:3px;border-radius:2px;background:rgba(128,120,110,.35)}.bars div i{display:block;height:100%;background:currentColor;opacity:.75;border-radius:2px}
+/* pocket map */
+.pmap{width:170px;height:170px;border-radius:50%;background:var(--paper);box-shadow:0 8px 30px rgba(0,0,0,.18);overflow:hidden;position:relative}
+/* cargo chips */
+.chips{display:flex;gap:8px}.chip{width:46px;height:46px;display:grid;place-items:center;font-size:22px}
+.chip.wob{animation:wob 1.6s var(--ease) infinite}@keyframes wob{0%,100%{transform:rotate(0)}30%{transform:rotate(-6deg)}60%{transform:rotate(4deg)}}
+/* settings list */
+.set{list-style:none;margin:0;padding:8px 14px;width:86%;color:var(--ink);background:rgba(16,22,28,.52);border-radius:6px}.set li{display:flex;justify-content:space-between;padding:5px 0;font-weight:300;font-size:14px;border-bottom:1px solid rgba(246,241,231,.12)}.set li b{font-weight:400;color:var(--sun)}
+/* phone */
+.phone{width:150px;height:300px;border-radius:26px;border:6px solid #1c1c1f;position:relative;overflow:hidden}
+.pedal{position:absolute;width:40px;height:56px;border-radius:12px;bottom:16px;background:rgba(22,26,30,.55)!important}
+/* scrapbook */
+.book{width:86%;height:150px;background:var(--paper);color:var(--paper-ink);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:10px 12px;position:relative}
+.book .tabs{display:flex;gap:10px;font-size:11.5px;border-bottom:1px solid rgba(43,38,34,.15);padding-bottom:5px}.book .tabs span{cursor:pointer;opacity:.6}.book .tabs span.on{opacity:1;color:#B8693F}
+.book .pg{font:400 15px var(--serif);margin-top:12px}.book .pg small{display:block;font:300 12px var(--sans);opacity:.7;margin-top:4px}
+.corner{position:absolute;right:10px;bottom:8px;font-size:22px;opacity:.8}
+.loadp{width:86%;aspect-ratio:3/2;background:linear-gradient(180deg,#E8B9A4,#F3D7B5 55%,#8FA98A 56%,#6F8C66);border:8px solid #F6F1E7;border-radius:4px;position:relative;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.loadp p{position:absolute;left:0;right:0;bottom:10px;text-shadow:0 1px 8px rgba(0,0,0,.35);text-align:center;margin:0;font:400 14px var(--serif);color:var(--ink)}
+.loadp .line{position:absolute;left:-8px;bottom:-10px;height:1px;background:var(--sun);width:0;animation:load 5s var(--ease) infinite}
+@keyframes load{to{width:calc(100% + 16px)}}
+@media (prefers-reduced-motion: reduce){.radio .disc,.chip.wob,.loadp .line{animation:none}}
+@media (max-width:640px){.bubble{left:6%;top:24%;max-width:62%}.bubble span{font-size:13px}.jcard{max-width:46%}.radio small{display:none}.prompt{font-size:13px}}
+footer{margin-top:60px;color:var(--dim);font-size:13px;font-weight:300}
+/* ---------- festival (FU1–FU12) ---------- */
+.night{background:radial-gradient(50% 35% at 50% 62%,rgba(255,190,120,.35),transparent 70%),linear-gradient(180deg,#141A33 0%,#28305A 42%,#4B4466 56%,#2E2A2A 56.4%,#3A3230 100%)}
+.night svg.land{z-index:-1}
+.fz{position:absolute;inset:0;font-family:var(--sans)}
+.wood{background:linear-gradient(180deg,#B98454,#9C6A40);color:#FBF3E4;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.wood b{font:400 17px var(--serif)}
+.fx-rally{position:absolute;left:2.5%;top:4%;padding:10px 12px 12px;width:min(270px,44%)}
+.fx-rally .row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.fx-rally i{aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(251,243,228,.6);display:grid;place-items:center;font:400 9px var(--sans);font-style:normal;cursor:pointer;position:relative;overflow:hidden}
+.fx-rally i::after{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,#D6402F 55%,rgba(214,64,47,.0) 72%);transform:scale(0);opacity:0;transition:transform .8s var(--ease),opacity .8s var(--ease)}
+.fx-rally i.on::after{transform:scale(1);opacity:.92}
+.fx-rally i span{position:relative;z-index:1}
+.fx-mode{position:absolute;left:50%;top:4%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:22px}
+.fx-mode button{font:400 13px var(--sans);color:var(--ink-dim);background:none;border:0;border-radius:18px;padding:6px 12px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.fx-mode button.on{background:rgba(246,241,231,.9);color:#2B2622}
+.fx-mode button[disabled]{opacity:.35;cursor:default}
+.fx-mode svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fx-fw{position:absolute;right:2.5%;top:4%;padding:7px 14px;border-radius:18px;font-size:13px;color:var(--ink);display:flex;gap:10px;align-items:center}
+.fx-fw button{font:400 12px var(--sans);color:#2B2622;background:var(--sun-soft);border:0;border-radius:12px;padding:4px 10px;cursor:pointer}
+.fx-board{position:absolute;right:3%;bottom:6%;width:min(250px,40%);padding:0 0 10px;overflow:hidden}
+.fx-board .noren{display:flex;height:30px}
+.fx-board .noren span{flex:1;background:#2F4C6E;border-right:2px solid #B98454;border-radius:0 0 8px 8px;display:grid;place-items:center;font:400 14px var(--serif);color:#FBF3E4}
+.fx-board ul{list-style:none;margin:8px 0 0;padding:0 12px}
+.fx-board li{display:flex;justify-content:space-between;padding:5px 6px;border-radius:8px;cursor:pointer;font-size:14px}
+.fx-board li.on{background:rgba(251,243,228,.18)}
+.fx-board li em{font-style:normal;color:#FFE2A8}
+.fx-board .foot{display:flex;justify-content:space-between;padding:6px 18px 0;font-size:12px;color:rgba(251,243,228,.8)}
+.fx-cast{position:absolute;left:2.5%;bottom:6%;display:flex;gap:12px;align-items:center;padding:10px 16px 10px 10px;border-radius:40px;max-width:min(360px,52%);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.fx-cast.off{opacity:0;transform:translateY(8px)}
+.fx-cast .pt{width:58px;height:58px;flex:none;border-radius:50%;border:3px solid #F6F1E7;display:grid;place-items:center;overflow:hidden}
+.fx-cast b{display:block;font:400 17px var(--serif);color:var(--ink)}
+.fx-cast span{font-size:13px;color:var(--ink-dim);line-height:1.35}
+.fx-bulbs{position:absolute;left:0;right:0;top:0;height:30%;pointer-events:none}
+.fx-bulbs circle{animation:tw 3.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.55}}
+.fan{width:170px;height:100px;position:relative;cursor:pointer}
+.fan .leaf{position:absolute;left:50%;bottom:0;width:22px;height:96px;margin-left:-11px;transform-origin:50% 100%;border-radius:11px 11px 2px 2px;background:linear-gradient(180deg,#F3EDE0,#E6D9C0);border:1px solid #CDBA98;transition:transform .7s var(--ease)}
+.fan .face{position:absolute;inset:0;opacity:0;transition:opacity .5s var(--ease) .2s;pointer-events:none}
+.fan.open .face{opacity:1}
+.poi{width:96px;height:96px;border-radius:50%;border:7px solid #E46B3F;display:grid;place-items:center;position:relative;cursor:pointer;background:radial-gradient(circle,rgba(255,255,255,.85) 0 var(--p,62%),rgba(255,255,255,.12) calc(var(--p,62%) + 1%));transition:--p .4s}
+.poi b{font:400 22px var(--serif);color:#2B2622}
+.poi small{position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--ink);font-size:13px}
+.tanz{width:58px;height:150px;background:#F2B8C6;border-radius:3px;padding:12px 6px;writing-mode:vertical-rl;font:400 15px var(--serif);color:#5A2E3A;box-shadow:0 4px 10px rgba(0,0,0,.2);transform-origin:50% 0;animation:sw 4s ease-in-out infinite;outline:none;overflow:hidden}
+@keyframes sw{50%{transform:rotate(3deg)}}
+.odori{position:relative;width:170px;height:150px}
+.odori .me{position:absolute;left:50%;top:50%;width:18px;height:30px;margin:-15px 0 0 -9px;border-radius:9px 9px 4px 4px;background:#F3EEE2}
+.odori i{position:absolute;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px;color:#2B2622;background:rgba(246,241,231,.25);transition:background .5s var(--ease),transform .5s var(--ease)}
+.odori i.lit{background:#F2C48D;transform:scale(1.15)}
+.lant{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.lant .l{width:44px;height:52px;border-radius:10px;background:radial-gradient(circle at 50% 45%,#FFE6B5,#F2A65A);box-shadow:0 0 30px rgba(255,190,110,.75);transition:transform 2.6s var(--ease),opacity 2.6s var(--ease);display:grid;place-items:center;font:400 10px var(--serif);color:#6B3A1E;text-align:center;padding:4px}
+.lant.up .l{transform:translateY(-120px) scale(.6);opacity:0}
+.lant small{color:var(--ink);font-size:13px}
+.ward{display:grid;grid-template-columns:repeat(4,30px);gap:8px}
+.ward span{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.ward span.on{border-color:#F6F1E7}
+.diary{width:150px;height:130px;background:#F3EDE0;border-radius:6px;padding:10px;color:#2B2622;box-shadow:0 4px 12px rgba(0,0,0,.2);font:400 14px var(--serif);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.diary small{font:300 11px var(--sans);color:rgba(43,38,34,.7)}
+@media (max-width:640px){#fest{aspect-ratio:3/4}.fx-mode{top:27%;left:3%;transform:none}.fx-fw{top:27%}.fx-rally{top:4%}#ftoast{top:40%;white-space:normal;max-width:80%;text-align:center}.fx-board{width:52%;bottom:3%}.fx-board li{font-size:12px;padding:3px 4px}.fx-cast{max-width:46%;padding:6px 10px 6px 6px}.fx-cast .pt{width:38px;height:38px}.fx-cast span{display:none}.fx-rally{width:48%}.fx-rally i{font-size:0}.fx-mode button span{display:none}.fx-fw{font-size:11px;padding:5px 8px}}
+@media (prefers-reduced-motion: reduce){.tanz,.fx-bulbs circle{animation:none}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="tag">Plan v2 · Phases 17–18 · docs/plan/UI.md + FESTIVAL.md</div>
+  <h1>Hinterland UI kit</h1>
+  <p>Thirty calm components for the HUD, the festival, the garage, photos, maps and the journal. Everything here is live: press, drag and hold things. The world behind is a painted stand-in for the game.</p>
+</header>
+
+<h2>In the game</h2>
+<p>How they sit together while driving. Only three widgets show at once (journey card, compass, speed ring); the rest appear when needed. Try the buttons under the screen.</p>
+<div class="world screen" id="main">
+  <svg class="land" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 520 C200 470 330 500 480 480 C640 455 760 500 900 470 C1080 430 1250 480 1600 450 L1600 900 L0 900Z" fill="#8FA27A" opacity=".55"/>
+    <path d="M0 600 C180 560 360 610 560 570 C760 530 900 600 1120 560 C1300 530 1450 570 1600 545 L1600 900 L0 900Z" fill="#6E8C5C"/>
+    <path d="M640 900 C700 760 760 640 800 560 C840 640 900 760 960 900Z" fill="#7B776F" opacity=".75"/>
+    <path d="M790 900 L798 580 L802 580 L810 900Z" fill="#E9E2CF" opacity=".55"/>
+    <g fill="#F2BFCB" opacity=".95"><circle cx="300" cy="500" r="46"/><circle cx="345" cy="485" r="40"/><circle cx="262" cy="490" r="34"/><circle cx="1260" cy="470" r="52"/><circle cx="1310" cy="455" r="38"/></g>
+    <g fill="#6B4A3A"><rect x="296" y="520" width="9" height="70"/><rect x="1262" y="500" width="10" height="80"/></g>
+    <rect x="745" y="660" width="110" height="74" rx="18" fill="#ECE7DA"/><rect x="760" y="640" width="80" height="44" rx="12" fill="#ECE7DA"/><rect x="766" y="648" width="68" height="20" rx="6" fill="#3E5862" opacity=".8"/>
+    <circle cx="768" cy="738" r="16" fill="#2A2928"/><circle cx="832" cy="738" r="16" fill="#2A2928"/>
+  </svg>
+  <div class="shot"></div>
+  <div class="letter t"></div><div class="letter b"></div>
+  <div class="cap">The Hako, golden hour, on the Sakura Line</div>
+  <div class="hud">
+    <div class="jcard glass"><b>Sakura Line</b><span>Deliver the flowers before the last train</span><div class="stamps" id="stamps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+    <svg class="dial" id="dial" viewBox="0 0 54 54" style="top:calc(3.5% + 104px)"><circle cx="27" cy="27" r="25" fill="rgba(22,26,30,.38)" stroke="rgba(255,255,255,.14)"/><path d="M7 33 A20 20 0 0 1 47 33" fill="none" stroke="rgba(246,241,231,.3)" stroke-width="1.5"/><circle id="sundot" cx="40" cy="20" r="3.6" fill="#F2C48D"/><text x="27" y="40" text-anchor="middle" font-size="12" fill="#F6F1E7">✿</text></svg>
+    <div class="compass"><div class="strip" id="strip"></div></div>
+    <div class="radio glass" id="radio"><div class="disc"></div><div>Radio Hinterland<small id="rline">tap to tune in · harbour lo-fi</small></div></div>
+    <div class="speedo"><svg viewBox="0 0 128 128" width="100%" height="100%"><circle cx="64" cy="64" r="56" fill="rgba(22,26,30,.38)" stroke="rgba(255,255,255,.14)"/><path d="M24 92 A46 46 0 1 1 104 92" fill="none" stroke="rgba(246,241,231,.25)" stroke-width="6" stroke-linecap="round"/><path class="arc" id="arc" d="M24 92 A46 46 0 1 1 104 92" fill="none" stroke="#F2C48D" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="40 100"/></svg><div class="num"><div><span id="kmh">32</span><small>km/h</small></div></div></div>
+    <div class="toast glass" id="toast"></div>
+    <div class="prompt" id="prompt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(246,241,231,.3)" stroke-width="2"/><circle class="ring" id="ring" cx="12" cy="12" r="10" fill="none" stroke="#F6F1E7" stroke-width="2" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 12 12)" stroke-linecap="round"/></svg><span id="ptext">Hold E · ring the bell</span></div>
+    <div class="bubble" id="bubble" style="display:none"><b>Old Haru</b><span id="btext"></span></div>
+    <div class="arrive" id="arrive"><b>Shiokaze Station</b><span>The sea comes right up to the platform.</span></div>
+  </div>
+  <span class="lbl" style="left:2%;top:1%">U1 U6</span><span class="lbl" style="left:46%;top:1%">U2</span><span class="lbl" style="right:2%;top:1%">U5</span><span class="lbl" style="right:2%;bottom:1%">U3</span><span class="lbl" style="left:2%;top:calc(3.5% + 88px)">U10</span><span class="lbl" style="left:44%;bottom:3%">U11</span>
+</div>
+<div class="ctl">Speed <input type="range" id="spd" min="0" max="80" value="32"> Heading <input type="range" id="hdg" min="0" max="359" value="20"> Time <input type="range" id="tod" min="0" max="100" value="62"></div>
+<div class="btnrow">
+  <button class="btn" data-a="toast">U7 · show a toast</button>
+  <button class="btn" data-a="stamp">U6 · win a stamp</button>
+  <button class="btn" data-a="bubble">U12 · traveller speaks</button>
+  <button class="btn" data-a="arrive">U13 · arrive somewhere</button>
+  <button class="btn" data-a="photo">U8 · photo mode</button>
+</div>
+<div class="pbar" id="pbar" style="display:none"><span>Filter</span><button class="on" data-f="">Clear</button><button data-f="film">Film</button><button data-f="water">Watercolour</button><button data-f="ink">Ink</button><span>Frame</span><button class="on" data-fr="">None</button><button data-fr="frame-post">Postcard</button><button data-fr="frame-pola">Polaroid</button></div>
+
+<h2>The garage</h2>
+<p>U4. Pick a ride: tap a card or use Q and E. Bars are pace, handling and room. Two-seat rides carry a small second-seat mark for multiplayer later.</p>
+<div class="world" style="padding:22px 0 16px"><div class="cards" id="cards"></div></div>
+
+<h2>The festival</h2>
+<p>FU1–FU12 for J26 Lantern Matsuri (docs/plan/FESTIVAL.md). Wood and paper instead of glass, so the festival feels hand-made. Tap the stamps, pick food on the board, switch how you travel, meet the cast.</p>
+<div class="world screen night" id="fest">
+  <svg class="land" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M520 505 C620 330 760 250 860 250 C980 250 1100 360 1200 505Z" fill="#232A44"/>
+    <g fill="#1B2036"><path d="M600 470 l18 -60 l18 60z"/><path d="M640 430 l16 -54 l16 54z"/><path d="M1080 440 l18 -62 l18 62z"/><path d="M1130 480 l16 -50 l16 50z"/><path d="M700 380 l14 -48 l14 48z"/><path d="M1010 360 l14 -46 l14 46z"/></g>
+    <g transform="translate(860 250)"><rect x="-70" y="-6" width="140" height="10" fill="#3A2E2A"/><path d="M-62 -6 L-40 -40 L40 -40 L62 -6Z" fill="#2B2A33"/><path d="M-80 -40 Q0 -78 80 -40 Q0 -58 -80 -40Z" fill="#2B2A33"/><rect x="-30" y="-36" width="60" height="30" fill="#E9B872" opacity=".85"/><path d="M-80 4 L-80 60 M-50 4 L-50 70 M50 4 L50 70 M80 4 L80 60" stroke="#3A2E2A" stroke-width="5"/></g>
+    <path d="M846 505 L852 300 L868 300 L874 505Z" fill="#6B6560" opacity=".7"/>
+    <g fill="none" stroke="#3A2E2A" stroke-width="2"><path d="M0 230 Q400 330 800 250 Q1200 330 1600 230"/><path d="M0 300 Q400 380 800 310 Q1200 380 1600 300"/></g>
+    <g fill="#2A2220"><rect x="40" y="560" width="300" height="140" rx="6"/><rect x="1260" y="560" width="300" height="140" rx="6"/><rect x="380" y="540" width="200" height="100" rx="6"/><rect x="1030" y="540" width="200" height="100" rx="6"/></g>
+    <g><path d="M30 560 L350 560 L340 520 L40 520Z" fill="#C8463C"/><path d="M1250 560 L1570 560 L1560 520 L1260 520Z" fill="#2F6E8C"/><path d="M372 540 L588 540 L580 512 L380 512Z" fill="#D9A23A"/><path d="M1022 540 L1238 540 L1230 512 L1030 512Z" fill="#7A4E8C"/></g>
+    <g fill="#FFD9A0"><circle cx="90" cy="590" r="16"/><circle cx="150" cy="590" r="16"/><circle cx="210" cy="590" r="16"/><circle cx="1330" cy="590" r="16"/><circle cx="1390" cy="590" r="16"/><circle cx="1450" cy="590" r="16"/><circle cx="430" cy="566" r="11"/><circle cx="480" cy="566" r="11"/><circle cx="1080" cy="566" r="11"/><circle cx="1130" cy="566" r="11"/></g>
+    <g opacity=".85"><circle cx="660" cy="660" r="16" fill="#F7C6D3"/><rect x="646" y="674" width="28" height="80" rx="12" fill="#3E6E8C"/><circle cx="740" cy="650" r="14" fill="#2B2421"/><rect x="727" y="662" width="26" height="72" rx="11" fill="#C8463C"/><circle cx="930" cy="660" r="15" fill="#2B2421"/><rect x="917" y="673" width="27" height="78" rx="12" fill="#E8C26A"/><circle cx="1000" cy="680" r="11" fill="#2B2421"/><rect x="990" y="690" width="20" height="50" rx="9" fill="#7FBF8E"/></g>
+  </svg>
+  <svg class="fx-bulbs" viewBox="0 0 1600 270" preserveAspectRatio="none" aria-hidden="true" id="fbulbs"></svg>
+  <div class="fz">
+    <div class="fx-rally wood"><b>Festival stamp card</b><div class="row" id="frally"></div></div>
+    <div class="fx-mode glass" id="fmode">
+      <button class="on" data-m="foot"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M12 14l-3 6M12 14l3 6M8 10h8"/></svg><span>On foot</span></button>
+      <button data-m="bike"><svg viewBox="0 0 24 24"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-7h6l2 7M10 9l-1-3h-2M16 9l-2-4h3"/></svg><span>Bicycle</span></button>
+      <button data-m="car" disabled><svg viewBox="0 0 24 24"><path d="M4 16v-4l2-5h12l2 5v4z"/><circle cx="8" cy="17" r="1.8"/><circle cx="16" cy="17" r="1.8"/></svg><span>Hako</span></button>
+    </div>
+    <div class="fx-fw glass" id="ffw"><span id="ffwt">Fireworks in 4 min</span><button id="ffwb">Watch</button></div>
+    <div class="toast glass" id="ftoast"></div>
+    <div class="fx-cast glass" id="fcast"><div class="pt" id="fcpt"></div><div><b id="fcn"></b><span id="fcl"></span></div></div>
+    <div class="fx-board wood"><div class="noren"><span>た</span><span>こ</span><span>焼</span><span>き</span></div>
+      <ul id="fboard"><li class="on" data-p="3">Takoyaki, six <em>3 ◎</em></li><li data-p="2">Ramune, cold <em>2 ◎</em></li><li data-p="4">Kakigori, ume <em>4 ◎</em></li><li data-p="2">Ringo-ame <em>2 ◎</em></li></ul>
+      <div class="foot"><span id="ftok">Tokens 12 ◎</span><span>Enter · buy</span></div></div>
+  </div>
+  <span class="lbl" style="left:2%;top:1%">FU3</span><span class="lbl" style="left:44%;top:1%">FU4</span><span class="lbl" style="right:2%;top:1%">FU7</span><span class="lbl" style="right:2%;bottom:1%">FU2</span><span class="lbl" style="left:2%;bottom:1%">FU6</span>
+</div>
+<div class="btnrow">
+  <button class="btn" id="fbuy">FU2 · buy the highlighted item</button>
+  <button class="btn" id="fmeet">FU6 · meet someone</button>
+  <button class="btn" id="fstamp">FU3 · win a stamp</button>
+  <button class="btn" id="fnear">FU4 · park the Hako nearby</button>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="tile"><div class="world night"><div class="fan" id="ffan"><svg class="face" viewBox="0 0 170 100" width="170" height="100"><path d="M85 100 L5 40 A95 95 0 0 1 165 40Z" fill="#F3EDE0"/><path d="M30 52 C60 40 100 62 140 48" stroke="#A9C4CC" stroke-width="6" fill="none"/><path d="M60 80 L110 36" stroke="#8D8A86" stroke-width="2" stroke-dasharray="3 3"/><g fill="#C8463C"><rect x="62" y="70" width="5" height="5"/><rect x="72" y="62" width="5" height="5"/><rect x="82" y="54" width="5" height="5"/></g><path d="M108 30 l4 -6 l4 6z" fill="#3A2E2A"/><circle cx="56" cy="84" r="3.5" fill="#B8693F"/><text x="122" y="70" font-family="Marcellus" font-size="9" fill="#2B2622">21:00 ✸</text></svg></div></div><div class="meta"><em>FU1</em><b>Festival map</b><p>A paper uchiwa fan that opens on M. Zones, stalls, your bike pin and fireworks time. Tap it.</p></div></div>
+  <div class="tile"><div class="world night"><div class="poi" id="fpoi"><b id="ffish">0</b><small id="fpoit">tap to scoop</small></div></div><div class="meta"><em>FU5</em><b>Goldfish meter</b><p>The paper ring thins as you scoop. When it tears: "Oh! One more?" Never a fail.</p></div></div>
+  <div class="tile"><div class="world night"><div class="tanz" contenteditable="true" spellcheck="false" id="ftanz">Let summer be long</div></div><div class="meta"><em>FU8</em><b>Wish tanzaku</b><p>Type on the paper strip (40 characters). It ties onto the bamboo and swings softly.</p></div></div>
+  <div class="tile"><div class="world night"><div class="odori" id="fodori"><div class="me"></div></div></div><div class="meta"><em>FU11</em><b>Bon-odori guide</b><p>Footprints and hands light in turn round your walker: step, step, clap. No score.</p></div></div>
+  <div class="tile"><div class="world night"><div class="lant" id="flant"><div class="l" id="flantl">Let summer be long</div><small id="flantt">hold to release</small></div></div><div class="meta"><em>FU12</em><b>Lantern release</b><p>Hold E. The lantern lifts out of your hands with your wish on it.</p></div></div>
+  <div class="tile"><div class="world night"><div class="ward" id="fward"></div></div><div class="meta"><em>FU9</em><b>Yukata wardrobe</b><p>Eight patterns, four masks, geta or sneakers. Lives in the garage menu.</p></div></div>
+  <div class="tile"><div class="world night"><div class="diary" id="fdiary"><svg width="70" height="50" viewBox="0 0 70 50"><ellipse cx="35" cy="40" rx="30" ry="7" fill="#D9C7A6"/><g fill="#B97A3E"><circle cx="20" cy="30" r="8"/><circle cx="35" cy="28" r="8"/><circle cx="50" cy="30" r="8"/></g><path d="M14 27 q6 -4 12 0 M29 25 q6 -4 12 0 M44 27 q6 -4 12 0" stroke="#3A2E2A" stroke-width="1.6" fill="none"/></svg><span id="fdn">Takoyaki</span><small>Bought from the stall by the torii</small></div></div><div class="meta"><em>FU10</em><b>Food diary</b><p>Each thing you eat becomes a watercolour sketch in the Journal.</p></div></div>
+</div>
+
+<h2>Everything else</h2>
+<p>The on-demand pieces. Each tile is the component at real size.</p>
+<div class="grid">
+  <div class="tile"><div class="world" id="mapw"><div class="pmap"><svg viewBox="0 0 170 170" width="170" height="170"><rect width="170" height="170" fill="#F3EDE0"/><path d="M0 120 C40 110 70 125 110 112 C135 104 150 110 170 100 L170 170 L0 170Z" fill="#A9C4CC" opacity=".7"/><path d="M10 30 C50 50 70 40 95 70 C115 92 130 88 160 96" fill="none" stroke="#6B6862" stroke-width="3" stroke-linecap="round"/><path d="M0 92 C40 80 90 98 170 70" fill="none" stroke="#8D8A86" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="60" cy="48" r="4" fill="none" stroke="#B8693F" stroke-width="1.5"/><path d="M128 60 l5 -5 l5 5 l-5 5z" fill="#E9C47E"/><circle cx="30" cy="70" r="3" fill="#2B2622"/><g transform="translate(85 85)"><path d="M0 -9 L6 7 L0 3 L-6 7Z" fill="#B8693F"/></g><text x="85" y="18" text-anchor="middle" font-family="Marcellus" font-size="11" fill="#2B2622">N</text></svg></div></div><div class="meta"><em>U9</em><b>Pocket map</b><p>Hold M. A paper disc drawn like the Atlas: roads, water, found places, the wonder (sun diamond) and you.</p></div></div>
+  <div class="tile"><div class="world"><ul class="set"><li>Units<b>km/h</b></li><li>Radio volume<b>60%</b></li><li>UI size<b>100%</b></li><li>Map colours<b>Default</b></li><li>Hold or toggle<b>Hold</b></li><li>Reduce camera sway<b>Off</b></li></ul></div><div class="meta"><em>U15</em><b>Settings, new rows</b><p>Plain text list as today (menus stay boxless). Values in the sun colour.</p></div></div>
+  <div class="tile"><div class="world"><div class="phone" style="background:linear-gradient(180deg,#B9B3C6,#F0C9A0 46%,#6E8C5C 47%)"><div class="glass" style="position:absolute;left:10px;bottom:16px;width:56px;height:56px;border-radius:50%"></div><div class="glass pedal" style="right:58px"></div><div class="glass pedal" style="right:10px;height:70px"></div><div class="glass" style="position:absolute;right:8px;top:10px;width:30px;height:30px;border-radius:10px"></div><div class="glass" style="position:absolute;right:44px;top:10px;width:30px;height:30px;border-radius:10px"></div></div></div><div class="meta"><em>U16</em><b>Touch layout</b><p>Stick left, two soft pedals right (brake, go), camera and photo chips top right, all inside safe-area insets.</p></div></div>
+  <div class="tile"><div class="world"><div class="chips"><div class="chip glass wob">📦</div><div class="chip glass">🧺</div><div class="chip glass">✉️</div><div class="chip glass" style="opacity:.45">＋</div></div></div><div class="meta"><em>U17</em><b>Cargo chips</b><p>What you're carrying, as small chips. The one that shifted wobbles gently.</p></div></div>
+  <div class="tile"><div class="world"><div class="loadp"><div class="line"></div><p>Next: the Thousand Gates</p></div></div><div class="meta"><em>U14</em><b>Loading postcard</b><p>A painted postcard of the next place, one line of poem, a thin sun-coloured line for progress.</p></div></div>
+  <div class="tile"><div class="world"><div class="book"><div class="tabs" id="tabs"><span class="on">Postcards</span><span>Stamps</span><span>Sketchbook</span><span>Sky</span><span>Letters</span></div><div class="pg" id="pg">The Hako by the sea torii<small>Golden hour · spring · Sakura Line</small></div><div class="corner">🌸</div></div></div><div class="meta"><em>U18</em><b>Scrapbook journal</b><p>Paper pages with pressed-flower corners. Tabs from ACTIVITIES. Tap the tabs.</p></div></div>
+</div>
+<footer>Specs: docs/plan/UI.md (U1–U18), docs/plan/FESTIVAL.md (FU1–FU12) · tasks 17.0–17.7, 18.10 · fonts Marcellus + Jost · motion eases, never springs.</footer>
+</div>
+
+<script>
+(function(){
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// compass
+const D = ["N","·","NE","·","E","·","SE","·","S","·","SW","·","W","·","NW","·"], strip = $("#strip");
+strip.innerHTML = D.concat(D, D).map((d, i) => `<span class="${d.length < 3 && d !== "·" ? "c" : ""}${i === 16 + 3 ? " wonder" : ""}">${d}</span>`).join("");
+const setHdg = (h) => { strip.style.transform = `translateX(${-(h/22.5)*40 - 16*40 + strip.parentElement.clientWidth/2 - 20}px)`; };
+$("#hdg").addEventListener("input", (e) => setHdg(+e.target.value)); setHdg(20); addEventListener("resize", () => setHdg(+$("#hdg").value));
+// speed
+$("#spd").addEventListener("input", (e) => { const k = +e.target.value; $("#kmh").textContent = k; $("#arc").setAttribute("stroke-dasharray", `${k/80*100} 100`); });
+// sky dial
+$("#tod").addEventListener("input", (e) => { const t = +e.target.value/100, a = Math.PI*(1 - t); $("#sundot").setAttribute("cx", 27 + Math.cos(a)*20); $("#sundot").setAttribute("cy", 33 - Math.sin(a)*20); $("#sundot").setAttribute("fill", t < .15 || t > .85 ? "#B4C6EE" : "#F2C48D"); });
+// toast
+let tt; const toast = (t) => { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2600); };
+const LINES = ["Golden hour", "The driver waves.", "Stamp: the sea torii", "Sun shower. Look for the fox wedding."]; let li = 0;
+// bubble
+let bt = []; const speak = () => { const b = $("#bubble"), s = $("#btext"), line = "The last train waits for nobody. Except for flowers, maybe."; b.style.display = "block"; s.innerHTML = line.split(" ").map((w) => `<i>${w} </i>`).join(""); bt.forEach(clearTimeout); bt = $$("i", s).map((w, i) => setTimeout(() => w.classList.add("on"), 120 + i*90)); bt.push(setTimeout(() => { b.style.display = "none"; }, 6500)); };
+// arrival
+let at; const arrive = () => { const a = $("#arrive"); a.classList.remove("on"); void a.offsetWidth; a.classList.add("on"); clearTimeout(at); at = setTimeout(() => a.classList.remove("on"), 4200); };
+setTimeout(arrive, 700);
+// photo mode
+const main = $("#main"), pbar = $("#pbar");
+const photo = () => { main.classList.toggle("photo"); pbar.style.display = main.classList.contains("photo") ? "flex" : "none"; };
+$$("[data-f]").forEach((b) => b.addEventListener("click", () => { $$("[data-f]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); main.classList.remove("film", "water", "ink"); if (b.dataset.f) main.classList.add(b.dataset.f); }));
+$$("[data-fr]").forEach((b) => b.addEventListener("click", () => { $$("[data-fr]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); main.classList.remove("frame-post", "frame-pola"); if (b.dataset.fr) main.classList.add(b.dataset.fr); }));
+// buttons
+$$("[data-a]").forEach((b) => b.addEventListener("click", () => { const a = b.dataset.a;
+  if (a === "toast") toast(LINES[li++ % LINES.length]);
+  if (a === "stamp"){ const s = $$("#stamps i").find((i) => !i.classList.contains("on")); if (s){ s.classList.add("on"); toast("Stamp: you rang the bell"); } else { $$("#stamps i").forEach((i, k) => k > 1 && i.classList.remove("on")); } }
+  if (a === "bubble") speak(); if (a === "arrive") arrive(); if (a === "photo") photo(); }));
+$$("#stamps i").forEach((i) => i.addEventListener("click", () => i.classList.toggle("on")));
+// hold prompt
+let hold = 0, holding = false, raf;
+const step = () => { hold = Math.max(0, Math.min(1, hold + (holding ? 1 : -2)/48)); $("#ring").setAttribute("stroke-dasharray", `${hold*100} 100`);
+  if (hold >= 1){ holding = false; hold = 0; $("#ptext").textContent = "The bell rings out over the water"; toast("Stamp: you rang the bell"); setTimeout(() => $("#ptext").textContent = "Hold E · ring the bell", 2600); }
+  if (holding || hold > 0) raf = requestAnimationFrame(step); };
+const down = (e) => { if (e.type === "keydown" && (e.code !== "KeyE" || e.repeat)) return; holding = true; cancelAnimationFrame(raf); raf = requestAnimationFrame(step); };
+const up = (e) => { if (e.type === "keyup" && e.code !== "KeyE") return; holding = false; };
+$("#prompt").addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("keydown", down); addEventListener("keyup", up);
+// radio (synth music box, starts on tap)
+let ac = null, on = false, nx = 0, st = 0, timer;
+const SC = [0, 2, 4, 7, 9, 12, 14, 16], CH = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]];
+const tick = () => { if (!on) return; while (nx < ac.currentTime + .3){ const t = nx, bar = Math.floor(st/8) % 4, f = (n) => 261.6*Math.pow(2, n/12);
+  if (st % 8 === 0) for (const n of CH[bar]){ const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = "triangle"; o.frequency.value = f(n - 12); lp.frequency.value = 700; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .4); g.gain.exponentialRampToValueAtTime(.0001, t + 3.2); o.connect(lp).connect(g).connect(ac.destination); o.start(t); o.stop(t + 3.3); }
+  if ((st*7) % 5 !== 1){ const n = SC[(st*5 + bar*3) % 8] + CH[bar][0], o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f(n + 12); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .9); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1); }
+  st++; nx += .4; } timer = setTimeout(tick, 100); };
+$("#radio").addEventListener("click", () => { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } on = !on; $("#radio").classList.toggle("on", on); $("#rline").textContent = on ? "now playing · Lanterns on the Quay" : "tap to tune in · harbour lo-fi"; if (on){ ac.resume(); nx = ac.currentTime + .1; tick(); } else clearTimeout(timer); });
+// garage strip
+const G = [["V1","Hako","kei truck",16,1.9,6],["V3","Mame","kei van",15,1.9,6],["V4","Pebble","round city car",17,2.1,4.8],["V5","Cub","postal scooter",13,2.4,1.6],["V6","Ridge","short 4x4",16,1.6,8.5],["V7","Nest","camper bus",14,1.5,9.9,1],["V8","Mamachari","town bicycle",7,2.6,1.2],["V9","Tilly","tractor + trailer",8,1.5,8.8],["V10","Kissa","coffee van",13,1.4,9],["V11","Kai","fishing boat",9,.7,9],["V12","Midget","three-wheel truck",12,1.9,4.2],["V13","Woody","estate car",19,1.5,9],["V14","Tandem","bike + sidecar",15,1.8,4,1]];
+const cards = $("#cards"); let cur = 0;
+cards.innerHTML = G.map(([id, n, k, mx, sr, room, two], i) => `<div class="card glass" data-i="${i}"><div class="id">${id}${two ? " · 2 seats" : ""}</div><b>${n}</b><div class="k">${k}</div><div class="bars"><div><i style="width:${mx/20*100}%"></i></div><div><i style="width:${sr/2.6*100}%"></i></div><div><i style="width:${Math.min(100, room/9*100)}%"></i></div></div></div>`).join("");
+const pick = (i) => { cur = (i + G.length) % G.length; $$(".card", cards).forEach((c, k) => c.classList.toggle("on", k === cur)); const c = $$(".card", cards)[cur]; cards.scrollTo({ left: c.offsetLeft - cards.clientWidth/2 + c.clientWidth/2, behavior: "smooth" }); };
+$$(".card", cards).forEach((c) => c.addEventListener("click", () => pick(+c.dataset.i)));
+addEventListener("keydown", (e) => { if (e.code === "KeyQ") pick(cur - 1); if (e.code === "KeyE" && document.activeElement === cards) pick(cur + 1); if (e.code === "KeyM") $("#mapw").scrollIntoView({ behavior: "smooth", block: "center" }); });
+pick(0);
+// scrapbook tabs
+const PG = { Postcards: ["The Hako by the sea torii", "Golden hour · spring · Sakura Line"], Stamps: ["4 of 6 stamps", "Next: ride the last train home"], Sketchbook: ["Sea bream, 41 cm", "Caught off the Kai at blue hour"], Sky: ["The whale constellation", "Seen from the Lantern Ridge"], Letters: ["From Old Haru", "“The flowers made it. The station smells of spring.”"] };
+$$("#tabs span").forEach((s) => s.addEventListener("click", () => { $$("#tabs span").forEach((x) => x.classList.remove("on")); s.classList.add("on"); const [a, b] = PG[s.textContent]; $("#pg").innerHTML = `${a}<small>${b}</small>`; }));
+// ---------- festival ----------
+const fb = $("#fbulbs"); if (fb){ const cols = ["#FFD9A0", "#FFB9A0", "#C9E3FF", "#F7C6D3", "#FFF1C9"]; let s = ""; for (let r = 0; r < 2; r++) for (let i = 0; i <= 40; i++){ const x = i*40, t = (x % 800)/800, y = (r ? 75 : 20) + Math.sin(t*Math.PI)*60*(r ? .9 : 1.1); s += `<circle cx="${x}" cy="${y}" r="4" fill="${cols[(i + r) % 5]}" style="animation-delay:${(i*.37 % 3).toFixed(2)}s"/>`; } fb.innerHTML = s; }
+const FR = ["Pon", "Kenta", "Hoshino", "Kaze", "Gen", "Stage", "Bridge", "Dance", "Bike", "Fireworks"];
+$("#frally").innerHTML = FR.map((n) => `<i><span>${n}</span></i>`).join("");
+$$("#frally i").forEach((el) => el.addEventListener("click", () => el.classList.toggle("on")));
+$("#fstamp").addEventListener("click", () => { const el = $$("#frally i").find((x) => !x.classList.contains("on")); if (el) el.classList.add("on"); else ftoast("Stamp card full. The paper fan is yours."); });
+$$("#fmode button").forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; $$("#fmode button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); }));
+$("#fnear").addEventListener("click", () => { $("#fmode [data-m=car]").disabled = false; });
+let fmin = 240; setInterval(() => { fmin = fmin > 0 ? fmin - 1 : 240; $("#ffwt").textContent = fmin > 60 ? `Fireworks in ${Math.ceil(fmin/60)} min` : fmin > 0 ? `Fireworks in ${fmin} s` : "Fireworks!"; }, 1000);
+$("#ffwb").addEventListener("click", () => { fmin = 0; $("#ffwt").textContent = "Fireworks!"; });
+const face = (skin, top, extra = "") => `<svg viewBox="0 0 58 58" width="58" height="58"><rect width="58" height="58" fill="${top[1]}"/><circle cx="29" cy="33" r="17" fill="${skin}"/>${top[0]}<circle cx="23" cy="34" r="1.8" fill="#2B2421"/><circle cx="35" cy="34" r="1.8" fill="#2B2421"/><path d="M25 41 q4 3 8 0" stroke="#2B2421" stroke-width="1.4" fill="none"/>${extra}</svg>`;
+const CAST = [
+  ["Pon", "Wait, I have a gadget for this. Somewhere.", `<svg viewBox="0 0 58 58" width="58" height="58"><rect width="58" height="58" fill="#2F4C6E"/><circle cx="29" cy="34" r="19" fill="#8FD6C1"/><ellipse cx="29" cy="38" rx="12" ry="10" fill="#F3EEE2"/><path d="M14 22 l2 -8 l6 5z M44 22 l-2 -8 l-6 5z" fill="#8FD6C1"/><line x1="29" y1="15" x2="29" y2="8" stroke="#3A2E2A" stroke-width="1.5"/><circle cx="29" cy="7" r="4" fill="#FFC27A"/><circle cx="23" cy="31" r="2.4" fill="#2B2421"/><circle cx="35" cy="31" r="2.4" fill="#2B2421"/><circle cx="29" cy="37" r="2" fill="#E46B3F"/></svg>`],
+  ["Kenta", "That takoyaki was mine. Probably.", face("#F3D2B5", [`<path d="M8 30 Q29 2 50 30 Q50 18 29 12 Q8 18 8 30Z" fill="#6FAE5A"/><g fill="#9BD07E"><path d="M20 12 l3 -6 l3 6z"/><path d="M29 10 l3 -6 l3 6z"/></g>`, "#E8C26A"])],
+  ["Yui Hoshino", "Have you seen a small dinosaur? About this tall.", face("#F3D2B5", [`<path d="M11 32 Q12 14 29 14 Q46 14 47 32 Q42 22 29 22 Q16 22 11 32Z" fill="#3E2E26"/><circle cx="29" cy="12" r="6" fill="#3E2E26"/>`, "#3E6E8C"])],
+  ["Raiden", "Five hidden ninja. You found none. Yet!", face("#E8C3A0", [`<path d="M10 28 Q29 8 48 28 L48 24 Q29 12 10 24Z" fill="#2E3A6E"/><rect x="11" y="24" width="36" height="5" rx="2" fill="#2E3A6E"/><path d="M40 48 l12 6 l-2 -10z" fill="#C8463C"/>`, "#1E2448"])],
+  ["Grandpa Gen", "The stage, at nine. Trust an old man.", face("#E6C4A6", [`<path d="M14 26 Q29 16 44 26" stroke="#E9E6DF" stroke-width="5" fill="none"/>`, "#5A6B7A"], `<path d="M20 30 h6 M32 30 h6" stroke="#E9E6DF" stroke-width="2"/>`)]
+];
+let ci = 0; const meet = () => { const c = $("#fcast"), [n, l, p] = CAST[ci % CAST.length]; ci++; c.classList.add("off"); setTimeout(() => { $("#fcpt").innerHTML = p; $("#fcn").textContent = n; $("#fcl").textContent = l; c.classList.remove("off"); }, 300); };
+meet(); $("#fmeet").addEventListener("click", meet);
+let ftt; const ftoast = (t) => { const el = $("#ftoast"); el.textContent = t; el.classList.add("on"); clearTimeout(ftt); ftt = setTimeout(() => el.classList.remove("on"), 2600); };
+let tok = 12; const buy = () => { const li = $("#fboard li.on"), p = +li.dataset.p; if (tok < p){ ftoast("Out of tokens. They refill tomorrow."); return; } tok -= p; $("#ftok").textContent = `Tokens ${tok} ◎`; const nm = li.firstChild.textContent.split(",")[0].trim(); $("#fdn").textContent = nm; ftoast(`${nm}, added to your food diary`); };
+$$("#fboard li").forEach((li) => li.addEventListener("click", () => { $$("#fboard li").forEach((x) => x.classList.remove("on")); li.classList.add("on"); }));
+$("#fbuy").addEventListener("click", buy);
+const fan = $("#ffan"); for (let i = 0; i < 9; i++){ const l = document.createElement("div"); l.className = "leaf"; l.dataset.a = (i - 4)*13; l.style.transform = "rotate(0deg)"; fan.prepend(l); }
+fan.addEventListener("click", () => { fan.classList.toggle("open"); $$(".leaf", fan).forEach((l) => l.style.transform = `rotate(${fan.classList.contains("open") ? l.dataset.a : 0}deg)`); });
+let pp = 62, fish = 0; $("#fpoi").addEventListener("click", () => { if (pp <= 0){ pp = 62; $("#fpoit").textContent = "tap to scoop"; } else { pp -= 9 + Math.random()*8; if (Math.random() < .55) fish++; if (pp <= 0){ pp = 0; $("#fpoit").textContent = "Oh! One more?"; } } $("#fpoi").style.setProperty("--p", pp + "%"); $("#ffish").textContent = fish; });
+$("#ftanz").addEventListener("input", (e) => { const t = e.target.textContent; if (t.length > 40) e.target.textContent = t.slice(0, 40); $("#flantl").textContent = e.target.textContent; });
+const od = $("#fodori"), OD = [["👣", -50, 30], ["👣", 30, 30], ["👏", -10, -60], ["👣", 30, -10], ["👣", -50, -10], ["👏", -10, 50]];
+OD.forEach(([g, x, y]) => { const i = document.createElement("i"); i.textContent = g; i.style.left = `calc(50% + ${x}px)`; i.style.top = `calc(50% + ${y}px)`; od.appendChild(i); });
+let oi = 0; setInterval(() => { const is = $$("i", od); is.forEach((x) => x.classList.remove("lit")); is[oi++ % is.length].classList.add("lit"); }, 700);
+const ln = $("#flant"); let lt; const lup = () => { ln.classList.add("up"); $("#flantt").textContent = "it drifts toward the river"; setTimeout(() => { ln.classList.remove("up"); $("#flantt").textContent = "hold to release"; }, 4200); };
+ln.addEventListener("pointerdown", () => { lt = setTimeout(lup, 700); }); ["pointerup", "pointerleave"].forEach((ev) => ln.addEventListener(ev, () => clearTimeout(lt)));
+const WC = ["#3E6E8C", "#C8463C", "#E8C26A", "#7A4E8C", "#F3EEE2", "#7FBF8E", "#F7C6D3", "#2E3A6E"];
+$("#fward").innerHTML = WC.map((c, i) => `<span class="${i ? "" : "on"}" style="background:radial-gradient(circle at 30% 30%,#fff6 0 18%,transparent 19%),radial-gradient(circle at 70% 65%,#fff4 0 14%,transparent 15%),${c}"></span>`).join("");
+$$("#fward span").forEach((s) => s.addEventListener("click", () => { $$("#fward span").forEach((x) => x.classList.remove("on")); s.classList.add("on"); }));
+})();
+</script>

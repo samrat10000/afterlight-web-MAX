@@ -1,0 +1,2123 @@
+<title>Lantern Matsuri</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400&family=Marcellus&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#1a1a22;font-family:"Jost","Avenir Next","Segoe UI",system-ui,sans-serif;color:#F4EFE5}
+#app{position:fixed;inset:0;touch-action:none}
+.hud{position:fixed;inset:0;pointer-events:none;transition:opacity .6s}
+.hud .ttl{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));display:grid;gap:4px;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.hud .ttl b{font:400 30px/1 "Marcellus",Georgia,serif;letter-spacing:.02em}
+.hud .ttl span{font-weight:300;font-size:15px;opacity:.86;max-width:46ch}
+.hud .keys{position:absolute;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));font-size:13px;font-weight:300;opacity:.75;text-align:right;line-height:1.7;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.hud .btns{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
+.hud button{font:300 14px "Jost",system-ui,sans-serif;color:#F4EFE5;background:rgba(16,22,28,.42);border:0;padding:7px 12px;border-radius:3px;cursor:pointer;backdrop-filter:blur(4px)}
+.hud button:hover{background:rgba(16,22,28,.62)}
+.msg{position:fixed;left:50%;top:18%;transform:translate(-50%,6px);font:400 22px "Marcellus",Georgia,serif;color:#F4EFE5;opacity:0;transition:opacity 1.2s cubic-bezier(.45,0,.2,1),transform 1.2s cubic-bezier(.45,0,.2,1);text-shadow:0 1px 10px rgba(0,0,0,.45);pointer-events:none;text-align:center;width:min(90vw,640px)}
+.msg.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:640px){.hud .keys{display:none}.hud .ttl b{font-size:24px}}</style>
+<div id="app"></div>
+<script src="lib/three.min.js"></script>
+<script>
+/* ============================================================
+   CORE HELPERS (port as src/game/art/kit.ts)
+============================================================ */
+const lin = h => new THREE.Color(h).convertSRGBToLinear();
+const matCache = new Map();
+function M(hex, rough = .8, metal = 0, extra){
+  const k = hex + rough + metal + JSON.stringify(extra || {});
+  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial(Object.assign({ color: lin(hex), roughness: rough, metalness: metal }, extra || {})));
+  return matCache.get(k);
+}
+const VC = (rough = .9, extra) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: rough, flatShading: true }, extra || {}));
+const emissives = []; // [{mat, base}] scaled by light preset
+function glow(hex, base){ const m = new THREE.MeshStandardMaterial({ color: lin(hex), emissive: lin(hex), emissiveIntensity: base, roughness: .4 }); emissives.push({ m, base }); return m; }
+function add(parent, geo, mat, p, r, s){
+  const m = new THREE.Mesh(geo, mat);
+  if (p) m.position.set(p[0], p[1], p[2]);
+  if (r) m.rotation.set(r[0], r[1], r[2]);
+  if (s) typeof s === "number" ? m.scale.setScalar(s) : m.scale.set(s[0], s[1], s[2]);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (rt, rb, h, seg = 12) => new THREE.CylinderGeometry(rt, rb, h, seg);
+function rng(seed){ let a = seed >>> 0 || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
+function h3(x, y, z){ const s = Math.sin(x*127.1 + y*311.7 + z*74.7)*43758.5453; return s - Math.floor(s); }
+function n3(x, y, z){
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf), w = zf*zf*(3-2*zf), L = (a, b, t) => a + (b - a)*t;
+  const c = (i, j, k) => h3(xi+i, yi+j, zi+k);
+  return L(L(L(c(0,0,0), c(1,0,0), u), L(c(0,1,0), c(1,1,0), u), v), L(L(c(0,0,1), c(1,0,1), u), L(c(0,1,1), c(1,1,1), u), v), w)*2 - 1;
+}
+/* paint a flat-shaded geometry face by face: fn(centroid, normal, faceIndex) -> THREE.Color */
+function paintFaces(geo, fn){
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  geo.computeVertexNormals();
+  const p = geo.attributes.position, n = geo.attributes.normal, cols = new Float32Array(p.count*3);
+  const c = new THREE.Vector3(), nn = new THREE.Vector3();
+  for (let f = 0; f < p.count/3; f++){
+    c.set(0,0,0); nn.set(0,0,0);
+    for (let k = 0; k < 3; k++){ const i = f*3 + k; c.x += p.getX(i)/3; c.y += p.getY(i)/3; c.z += p.getZ(i)/3; nn.x += n.getX(i); nn.y += n.getY(i); nn.z += n.getZ(i); }
+    nn.normalize();
+    const col = fn(c, nn, f);
+    for (let k = 0; k < 3; k++){ const i = (f*3 + k)*3; cols[i] = col.r; cols[i+1] = col.g; cols[i+2] = col.b; }
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  return geo;
+}
+const C = h => lin(h);
+const mixC = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
+function catenary(a, b, sag, seg = 16){ const mid = a.clone().lerp(b, .5); mid.y -= sag; return new THREE.QuadraticBezierCurve3(a, mid, b); }
+const tube = (curve, r, seg = 20, rad = 6) => new THREE.TubeGeometry(curve, seg, r, rad, false);
+
+/* ============================================================
+   ASSET: WHEEL (shared by all vehicles)
+============================================================ */
+function buildWheel(r, w, opts = {}){
+  const g = new THREE.Group(), inner = r*.6, rr = Math.min(w*.32, r*.18), pts = [];
+  pts.push(new THREE.Vector2(inner, -w/2));
+  for (let i = 0; i <= 5; i++){ const a = -Math.PI/2 + i/5*Math.PI/2; pts.push(new THREE.Vector2(r - rr + Math.cos(a)*rr, -w/2 + rr + Math.sin(a)*rr)); }
+  for (let i = 0; i <= 5; i++){ const a = i/5*Math.PI/2; pts.push(new THREE.Vector2(r - rr + Math.cos(a)*rr, w/2 - rr + Math.sin(a)*rr)); }
+  pts.push(new THREE.Vector2(inner, w/2));
+  const tire = new THREE.LatheGeometry(pts, 28); tire.rotateZ(Math.PI/2);
+  const rubber = M("#232220", .95);
+  add(g, tire, rubber);
+  const n = opts.blocks || 22;
+  for (let i = 0; i < n; i++){
+    const a = i/n*Math.PI*2, side = i % 2 ? 1 : -1;
+    const b = add(g, box(w*.42, r*.09, r*.16), rubber, [side*w*.2, Math.cos(a)*(r + r*.02), Math.sin(a)*(r + r*.02)], [a, 0, 0]);
+    b.castShadow = false;
+  }
+  const rim = M(opts.rim || "#B9B4A8", .35, .7);
+  add(g, cyl(inner*.98, inner*.98, w*.72, 20), rim, null, [0, 0, Math.PI/2]);
+  add(g, cyl(inner*.55, inner*.7, w*.8, 16), M(opts.hub || "#8E897F", .4, .6), null, [0, 0, Math.PI/2]);
+  for (let i = 0; i < 5; i++){ const a = i/5*Math.PI*2; add(g, cyl(r*.035, r*.035, w*.86, 6), M("#4A4740", .5, .6), [0, Math.cos(a)*inner*.38, Math.sin(a)*inner*.38], [0, 0, Math.PI/2]); }
+  return g;
+}
+
+/* ============================================================
+   ASSET: CRATE (cargo; physics collider = its bounding box)
+============================================================ */
+function buildCrate(w, h, d, seed = 1){
+  const g = new THREE.Group(), rnd = rng(seed);
+  const tones = ["#C9A56C", "#BE9960", "#D3B07A", "#B88F58"], plank = () => M(tones[Math.floor(rnd()*tones.length)], .85);
+  const batten = M("#8C6A42", .85), t = .022, gap = .012;
+  const rows = Math.max(2, Math.round(h/.13)), ph = (h - gap*(rows - 1))/rows;
+  for (let i = 0; i < rows; i++){
+    const y = -h/2 + ph/2 + i*(ph + gap);
+    add(g, box(w, ph, t), plank(), [0, y, d/2 - t/2]); add(g, box(w, ph, t), plank(), [0, y, -d/2 + t/2]);
+    add(g, box(t, ph, d - t*2), plank(), [w/2 - t/2, y, 0]); add(g, box(t, ph, d - t*2), plank(), [-w/2 + t/2, y, 0]);
+  }
+  const tops = Math.max(2, Math.round(w/.14)), tw = (w - gap*(tops - 1))/tops;
+  for (let i = 0; i < tops; i++) add(g, box(tw, t, d), plank(), [-w/2 + tw/2 + i*(tw + gap), h/2 - t/2, 0]);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, box(.05, h + .01, .05), batten, [sx*(w/2 - .015), 0, sz*(d/2 - .015)]);
+  for (const sz of [-1, 1]){ const diag = Math.hypot(w, h)*.92; add(g, box(diag, .055, .02), batten, [0, 0, sz*(d/2 + .006)], [0, 0, Math.atan2(h, w)*(sz)]); }
+  return g;
+}
+
+/* ============================================================
+   GLOW HALOS (lab stand-in for in-game bloom: soft additive sprite + optional point light)
+============================================================ */
+let _haloTex = null;
+function haloTex(){
+  if (_haloTex) return _haloTex;
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.2, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  _haloTex = new THREE.CanvasTexture(c); return _haloTex;
+}
+function halo(parent, p, hex, size = .5, light = 0){
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: new THREE.Color(hex), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .8 }));
+  s.position.set(p[0], p[1], p[2]); s.scale.setScalar(size); parent.add(s);
+  emissives.push({ sprite: s, base: .8 });
+  if (light){ const l = new THREE.PointLight(new THREE.Color(hex), light, 6, 2); l.position.set(p[0], p[1], p[2]); parent.add(l); emissives.push({ plight: l, base: light }); }
+  return s;
+}
+
+
+</script>
+<script>
+/* ============================================================
+   SOFT KIT — the cozy look (port as src/game/art/soft.ts, next to kit.ts)
+   Why: the old kit draws everything flat-shaded (VC() sets flatShading:true) and paints colour
+   per FACE (paintFaces), so every triangle shows as a hard facet, and planks/steps/slats read
+   as stacked hard lines. The soft kit keeps the same builder style but:
+     1. smooth normals (weld + computeVertexNormals), never flatShading
+     2. colour per VERTEX (paintSmooth), so colour flows as a gradient
+     3. rounded primitives (rbox, rcyl, pill) instead of raw boxes/cylinders
+     4. "cloud" foliage: blob clusters whose normals point out from the crown centre
+     5. softMat(): wrap light + sky rim, so shadow sides glow instead of going dead
+   API (all return THREE.BufferGeometry unless noted):
+     weld(geo, tol)                  merge duplicate verts -> smooth normals
+     rbox(w,h,d,r,seg)               rounded box (bevel radius r)
+     rcyl(rt,rb,h,r,seg)             cylinder with rounded rims
+     pill(r,len,seg)                 capsule along Y
+     blob(r,detail,amp,freq,seed)    noise-displaced smooth sphere (bushes, mochi rocks)
+     cloudCrown(opts)                merged blobs + spherical normals (tree crowns, hedges)
+     paintSmooth(geo, fn)            per-vertex colour fn(pos, normal) -> THREE.Color
+     softMat(opts)                   vertex-colour MeshStandardMaterial + wrap/rim patch (Mesh)
+     softSolid(hex, opts)            same, single colour
+     bendNormals(geo, centre, k)     blend normals toward "away from centre" (k 0..1)
+     sway(mat, amp)                  vertex wind for foliage (uses uniform uTime)
+   Depends on core.js (rng, h3, n3, C, mixC, add).
+============================================================ */
+
+const SOFT = {
+  crownDetail: 2,
+  rim: new THREE.Color("#FFE9C9"),   // warm sky rim (golden); TOD sets it per preset
+  rimStrength: .22,
+  wrap: .45,                          // 0 = lambert, .5 = half-wrapped (shadow side keeps colour)
+  time: { value: 0 },                 // shared foliage clock
+};
+
+/* ---------- geometry ---------- */
+function weld(geo, tol = 1e-4){
+  // merge vertices that share a position (ignores uv/normal) so normals average -> smooth
+  geo = geo.index ? geo.toNonIndexed() : geo.clone();
+  const p = geo.attributes.position, map = new Map(), idx = [], pos = [], col = geo.attributes.color, cols = [];
+  const k = 1/tol;
+  for (let i = 0; i < p.count; i++){
+    const key = Math.round(p.getX(i)*k) + "," + Math.round(p.getY(i)*k) + "," + Math.round(p.getZ(i)*k);
+    let j = map.get(key);
+    if (j === undefined){ j = pos.length/3; map.set(key, j); pos.push(p.getX(i), p.getY(i), p.getZ(i)); if (col) cols.push(col.getX(i), col.getY(i), col.getZ(i)); }
+    idx.push(j);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  if (col) g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+function rbox(w, h, d, r = .08, seg = 4){
+  // Rounded box: subdivided box, every vertex pulled onto (inner box + radius). seg = steps per rounded edge.
+  r = Math.min(r, w/2 - 1e-3, h/2 - 1e-3, d/2 - 1e-3);
+  const sx = Math.max(2, seg*2), geo = new THREE.BoxGeometry(w, h, d, sx, sx, sx), p = geo.attributes.position, v = new THREE.Vector3(), inner = new THREE.Vector3();
+  const hx = w/2 - r, hy = h/2 - r, hz = d/2 - r;
+  for (let i = 0; i < p.count; i++){
+    v.set(p.getX(i), p.getY(i), p.getZ(i));
+    // redistribute so most verts sit in the rounded band, not the flat middle
+    const rx = Math.sign(v.x)*Math.min(Math.abs(v.x), hx), ry = Math.sign(v.y)*Math.min(Math.abs(v.y), hy), rz = Math.sign(v.z)*Math.min(Math.abs(v.z), hz);
+    inner.set(rx, ry, rz); v.sub(inner);
+    if (v.lengthSq() < 1e-12) continue;
+    v.normalize().multiplyScalar(r).add(inner);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return weld(geo);
+}
+
+function rcyl(rt, rb, h, r = .05, seg = 24){
+  // lathe profile with rounded top + bottom rims
+  const pts = [], n = 5; r = Math.min(r, rt*.9, rb*.9, h/2);
+  pts.push(new THREE.Vector2(0, -h/2));
+  for (let i = 0; i <= n; i++){ const a = -Math.PI/2 + i/n*Math.PI/2; pts.push(new THREE.Vector2(rb - r + Math.cos(a)*r, -h/2 + r + Math.sin(a)*r)); }
+  for (let i = 0; i <= n; i++){ const a = i/n*Math.PI/2; pts.push(new THREE.Vector2(rt - r + Math.cos(a)*r, h/2 - r + Math.sin(a)*r)); }
+  pts.push(new THREE.Vector2(0, h/2));
+  return weld(new THREE.LatheGeometry(pts, seg));
+}
+
+function pill(r, len, seg = 16){
+  const pts = [], n = 8;
+  for (let i = 0; i <= n; i++){ const a = -Math.PI/2 + i/n*Math.PI/2; pts.push(new THREE.Vector2(Math.max(1e-4, Math.cos(a)*r), -len/2 + Math.sin(a)*r)); }
+  for (let i = 0; i <= n; i++){ const a = i/n*Math.PI/2; pts.push(new THREE.Vector2(Math.max(1e-4, Math.cos(a)*r), len/2 + Math.sin(a)*r)); }
+  return weld(new THREE.LatheGeometry(pts, seg));
+}
+
+function blob(r = 1, detail = 3, amp = .12, freq = 1.6, seed = 1){
+  const geo = weld(new THREE.IcosahedronGeometry(r, detail)), p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    v.set(p.getX(i), p.getY(i), p.getZ(i));
+    const n = n3(v.x*freq + seed*7.1, v.y*freq + seed*3.3, v.z*freq + seed*1.7)*.7 + n3(v.x*freq*2.3, v.y*freq*2.3 + seed, v.z*freq*2.3)*.3;
+    v.multiplyScalar(1 + n*amp);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function bendNormals(geo, centre, k = .7){
+  const p = geo.attributes.position, n = geo.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    a.set(p.getX(i) - centre.x, p.getY(i) - centre.y, p.getZ(i) - centre.z).normalize();
+    b.set(n.getX(i), n.getY(i), n.getZ(i)).lerp(a, k).normalize();
+    n.setXYZ(i, b.x, b.y, b.z);
+  }
+  n.needsUpdate = true; return geo;
+}
+
+function mergeGeos(list){
+  // minimal merge for indexed geos with position/normal/color (lab-side; the game uses mergeGeometries)
+  const pos = [], nor = [], col = [], idx = []; let off = 0;
+  for (const g of list){
+    const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color;
+    for (let i = 0; i < p.count; i++){ pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); if (c) col.push(c.getX(i), c.getY(i), c.getZ(i)); else col.push(1, 1, 1); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + off); else for (let i = 0; i < p.count; i++) idx.push(i + off);
+    off += p.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); return g;
+}
+
+/** Tree crowns / hedges: blobs scattered in an ellipsoid, merged, normals bent outward so the
+ *  whole crown shades like ONE soft cloud (the anime-tree look), not 30 separate balls. */
+function cloudCrown({ rx = 2, ry = 1.6, rz = 2, puffs = 9, puffR = .9, seed = 1, bend = .75, flatBottom = .35 } = {}){
+  const rnd = rng(seed), list = [];
+  for (let i = 0; i < puffs; i++){
+    // golden-spiral-ish spread over the upper shell, plus a few inner fillers
+    const t = (i + .5)/puffs, phi = Math.acos(1 - t*1.6), th = i*2.39996 + rnd()*.6;
+    const x = Math.sin(phi)*Math.cos(th)*rx*.62, z = Math.sin(phi)*Math.sin(th)*rz*.62, y = Math.cos(phi)*ry*.55 - ry*.05;
+    const r = puffR*(.75 + rnd()*.5);
+    const g = blob(r, SOFT.crownDetail, .1, 1.4, seed*13 + i);   // crownDetail 2 = hero, 1 = scattered/far LOD (4x fewer triangles)
+    g.translate(x, y, z); list.push(g);
+  }
+  let geo = mergeGeos(list);
+  // squash the underside a little so crowns sit like cotton, not balls
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++){ const y = p.getY(i); if (y < -ry*flatBottom) p.setY(i, -ry*flatBottom + (y + ry*flatBottom)*.45); }
+  geo.computeVertexNormals();
+  return bendNormals(geo, new THREE.Vector3(0, -ry*.25, 0), bend);
+}
+
+/* ---------- colour ---------- */
+function paintSmooth(geo, fn){
+  const p = geo.attributes.position, n = geo.attributes.normal, cols = new Float32Array(p.count*3), v = new THREE.Vector3(), nn = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    v.set(p.getX(i), p.getY(i), p.getZ(i)); nn.set(n.getX(i), n.getY(i), n.getZ(i));
+    const c = fn(v, nn, i); cols[i*3] = c.r; cols[i*3 + 1] = c.g; cols[i*3 + 2] = c.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  return geo;
+}
+/** three-tone helper used by every soft builder: shade -> mid -> light by t, with tiny noise */
+function tone3(shade, mid, light, t, nz = 0){
+  t = Math.max(0, Math.min(1, t + nz));
+  return t < .5 ? mixC(shade, mid, t*2) : mixC(mid, light, (t - .5)*2);
+}
+
+/* ---------- materials ---------- */
+const _softCache = new Map();
+function patchSoft(mat, o){
+  mat.userData.soft = { uRim: { value: (o.rim || SOFT.rim).clone() }, uRimK: { value: o.rimStrength ?? SOFT.rimStrength }, uWrap: { value: o.wrap ?? SOFT.wrap }, uTime: SOFT.time, uSway: { value: o.sway || 0 } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, mat.userData.soft);
+    if (o.sway){
+      sh.vertexShader = "uniform float uTime; uniform float uSway;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        { vec4 wp = modelMatrix * vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+          wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+          #endif
+          float k = uSway * smoothstep(0.0, 1.0, max(transformed.y, 0.0) * .35);
+          transformed.x += sin(uTime * 1.3 + wp.x * .35 + wp.z * .21) * k;
+          transformed.z += cos(uTime * 1.1 + wp.z * .31) * k * .7; }`);
+    }
+    sh.fragmentShader = "uniform vec3 uRim; uniform float uRimK; uniform float uWrap;\n" + sh.fragmentShader
+      // wrap lighting on the sun: the shadow side keeps a warm, coloured fill instead of going dead
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        { float nl = dot(normal, directionalLights[0].direction);
+          float wl = clamp((nl + uWrap) / (1.0 + uWrap), 0.0, 1.0) - clamp(nl, 0.0, 1.0);
+          reflectedLight.indirectDiffuse += wl * .6 * directionalLights[0].color * diffuseColor.rgb; }
+        #endif`)
+      // soft sky rim (fresnel) on silhouettes
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        { float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          totalEmissiveRadiance += uRim * fr * uRimK * diffuseColor.rgb * 1.6; }`);
+  };
+  mat.customProgramCacheKey = () => "soft" + (o.sway ? "s" : "");
+  return mat;
+}
+function softMat(o = {}){
+  const k = JSON.stringify(o);
+  if (_softCache.has(k)) return _softCache.get(k);
+  const m = patchSoft(new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: o.rough ?? .92, metalness: 0, side: o.side ?? THREE.FrontSide }, o.extra || {})), o);
+  _softCache.set(k, m); return m;
+}
+function softSolid(hex, o = {}){
+  const k = hex + JSON.stringify(o);
+  if (_softCache.has(k)) return _softCache.get(k);
+  const m = patchSoft(new THREE.MeshStandardMaterial(Object.assign({ color: C(hex), roughness: o.rough ?? .85, metalness: o.metal ?? 0 }, o.extra || {})), o);
+  _softCache.set(k, m); return m;
+}
+const sway = (amp = .08) => softMat({ sway: amp, side: THREE.DoubleSide });
+
+/* ---------- soft glow (lanterns, windows) ---------- */
+function softGlow(hex, base = 1){ return glow(hex, base); }
+
+/* ============================================================
+   RULES FOR EVERY SOFT BUILDER (the "cozy test")
+   - No edge sharper than a 2 cm bevel at 1 m scale (rbox r >= 4% of the smallest side).
+   - Planks/slats: max 3 visible seams per surface; seams are colour dips (paintSmooth), never gaps.
+   - Steps/terraces: round the nose of each step (rbox) and blend colour between treads.
+   - Foliage: cloudCrown, never stacked cones. Silhouette is lumpy; shading is one big soft volume.
+   - Rocks: blob(detail 3, amp .15-.25) half buried, moss painted on n.y > .55.
+   - Colours: 3 tones per material (shade/mid/light) via tone3, saturation <= 55%.
+============================================================ */
+
+</script>
+<script>
+/* ============================================================
+   NATURE 2 — soft trees, bushes, rocks (port to src/game/world/flora/*.ts + props/rocks.ts)
+   Each banner = one model. Its sheet (dims, palette, 4 views) is in docs/plan/MODELS.md under the same id.
+   All builders: origin at ground centre, +Y up, return THREE.Group. Use soft.js helpers only.
+   In game: build ONE of each seed variant (4-6 seeds), then instance (kit.ts instanced()).
+============================================================ */
+
+/* ============ N1 CLOUD PINE (replaces the cone pine; Japanese black pine) ============ */
+const PINE2 = { shade: C("#24402F"), mid: C("#3D6145"), light: C("#7A9A5C"), bark: C("#4A3A31"), barkL: C("#7A6152") };
+function trunkGeo(pts, seg = 10, seed = 1, wob = .06){
+  // a bent trunk: tube along a curve, radius tapering; smooth + painted bark gradient
+  const curve = new THREE.CatmullRomCurve3(pts), tg = new THREE.TubeGeometry(curve, 24, 1, seg, false), p = tg.attributes.position;
+  // TubeGeometry radius 1 -> rescale per ring by height fraction
+  const rings = 25, per = seg + 1;
+  for (let r = 0; r < rings; r++){
+    const t = r/(rings - 1), c = curve.getPointAt(t), rad = (1 - t*.72)*pts.rad + (h3(r, seed, 2) - .5)*wob*pts.rad;
+    for (let k = 0; k < per; k++){ const i = r*per + k; p.setXYZ(i, c.x + (p.getX(i) - c.x)*rad, c.y + (p.getY(i) - c.y)*rad, c.z + (p.getZ(i) - c.z)*rad); }
+  }
+  tg.computeVertexNormals();
+  return paintSmooth(weld(tg), (v, n) => mixC(PINE2.bark, PINE2.barkL, n3(v.x*4, v.y*9, v.z*4)*.35 + .45 + n.y*.2));
+}
+function buildCloudPine(seed = 1, H = 7.5){
+  const g = new THREE.Group(), rnd = rng(seed);
+  const lean = (rnd() - .5)*1.6, pts = [new THREE.Vector3(0, -.3, 0), new THREE.Vector3(lean*.2, H*.3, 0), new THREE.Vector3(lean*.7, H*.62, (rnd() - .5)*.8), new THREE.Vector3(lean, H*.9, 0)];
+  pts.rad = .42;
+  add(g, trunkGeo(pts, 10, seed), softMat());
+  // 4-6 horizontal cloud pads on short branches: the silhouette that says "Japan"
+  const pads = 4 + Math.floor(rnd()*3);
+  for (let i = 0; i < pads; i++){
+    const t = .42 + i/(pads - 1)*.55, a = i*2.4 + rnd(), out = (1 - t)*2.4 + .5;
+    const base = new THREE.Vector3(lean*t, H*t, 0), tip = new THREE.Vector3(base.x + Math.cos(a)*out, base.y + .25, Math.sin(a)*out);
+    const br = [base, base.clone().lerp(tip, .5).add(new THREE.Vector3(0, .25, 0)), tip]; br.rad = .09;
+    add(g, trunkGeo(br, 6, seed + i, 0), softMat());
+    const w = 1.5 + (1 - t)*1.5, crown = cloudCrown({ rx: w, ry: .7, rz: w*.85, puffs: 10, puffR: .55 + w*.14, seed: seed*31 + i, flatBottom: .1, bend: .8 });
+    paintSmooth(crown, (v, n) => tone3(PINE2.shade, PINE2.mid, PINE2.light, n.y*.45 + .45 + v.y*.25, n3(v.x*2, v.y*2, v.z*2 + seed)*.1));
+    add(g, crown, sway(.05), [tip.x, tip.y + .15, tip.z]);
+  }
+  return g;
+}
+
+/* ============ N2 SAKURA (cherry blossom; petals fall in spring) ============ */
+const SAKURA = { shade: C("#D98AA2"), mid: C("#F2B8C8"), light: C("#FFE7EE"), bark: C("#4B3536"), barkL: C("#7C5D5A") };
+function buildSakura(seed = 1, H = 6, season = "spring"){
+  const g = new THREE.Group(), rnd = rng(seed);
+  const pts = [new THREE.Vector3(0, -.3, 0), new THREE.Vector3(.2, H*.28, .1), new THREE.Vector3(-.1, H*.5, 0)]; pts.rad = .42;
+  add(g, trunkGeo(pts, 10, seed), softMat());
+  // 5 limbs arching out, then one wide umbrella crown + 4 hanging lobes
+  for (let i = 0; i < 5; i++){
+    const a = i/5*6.28 + rnd()*.5, o = H*.42;
+    const br = [new THREE.Vector3(-.1, H*.42, 0), new THREE.Vector3(Math.cos(a)*o*.5, H*.62, Math.sin(a)*o*.5), new THREE.Vector3(Math.cos(a)*o, H*.66, Math.sin(a)*o)]; br.rad = .2;
+    add(g, trunkGeo(br, 7, seed + i), softMat());
+  }
+  const pal = season === "autumn" ? [C("#A5532E"), C("#D48443"), C("#EDBB6A")] : season === "summer" ? [C("#3F5E3A"), C("#5F8449"), C("#9DB86A")] : season === "winter" ? null : [SAKURA.shade, SAKURA.mid, SAKURA.light];
+  if (pal){
+    // wide umbrella crown + 5 lower lobes that droop over the limbs (one soft volume, many small puffs)
+    const crown = cloudCrown({ rx: H*.62, ry: H*.26, rz: H*.58, puffs: 26, puffR: H*.12, seed: seed*7, flatBottom: .3, bend: .85 });
+    const paint = (geo) => paintSmooth(geo, (v, n) => tone3(pal[0], pal[1], pal[2], n.y*.5 + .42 + v.y*.05, n3(v.x*1.8, v.y*1.8, v.z*1.8 + seed)*.16));
+    add(g, paint(crown), sway(.05), [0, H*.82, 0]);
+    for (let i = 0; i < 5; i++){ const a = i/5*6.28 + .3, lobe = cloudCrown({ rx: H*.2, ry: H*.12, rz: H*.2, puffs: 8, puffR: H*.07, seed: seed*11 + i, bend: .85 }); add(g, paint(lobe), sway(.06), [Math.cos(a)*H*.42, H*.66, Math.sin(a)*H*.42]); }
+  } else {
+    // winter: bare twigs + snow caps on limbs (snow added by patchGround in game)
+    for (let i = 0; i < 9; i++){ const a = i*.7 + rnd(), r = H*.3 + rnd()*H*.15; const tw = [new THREE.Vector3(Math.cos(a)*r*.6, H*.68, Math.sin(a)*r*.6), new THREE.Vector3(Math.cos(a)*r, H*.82 + rnd(), Math.sin(a)*r)]; tw.rad = .04; add(g, trunkGeo(tw, 5, i), softMat()); }
+  }
+  return g;
+}
+
+/* ============ N3 MOMIJI (Japanese maple; layered fan crown, best in autumn) ============ */
+function buildMomiji(seed = 1, H = 4.5, season = "autumn"){
+  const g = new THREE.Group(), rnd = rng(seed);
+  const pal = { spring: ["#7FA04E", "#A9C46A", "#D6E39A"], summer: ["#3C5E33", "#5C8443", "#93B266"], autumn: ["#A8352A", "#D9573B", "#F2A65A"], winter: null }[season];
+  const pts = [new THREE.Vector3(0, -.2, 0), new THREE.Vector3(.3, H*.35, 0), new THREE.Vector3(.1, H*.55, .1)]; pts.rad = .16;
+  add(g, trunkGeo(pts, 8, seed), softMat());
+  if (!pal) return g;
+  const P = pal.map(C);
+  // 3 stacked flat tiers, slightly offset: the layered maple look, but soft
+  for (let i = 0; i < 3; i++){
+    const w = H*(.5 - i*.1), cr = cloudCrown({ rx: w, ry: H*.13, rz: w*.9, puffs: 9, puffR: w*.32, seed: seed*5 + i, flatBottom: .05, bend: .8 });
+    paintSmooth(cr, (v, n) => tone3(P[0], P[1], P[2], n.y*.45 + .35 + i*.12, n3(v.x*1.5, v.y, v.z*1.5 + seed)*.15));
+    add(g, cr, sway(.05), [(rnd() - .5)*.4, H*(.55 + i*.17), (rnd() - .5)*.4]);
+  }
+  return g;
+}
+
+/* ============ N4 SUGI (Japanese cedar; tall soft column for shrine avenues) ============ */
+function buildSugi(seed = 1, H = 16){
+  const g = new THREE.Group(), rnd = rng(seed);
+  const pts = [new THREE.Vector3(0, -.4, 0), new THREE.Vector3(0, H*.5, 0), new THREE.Vector3((rnd() - .5)*.3, H, 0)]; pts.rad = .45;
+  add(g, paintSmooth(trunkGeo(pts, 10, seed), (v) => mixC(C("#6A3F2C"), C("#9A6748"), n3(v.x*3, v.y*1.2, v.z*3)*.5 + .5)), softMat());
+  const pal = [C("#22392B"), C("#35553C"), C("#5F7F4E")];
+  for (let i = 0; i < 6; i++){
+    const t = i/5, w = H*.14*(1 - t*.7) + .5;
+    const cr = cloudCrown({ rx: w, ry: H*.09, rz: w, puffs: 7, puffR: w*.5, seed: seed*9 + i, flatBottom: .2 });
+    paintSmooth(cr, (v, n) => tone3(pal[0], pal[1], pal[2], n.y*.4 + .35 + t*.15, n3(v.x, v.y, v.z)*.1));
+    add(g, cr, sway(.04), [0, H*(.38 + t*.58), 0]);
+  }
+  return g;
+}
+
+/* ============ N5 BAMBOO CLUMP (culms sway; leaves are soft fans) ============ */
+function buildBamboo(seed = 1, n = 9, H = 9){
+  const g = new THREE.Group(), rnd = rng(seed), stem = [C("#6F8F4A"), C("#9DB866"), C("#C8D98F")];
+  for (let i = 0; i < n; i++){
+    const a = rnd()*6.28, r = rnd()*1.1, h = H*(.7 + rnd()*.4), x = Math.cos(a)*r, z = Math.sin(a)*r;
+    const culm = rcyl(.075, .09, h, .03, 10);
+    culm.translate(0, h/2, 0);
+    // nodes = soft colour bands, not geometry ridges
+    paintSmooth(culm, (v) => { const node = Math.abs(((v.y/.55) % 1) - .5) < .04; return node ? stem[2] : tone3(stem[0], stem[1], stem[2], .35 + v.y/h*.4, 0); });
+    const m = add(g, culm, sway(.18), [x, -.1, z], [(rnd() - .5)*.12, 0, (rnd() - .5)*.12]);
+    // leaf fans near the top: flat soft blobs, double sided
+    for (let k = 0; k < 10; k++){
+      const lf = blob(.55, SOFT.crownDetail, .2, 1.8, seed + i*7 + k); lf.scale(1.7, .12, .32);
+      paintSmooth(lf, (v, nn) => tone3(C("#4E6E35"), C("#7A9A4C"), C("#B2C978"), nn.y*.4 + .5, 0));
+      add(g, lf, sway(.25), [x + Math.cos(k*2.1)*.6, h*(.5 + k*.05), z + Math.sin(k*2.1)*.6], [0, -k*2.1 + rnd()*.4, -.25 - rnd()*.2]);
+    }
+  }
+  return g;
+}
+
+/* ============ N6 MOCHI ROCKS (1 big + 2 medium + pebbles, half buried, mossy tops) ============ */
+function buildMochiRocks(seed = 1, size = 1.6){
+  const g = new THREE.Group(), rnd = rng(seed), stone = [C("#6F6B63"), C("#9C978C"), C("#C7C1B3")], moss = [C("#53693A"), C("#7C9450")];
+  const pieces = [[0, 0, size], [size*.9, size*.3, size*.55], [-size*.7, size*.5, size*.45], [size*.4, -size*.9, size*.22], [-size*.3, -size*.8, size*.16]];
+  for (const [x, z, s] of pieces){
+    const geo = blob(s, 3, .22, .9/s, seed + x*3 + z); geo.scale(1, .68, 1);
+    paintSmooth(geo, (v, n) => {
+      const top = n.y > .5 ? Math.min(1, (n.y - .5)*2.2 + n3(v.x*2, v.y*2, v.z*2)*.4) : 0;
+      return mixC(tone3(stone[0], stone[1], stone[2], n.y*.35 + .45, n3(v.x*1.3, v.y*1.3, v.z*1.3)*.2), mixC(moss[0], moss[1], n3(v.x*3, 0, v.z*3)*.5 + .5), top);
+    });
+    add(g, geo, softMat(), [x, s*.25 - s*.3, z], [0, rnd()*6.28, 0]);
+  }
+  return g;
+}
+
+/* ============ N7 AJISAI (hydrangea bush; rainy season, roadside) ============ */
+function buildAjisai(seed = 1, hue = "blue"){ // 2.0 × 1.4 × 1.8 m
+  const g = new THREE.Group(), rnd = rng(seed);
+  const bush = cloudCrown({ rx: 1, ry: .7, rz: .9, puffs: 7, puffR: .45, seed, flatBottom: .3 });
+  paintSmooth(bush, (v, n) => tone3(C("#355434"), C("#55794A"), C("#8CA866"), n.y*.4 + .45, 0));
+  add(g, bush, sway(.03), [0, .6, 0]);
+  const P = { blue: ["#4E6BC2", "#7F9BE6", "#C4D2F8"], pink: ["#C2658F", "#E893B8", "#F7D2E3"], violet: ["#7A5BC0", "#A98CE0", "#DCCFF5"] }[hue].map(C);
+  for (let i = 0; i < 34; i++){
+    const t = (i + .5)/34, phi = Math.acos(1 - t*1.2), th = i*2.39996;
+    const ball = blob(.13 + rnd()*.04, 2, .14, 10, seed + i);
+    const r = .88, a = th, y = .62 + Math.cos(phi)*.6;
+    paintSmooth(ball, (v, n) => tone3(P[0], P[1], P[2], n.y*.5 + .5, n3(v.x*12, v.y*12, v.z*12)*.25));
+    add(g, ball, softMat(), [Math.cos(a)*Math.sin(phi)*r, y, Math.sin(a)*Math.sin(phi)*r*.85]);
+  }
+  return g;
+}
+
+/* ============ N8 MOSSLING (original creature: a shy moss ball that follows you a little) ============ */
+function buildMossling(seed = 1){
+  const g = new THREE.Group();
+  const body = blob(.32, 3, .08, 3, seed); body.scale(1, .82, 1);
+  paintSmooth(body, (v, n) => tone3(C("#3F5A2F"), C("#6E8D45"), C("#A9C26E"), n.y*.5 + .45, n3(v.x*14, v.y*14, v.z*14)*.18));
+  add(g, body, softMat(), [0, .26, 0]);
+  // two sprout leaves on top (they droop when it rains, perk up in sun)
+  for (const s of [-1, 1]){ const lf = blob(.12, 2, .1, 2, seed + s); lf.scale(.5, .12, 1.1); paintSmooth(lf, () => C("#9CC46A")); add(g, lf, sway(.12), [s*.06, .56, 0], [0, s*.6, s*.5]); }
+  // dot eyes (the only "face"; no mouth): soft dark ovals
+  for (const s of [-1, 1]){ const e = new THREE.SphereGeometry(.035, 12, 8); e.scale(1, 1.4, .5); add(g, e, softSolid("#2A2622", { rimStrength: 0 }), [s*.1, .32, -.29]); }
+  return g;
+}
+
+</script>
+<script>
+/* ============================================================
+   JAPAN KIT — shrine, street and village props (port to src/game/world/props/japan/*.ts)
+   Soft style only (soft.js). Origin at ground centre, +Y up, front faces -Z (like the vehicles).
+   Each banner id (S1…) matches its sheet in docs/plan/MODELS.md (dims, palette, 4 views, LOD, colliders).
+============================================================ */
+const JP = {
+  vermilion: [C("#A8402C"), C("#D2553A"), C("#E98663")],
+  ink: [C("#262321"), C("#3A3532"), C("#55504A")],
+  stone: [C("#7E786D"), C("#A7A194"), C("#CFC8B8")],
+  wood: [C("#5E412E"), C("#8A6446"), C("#B88E66")],
+  tile: [C("#3E4652"), C("#56606E"), C("#7C8796")],
+  plaster: [C("#C9BFAA"), C("#E6DECB"), C("#F6F1E4")],
+  moss: [C("#4D6436"), C("#728B48")],
+};
+const paintTone = (geo, P, bias = 0, nz = .12, f = 1.4) => paintSmooth(geo, (v, n) => tone3(P[0], P[1], P[2], n.y*.35 + .45 + bias, n3(v.x*f, v.y*f, v.z*f)*nz));
+
+/* ============ S1 TORII (vermilion gate; shrine paths, hilltops, one standing in the sea) ============ */
+function buildTorii(W = 4.2, H = 4.6){
+  const g = new THREE.Group(), ver = softMat(), inkM = softMat();
+  for (const s of [-1, 1]){
+    const post = paintTone(rcyl(.2, .24, H, .05, 20), JP.vermilion, 0, .05); add(g, post, ver, [s*W/2, H/2, 0], [0, 0, -s*.025]);
+    const foot = paintTone(rcyl(.3, .32, .45, .08, 20), JP.ink); add(g, foot, inkM, [s*W/2, .22, 0]);
+  }
+  // nuki (lower beam) + kasagi (top lintel, curved up at the ends) + shimaki (black cap)
+  add(g, paintTone(rbox(W + .9, .26, .2, .06, 3), JP.vermilion, .05, .04), ver, [0, H*.74, 0]);
+  const curve = (len, h, d, lift, P, y, r = .07) => {
+    const geo = rbox(len, h, d, r, 4), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++){ const x = p.getX(i)/(len/2); p.setY(i, p.getY(i) + lift*x*x*x*x); }
+    geo.computeVertexNormals(); paintTone(geo, P, 0, .04); add(g, geo, softMat(), [0, y, 0]);
+  };
+  curve(W + 1.7, .3, .42, .32, JP.vermilion, H + .08);
+  curve(W + 2.0, .16, .48, .4, JP.ink, H + .3, .06);
+  add(g, paintTone(rbox(.22, .6, .16, .04, 3), JP.vermilion), ver, [0, H*.86, 0]);   // gakuzuka (centre strut)
+  return g;
+}
+
+/* ============ S2 TŌRŌ (stone lantern; glows warm at dusk) ============ */
+function buildToro(H = 1.9){
+  const g = new THREE.Group(), st = softMat();
+  const part = (geo, y) => add(g, paintTone(geo, JP.stone, 0, .18, 3), st, [0, y, 0]);
+  part(rcyl(.42, .48, .22, .06, 6), .11);          // base (hexagonal = 6 segs, rounded)
+  part(rcyl(.13, .16, H*.4, .04, 16), .22 + H*.2);  // post
+  part(rcyl(.36, .3, .16, .05, 6), .3 + H*.4);      // platform
+  const firebox = rbox(.42, .38, .42, .05, 3); part(firebox, .57 + H*.4);
+  add(g, new THREE.PlaneGeometry(.2, .2), glow("#FFC879", 1.4), [0, .57 + H*.4, -.215]);
+  add(g, new THREE.PlaneGeometry(.2, .2), glow("#FFC879", 1.4), [0, .57 + H*.4, .215], [0, Math.PI, 0]);
+  const roof = rcyl(.04, .58, .3, .06, 6); part(roof, .92 + H*.4);
+  part(blob(.09, 2, .05), 1.12 + H*.4);             // hōju (jewel)
+  // moss collar on the roof
+  const mc = rcyl(.3, .5, .08, .03, 6); paintSmooth(mc, () => mixC(JP.moss[0], JP.moss[1], .5)); add(g, mc, st, [0, .99 + H*.4, 0]);
+  return g;
+}
+
+/* ============ S3 HOKORA (tiny roadside shrine with rope + paper streamers) ============ */
+function buildHokora(){
+  const g = new THREE.Group();
+  add(g, paintTone(rbox(1.4, .5, 1.1, .08, 3), JP.stone, 0, .2, 3), softMat(), [0, .25, 0]);          // stone plinth
+  add(g, paintTone(rbox(.9, .8, .7, .05, 3), JP.wood), softMat(), [0, .9, 0]);                          // body
+  const roof = rbox(1.3, .12, 1.1, .05, 3), p = roof.attributes.position;
+  for (let i = 0; i < p.count; i++){ const z = p.getZ(i); p.setY(i, p.getY(i) - Math.abs(z)*.45 + (Math.abs(p.getX(i)) > .55 ? .05 : 0)); }
+  roof.computeVertexNormals(); add(g, paintTone(roof, JP.tile), softMat(), [0, 1.45, 0]);
+  add(g, paintTone(rbox(.5, .5, .04, .02, 2), JP.wood, -.3), softMat(), [0, .9, -.36]);                  // doors
+  // shimenawa rope + 3 shide streamers
+  const rope = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.5, 1.22, -.38), new THREE.Vector3(0, 1.1, -.42), new THREE.Vector3(.5, 1.22, -.38)), 16, .035, 8);
+  paintSmooth(rope, () => C("#D9C79A")); add(g, rope, softMat());
+  for (const x of [-.25, 0, .25]){ const sd = rbox(.07, .22, .01, .004, 1); paintSmooth(sd, () => C("#F7F4EC")); add(g, sd, sway(.05), [x, 1.0, -.43]); }
+  // offerings: two tiny cups + a red pinwheel (spins in wind)
+  for (const x of [-.2, .2]) add(g, paintSmooth(rcyl(.05, .04, .06, .015, 12), () => C("#EDE7DA")), softMat(), [x, .53, -.45]);
+  return g;
+}
+
+/* ============ S4 VENDING MACHINE (glows at night; buy a warm drink = small heal of the soul) ============ */
+function buildVending(hue = "#5C86B8"){
+  const g = new THREE.Group();
+  const body = rbox(1.0, 1.85, .78, .06, 3); paintSmooth(body, (v, n) => tone3(C("#CFCBC2"), C("#E9E6DE"), C("#F8F6F0"), n.y*.3 + .5, 0));
+  add(g, body, softMat(), [0, .95, 0]);
+  add(g, paintSmooth(rbox(.92, .55, .04, .02, 2), () => C(hue)), softMat(), [0, 1.55, -.39]);                  // header
+  add(g, new THREE.PlaneGeometry(.84, .62), glow("#F3EBD8", .9), [0, 1.05, -.395]);                              // lit display
+  const cols = ["#D9574B", "#F0B44C", "#5B9E6E", "#6E8FC9", "#E7E2D3", "#9C6B4A"];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++){ const can = rcyl(.045, .045, .14, .015, 10); paintSmooth(can, () => C(cols[(c + r*2) % 6])); add(g, can, softMat(), [-.33 + c*.132, .86 + r*.19, -.41]); }
+  add(g, paintSmooth(rbox(.56, .14, .1, .03, 2), () => C("#4A4A4A")), softMat(), [0, .3, -.4]);                // pickup slot
+  return g;
+}
+
+/* ============ S5 UTILITY POLE (wooden pole + crossarm + transformer; wires sag between poles) ============ */
+function buildPole(H = 8.5){
+  const g = new THREE.Group();
+  add(g, paintSmooth(rcyl(.12, .16, H, .03, 12), (v) => mixC(C("#6D5A49"), C("#8E7A63"), n3(0, v.y*1.5, 0)*.3 + .5)), softMat(), [0, H/2, 0]);
+  add(g, paintTone(rbox(1.7, .1, .12, .03, 2), JP.wood), softMat(), [0, H - .5, 0]);
+  for (const x of [-.7, 0, .7]) add(g, paintSmooth(rcyl(.04, .05, .14, .02, 10), () => C("#E8E2D4")), softMat(), [x, H - .38, 0]);
+  add(g, paintSmooth(rcyl(.22, .22, .55, .06, 16), () => C("#9DA3A2")), softMat(), [.28, H - 1.6, 0]); // transformer can
+  // in game: wires = catenary() tubes between neighbouring poles, sag 4% of span, radius 1.2 cm, colour #2D2B2A
+  return g;
+}
+
+/* ============ S6 FUMIKIRI (level crossing: striped arm, twin red lamps that blink + ding) ============ */
+function buildCrossing(){
+  const g = new THREE.Group();
+  add(g, paintSmooth(rcyl(.07, .08, 3.2, .02, 12), () => C("#3D3B38")), softMat(), [0, 1.6, 0]);
+  // X sign: yellow + black bands painted, not separate boxes
+  for (const s of [-1, 1]){ const b = rbox(1.1, .16, .04, .03, 2); paintSmooth(b, (v) => (Math.floor((v.x + .55)/.18) % 2 ? C("#2A2826") : C("#EBC54A"))); add(g, b, softMat(), [0, 2.85, -.08], [0, 0, s*.62]); }
+  for (const x of [-.32, .32]){ add(g, paintSmooth(rcyl(.17, .17, .1, .04, 16), () => C("#2E2C2A")), softMat(), [x, 2.25, -.1], [Math.PI/2, 0, 0]); add(g, new THREE.CircleGeometry(.12, 20), glow("#FF5A3C", 1.6), [x, 2.25, -.16], [0, Math.PI, 0]); }
+  // barrier arm (rotates up 85° when the train has passed)
+  const arm = rbox(4.2, .1, .08, .04, 2); arm.translate(2.1, 0, 0);
+  paintSmooth(arm, (v) => (Math.floor(v.x/.4) % 2 ? C("#2A2826") : C("#EBC54A")));
+  const pivot = new THREE.Group(); pivot.position.set(.15, 1.0, -.1); g.add(pivot); add(pivot, arm, softMat());
+  g.userData.arm = pivot;
+  return g;
+}
+
+/* ============ S7 JIZŌ (small stone guardian with red bib + knitted cap; travelers leave pinwheels) ============ */
+function buildJizo(seed = 1){
+  const g = new THREE.Group();
+  add(g, paintTone(rcyl(.26, .3, .14, .04, 14), JP.stone, -.1, .25, 3), softMat(), [0, .07, 0]);             // round base stone
+  const body = pill(.19, .3, 18); body.scale(1, 1, .85); paintTone(body, JP.stone, .05, .2, 4); add(g, body, softMat(), [0, .48, 0]);
+  const head = blob(.15, 3, .02, 2, seed); head.scale(1, 1.08, 1); paintTone(head, JP.stone, .15, .12, 4); add(g, head, softMat(), [0, .9, 0]);
+  // bib: a soft cone collar under the chin, red cloth
+  const bib = rcyl(.13, .27, .26, .05, 22); paintSmooth(bib, (v, n) => tone3(C("#8E2E26"), C("#C2463A"), C("#E0705E"), n.y*.3 + .5 + v.y, 0));
+  add(g, bib, softMat(), [0, .66, -.02]);
+  // knitted cap: half dome on top of the head + a little rolled brim
+  const cap = new THREE.SphereGeometry(.16, 22, 10, 0, Math.PI*2, 0, Math.PI*.38); paintSmooth(cap, (v) => mixC(C("#B03E33"), C("#D45A4A"), (Math.sin(v.y*90)*.5 + .5)*.35));
+  add(g, weld(cap), softMat(), [0, .93, 0]);
+  const brim = new THREE.TorusGeometry(.125, .025, 8, 24); brim.rotateX(Math.PI/2); paintSmooth(brim, () => C("#C2463A")); add(g, weld(brim), softMat(), [0, 1.0, 0]);
+  // calm closed eyes = two short soft dark arcs (the only face detail)
+  for (const s of [-1, 1]){ const e = new THREE.TorusGeometry(.028, .006, 4, 10, Math.PI); add(g, e, softSolid("#3A3530", { rimStrength: 0 }), [s*.055, .9, -.148], [0, 0, Math.PI]); }
+  return g;
+}
+
+/* ============ S8 CHŌCHIN STRING (paper lanterns on a sagging rope; festival nights) ============ */
+function buildChochinString(span = 10, n = 9, sag = .8, posts = true, y0 = 3.4){
+  const g = new THREE.Group(), cols = ["#F2E3C2", "#E86B4E", "#F2E3C2", "#F0B24F"];
+  if (!posts) y0 = 0;
+  const a = new THREE.Vector3(-span/2, y0, 0), b = new THREE.Vector3(span/2, y0, 0), cur = catenary(a, b, sag);
+  if (posts) for (const x of [-span/2, span/2]) add(g, paintTone(rcyl(.07, .09, y0 + .3, .02, 10), JP.wood), softMat(), [x, (y0 + .3)/2, 0]);
+  add(g, paintSmooth(new THREE.TubeGeometry(cur, 30, .012, 5), () => C("#2E2B28")), softMat());
+  for (let i = 1; i <= n; i++){
+    const p = cur.getPoint(i/(n + 1)), lan = new THREE.Group(); lan.position.copy(p); g.add(lan);
+    const body = blob(.2, 2, .0); body.scale(1, 1.25, 1);
+    add(lan, body, glow(cols[i % cols.length], 1.1), [0, -.32, 0]).castShadow = false;
+    for (const y of [-.06, -.58]) add(lan, paintSmooth(rcyl(.1, .1, .05, .02, 12), () => C("#2E2B28")), softMat(), [0, y, 0]);
+  }
+  return g;
+}
+
+/* ============ S9 YATAI (festival food stall: noren curtain, steam, glow) ============ */
+function buildYatai(){
+  const g = new THREE.Group();
+  add(g, paintTone(rbox(2.4, .95, 1.1, .06, 3), JP.wood), softMat(), [0, .62, 0]);                   // counter cart
+  for (const x of [-1.05, 1.05]) for (const z of [-.45, .45]) add(g, paintTone(rcyl(.04, .04, 1.4, .015, 8), JP.wood, -.1), softMat(), [x, 1.8, z]);
+  const roof = rbox(2.8, .1, 1.6, .05, 3), p = roof.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - p.getZ(i)*.3); roof.computeVertexNormals();
+  add(g, paintSmooth(roof, (v) => (Math.floor((v.x + 1.4)/.35) % 2 ? C("#C7493B") : C("#F1E9D8"))), softMat(), [0, 2.55, 0]);
+  // noren: 4 cloth panels that sway
+  for (let i = 0; i < 4; i++){ const nr = rbox(.6, .45, .015, .005, 1); paintSmooth(nr, () => C("#2F4A6B")); add(g, nr, sway(.08), [-.9 + i*.6, 2.2, -.78]); }
+  // pots + bowls
+  add(g, paintSmooth(rcyl(.22, .2, .22, .05, 16), () => C("#5A5652")), softMat({ rough: .5 }), [-.5, 1.2, 0]);
+  for (let i = 0; i < 3; i++) add(g, paintSmooth(rcyl(.09, .06, .06, .02, 12), () => C("#EFE8D8")), softMat(), [.2 + i*.25, 1.13, -.3]);
+  const str = buildChochinString(2.4, 3, .1, false); str.position.set(0, 2.4, -.8); g.add(str);
+  return g;
+}
+
+/* ============ S10 POST BOX (round red Japanese post box; J7/J22 deliveries) ============ */
+function buildPostBox(){
+  const g = new THREE.Group();
+  add(g, paintSmooth(rcyl(.28, .28, 1.15, .1, 24), (v, n) => tone3(C("#8F2A22"), C("#C23D30"), C("#E46B57"), n.y*.3 + .5, 0)), softMat({ rough: .55 }), [0, .78, 0]);
+  add(g, paintSmooth(blob(.28, 3, 0), (v, n) => tone3(C("#8F2A22"), C("#C23D30"), C("#E46B57"), n.y*.5 + .4, 0)), softMat({ rough: .55 }), [0, 1.36, 0], null, [1, .5, 1]);
+  add(g, paintSmooth(rbox(.3, .05, .06, .02, 2), () => C("#2C2826")), softMat(), [0, 1.12, -.27]);
+  add(g, paintSmooth(rcyl(.3, .32, .2, .05, 24), () => C("#3A3633")), softMat(), [0, .1, 0]);
+  return g;
+}
+
+/* ============ S11 BUS STOP SHELTER (tin roof, wooden bench, timetable, a lost umbrella) ============ */
+function buildBusShelter(){
+  const g = new THREE.Group();
+  for (const x of [-1.3, 1.3]) for (const z of [-.5, .5]) add(g, paintTone(rcyl(.06, .07, 2.3, .02, 10), JP.wood), softMat(), [x, 1.15, z]);
+  add(g, paintTone(rbox(2.8, 1.6, .06, .03, 2), JP.wood, -.1), softMat(), [0, 1.25, .55]);                                     // back wall
+  const roof = rbox(3.2, .08, 1.7, .04, 3), p = roof.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + p.getZ(i)*.2); roof.computeVertexNormals();
+  add(g, paintSmooth(roof, (v) => mixC(C("#6E8B8A"), C("#94ADA8"), (Math.sin(v.x*18)*.5 + .5)*.4 + n3(v.x, 0, v.z)*.2)), softMat({ rough: .6 }), [0, 2.38, 0]);  // corrugated tin = soft colour ripple
+  add(g, paintTone(rbox(2.4, .08, .42, .03, 2), JP.wood, .1), softMat(), [0, .5, .3]);
+  for (const x of [-1, 1]) add(g, paintTone(rbox(.08, .45, .38, .02, 2), JP.wood, -.1), softMat(), [x, .25, .3]);
+  // stop sign: round plate on a pole
+  add(g, paintSmooth(rcyl(.035, .035, 2.2, .01, 8), () => C("#C9C6BE")), softMat(), [1.9, 1.1, -.3]);
+  add(g, paintSmooth(rcyl(.3, .3, .05, .02, 24), (v) => (v.y > 0 ? C("#E9E4D6") : C("#3F7FB6"))), softMat(), [1.9, 2.25, -.3], [Math.PI/2, 0, 0]);
+  // lost umbrella leaning on the bench
+  add(g, paintSmooth(rcyl(.02, .14, .9, .01, 10), () => C("#4E6C9C")), softMat(), [-.9, .5, .1], [0, 0, .25]);
+  return g;
+}
+
+/* ============ S12 MINKA HOUSE (farmhouse: plaster + timber, tiled hip roof, engawa porch, lit shōji) ============ */
+function buildMinka(seed = 1){
+  const g = new THREE.Group(), rnd = rng(seed), W = 7, D = 5.2, H = 2.7;
+  add(g, paintTone(rbox(W + .6, .5, D + .6, .1, 3), JP.stone, -.1, .2, 2), softMat(), [0, .1, 0]);                      // plinth (sinks into pad)
+  // walls: plaster panels framed by soft timber posts (posts are colour, panels inset 3 cm, no hard gaps)
+  add(g, paintTone(rbox(W, H, D, .06, 3), JP.plaster, 0, .05), softMat(), [0, .35 + H/2, 0]);
+  for (let i = 0; i <= 5; i++) for (const z of [-D/2 - .02, D/2 + .02]) add(g, paintTone(rbox(.18, H, .08, .03, 2), JP.wood), softMat(), [-W/2 + i*W/5, .35 + H/2, z]);
+  add(g, paintTone(rbox(W + .1, .2, D + .1, .04, 2), JP.wood, -.1), softMat(), [0, .35 + H - .1, 0]);
+  // shōji windows glow at dusk
+  for (let i = 0; i < 3; i++) add(g, new THREE.PlaneGeometry(1, .9), glow("#FFE2AE", .8), [-2.2 + i*2.2, 1.7, -D/2 - .07], [0, Math.PI, 0]);
+  // engawa porch along the front
+  add(g, paintTone(rbox(W, .14, 1.1, .04, 2), JP.wood, .15), softMat(), [0, .62, -D/2 - .55]);
+  // hip roof: a soft pyramid-ish shell with lifted eaves (one mesh, colour ripples for tile rows)
+  const roof = new THREE.ConeGeometry(1, 1, 4, 6, true); roof.rotateY(Math.PI/4);
+  const rp = roof.attributes.position;
+  for (let i = 0; i < rp.count; i++){ const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), t = .5 - y; rp.setXYZ(i, x*(W*.78), y*2.4 + Math.pow(t, 3)*.6, z*(D*.82)); }
+  const roofG = weld(roof); paintSmooth(roofG, (v, n) => tone3(JP.tile[0], JP.tile[1], JP.tile[2], n.y*.45 + .3 + (Math.sin(v.y*14)*.5 + .5)*.12, 0));
+  add(g, roofG, softMat({ side: THREE.DoubleSide }), [0, .35 + H + 1.15, 0]);
+  add(g, paintTone(rbox(1.2, .3, .3, .1, 3), JP.tile, .2), softMat(), [0, .35 + H + 2.3, 0]);   // ridge cap
+  // the life: a bicycle by the porch, potted plants, a wind chime (furin) that tinkles
+  for (let i = 0; i < 3; i++) add(g, paintSmooth(rcyl(.16, .12, .26, .04, 12), () => C("#A9603D")), softMat(), [2.6 - i*.4, .82, -D/2 - .8]);
+  return g;
+}
+
+/* ============ S13 SPIRIT LANTERN JELLY (original: floating paper-jellyfish lanterns over water at night) ============ */
+function buildLanternJelly(seed = 1, hue = "#FFD9A0", y = 2.2){
+  const root = new THREE.Group(), g = new THREE.Group(); g.position.y = y; root.add(g);
+  const bell = new THREE.SphereGeometry(.45, 24, 12, 0, Math.PI*2, 0, Math.PI*.55); bell.scale(1, .8, 1);
+  add(g, bell, new THREE.MeshStandardMaterial({ color: C(hue), emissive: C(hue), emissiveIntensity: 1.2, transparent: true, opacity: .85, side: THREE.DoubleSide, roughness: 1 }), [0, 0, 0]).castShadow = false;
+  // 6 ribbon tails (sway), glowing tips
+  for (let i = 0; i < 6; i++){
+    const a = i/6*6.28, pts = []; for (let k = 0; k < 6; k++) pts.push(new THREE.Vector3(Math.cos(a)*.3, -k*.22, Math.sin(a)*.3 + Math.sin(k + i)*.05));
+    const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, .022, 5); add(g, t, glow(hue, .9)).castShadow = false;
+  }
+  // its reflection-glow on the water below is a soft additive disc (game: on the water shader instead)
+  return root;
+}
+
+/* ============ S14 CLOUD WHALE (original: a whale made of cloud that swims slowly over the cloud sea) ============ */
+function buildCloudWhale(seed = 3, L = 22){
+  // built along +X, then turned so the head faces -Z like every other model
+  const root = new THREE.Group(), g = new THREE.Group(); g.rotation.y = Math.PI/2; g.position.y = L*.14; root.add(g);
+  const cloud = [C("#B9C5D6"), C("#E3EAF1"), C("#FFFFFF")], rnd = rng(seed), list = [];
+  // puffs placed around a spine: radius profile = big rounded head, long taper to the tail stock
+  const R = (t) => t < .22 ? .55 + Math.sin(t/.22*Math.PI/2)*.45 : 1 - Math.pow((t - .22)/.78, 1.6)*.86;
+  const n = 40;
+  for (let i = 0; i < n; i++){
+    const t = i/(n - 1), x = L/2 - t*L, r = R(t)*L*.13;
+    const ring = 3 + Math.round(R(t)*4);
+    for (let k = 0; k < ring; k++){
+      const a = k/ring*6.28 + i*.7, pr = r*(.55 + rnd()*.25);
+      const pb = blob(pr, 2, .1, 1.2/pr, seed*100 + i*10 + k);
+      pb.translate(x, Math.sin(a)*r*.55 - (t < .25 ? 0 : 0), Math.cos(a)*r*.6); list.push(pb);
+    }
+  }
+  const body = mergeGeos(list);
+  // bend normals out from the spine (not a point), so the whole body shades as one soft form
+  const p = body.attributes.position, nn = body.attributes.normal, v = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){ o.set(0, p.getY(i), p.getZ(i)).normalize(); v.set(nn.getX(i), nn.getY(i), nn.getZ(i)).lerp(o, .65).normalize(); nn.setXYZ(i, v.x, v.y, v.z); }
+  paintSmooth(body, (q, m) => tone3(cloud[0], cloud[1], cloud[2], m.y*.55 + .45, n3(q.x*.3, q.y*.3, q.z*.3)*.06));
+  add(g, body, softMat({ wrap: .8, rimStrength: .5 }));
+  const P = (geo) => paintSmooth(geo, (q, m) => tone3(cloud[0], cloud[1], cloud[2], m.y*.5 + .45, 0));
+  // flukes (flat, swept back) + pectoral fins + two calm dark eyes
+  for (const s of [-1, 1]){
+    const f = cloudCrown({ rx: L*.16, ry: L*.025, rz: L*.08, puffs: 9, puffR: L*.045, seed: seed + s, bend: .8 });
+    add(g, P(f), softMat({ wrap: .8, rimStrength: .5 }), [-L/2 - L*.1, L*.05, s*L*.1], [0, s*.7, .25]);
+    const pf = cloudCrown({ rx: L*.09, ry: L*.018, rz: L*.04, puffs: 5, puffR: L*.028, seed: seed + s*3, bend: .8 });
+    add(g, P(pf), softMat({ wrap: .8, rimStrength: .5 }), [L*.18, -L*.07, s*L*.1], [s*.5, s*.3, -.35]);
+    const eye = new THREE.SphereGeometry(L*.012, 12, 8); add(g, eye, softSolid("#3B4656", { rimStrength: 0 }), [L*.36, L*.01, s*L*.075]);
+  }
+  return root;
+}
+
+</script>
+<script>
+/* ============================================================
+   VEHICLES 2 — soft refits + new vehicles (port to src/game/vehicle/<name>/<Name>Model.ts)
+   Forward = -Z, origin = ground under the axle midpoint. Visual only: colliders + tuning stay in
+   useVehicle/tuning.ts (sheet in docs/plan/MODELS.md lists the collider box and the FEEL row).
+============================================================ */
+
+/* ---------- soft wheel (V0: use for EVERY vehicle in the soft pass; replaces buildWheel's 22 hard tread boxes with a rounded tyre + soft rim) ---------- */
+function buildSoftWheel(r = .46, w = .32, rimHex = "#D8D2C4"){
+  const g = new THREE.Group();
+  const tyre = rcyl(r, r, w, w*.42, 32); tyre.rotateZ(Math.PI/2);
+  // tread = colour ripple around the circumference, not geometry
+  paintSmooth(tyre, (v) => { const a = Math.atan2(v.y, v.z); return mixC(C("#262422"), C("#3A3734"), (Math.sin(a*22) > .3 ? .6 : 0) * (Math.abs(v.x) < w*.35 ? 1 : .2)); });
+  add(g, tyre, softMat({ rough: .95 }));
+  const rim = rcyl(r*.58, r*.58, w*.9, .03, 24); rim.rotateZ(Math.PI/2);
+  paintSmooth(rim, (v, n) => mixC(C(rimHex).multiplyScalar(.7), C(rimHex), Math.abs(n.x)*.6 + .3));
+  add(g, rim, softMat({ rough: .5 }));
+  const hub = rcyl(r*.2, r*.24, w*.98, .03, 16); hub.rotateZ(Math.PI/2); paintSmooth(hub, () => C("#6F6A61")); add(g, hub, softMat({ rough: .45 }));
+  return g;
+}
+
+/* ============ V1 HAKO (NEW: kei mini-truck, the Japan journeys' workhorse). 3.4 × 1.48 × 1.8 m,
+   cab-over, flat bed with drop sides, paint "Hako white" #ECE7DA or "Pale mint" #A9C9B5.
+   Feel: light, nimble, tops out at 16 m/s, steer 1.9 rad/s, bed carries 4 crates / 12 persimmon baskets. ============ */
+function buildHako(paint = "#ECE7DA"){
+  const g = new THREE.Group(), body = [C(paint).multiplyScalar(.75), C(paint), C(paint).lerp(new THREE.Color(1, 1, 1), .4)], trim = [C("#2B2C2C"), C("#3B3C3C"), C("#5A5B5A")];
+  const P = (geo, pal, b = 0) => paintSmooth(geo, (v, n) => tone3(pal[0], pal[1], pal[2], n.y*.35 + .45 + b, 0));
+  // cab-over: a tall soft box with a big rounded nose and a wrap-around glass band
+  const cab = rbox(1.46, 1.32, 1.3, .2, 5), cp = cab.attributes.position;
+  for (let i = 0; i < cp.count; i++){ const y = cp.getY(i), z = cp.getZ(i); if (z < 0 && y > .1) cp.setZ(i, z + (y - .1)*.18); }
+  cab.computeVertexNormals();
+  paintSmooth(cab, (v, n) => { const glass = v.y > .02 && v.y < .5 && (v.z < -.2 || Math.abs(v.x) > .6) && Math.abs(n.y) < .75; return glass ? mixC(C("#3E5862"), C("#A4C2CB"), n.y*.6 + .5) : tone3(body[0], body[1], body[2], n.y*.35 + .5, 0); });
+  add(g, cab, softMat({ rough: .45 }), [0, 1.18, -.95]);
+  add(g, P(rbox(1.5, .22, 1.36, .08, 3), trim), softMat(), [0, .52, -.95]);      // lower cab skirt
+  // bed: floor + 3 drop sides (rounded), tailgate
+  add(g, P(rbox(1.46, .1, 1.9, .03, 2), body, -.1), softMat(), [0, .72, .7]);
+  for (const sx of [-.71, .71]) add(g, P(rbox(.05, .32, 1.9, .02, 2), body), softMat(), [sx, .92, .7]);
+  add(g, P(rbox(1.46, .32, .05, .02, 2), body), softMat(), [0, .92, 1.64]);
+  add(g, P(rbox(1.46, .5, .06, .02, 2), trim), softMat(), [0, 1.1, -.24]);       // guard frame behind cab
+  // round headlights, orange indicators, a small chrome bumper
+  for (const sx of [-.52, .52]){ add(g, new THREE.CircleGeometry(.11, 24), glow("#FFE7B4", 1.1), [sx, .82, -1.64], [0, Math.PI, 0]); add(g, new THREE.CircleGeometry(.05, 16), glow("#F4A24A", .5), [sx*1.18, .82, -1.62], [0, Math.PI, 0]); }
+  add(g, P(rbox(1.5, .14, .12, .05, 2), [C("#8E918F"), C("#C3C5C2"), C("#E7E8E5")]), softMat({ rough: .3 }), [0, .62, -1.66]);
+  // mirrors on stalks
+  for (const sx of [-1, 1]) add(g, P(rbox(.06, .16, .12, .03, 2), trim), softMat(), [sx*.84, 1.3, -1.4]);
+  // a persimmon basket + a folded tarp in the bed (cargo shows life)
+  add(g, paintSmooth(rcyl(.26, .2, .26, .05, 16), () => C("#B78A55")), softMat(), [-.35, .9, .55]);
+  for (let i = 0; i < 6; i++) add(g, paintSmooth(blob(.065, 2, .05), () => C("#E8823A")), softMat(), [-.35 + Math.cos(i)*.12, 1.05, .55 + Math.sin(i)*.12]);
+  add(g, paintSmooth(rbox(.6, .14, .7, .06, 3), () => C("#5F7A63")), softMat(), [.33, .84, 1.05]);
+  // ---- detail pass (sam: "every single thing should be there") ----
+  const dk = softSolid("#2B2C2C", { rough: .8 }), chrome = softSolid("#D9DCDA", { rough: .22, metal: .8 }), seam = softSolid("#5A5B5A");
+  add(g, rbox(1.12, .14, 2.7, .04, 2), dk, [0, .42, .2]);                                   // ladder chassis
+  for (const z of [-1.05, 1.0]) add(g, rcyl(.04, .04, 1.2, .01, 8), dk, [0, .3, z], [0, 0, Math.PI/2]); // axles
+  for (const sx of [-1, 1]) for (const z of [-1.05, 1.0]) add(g, new THREE.TorusGeometry(.355, .045, 8, 22, Math.PI), dk, [sx*.735, .3, z], [0, Math.PI/2, 0]); // wheel arches
+  for (const sx of [-1, 1]) add(g, rbox(.2, .22, .02, .01, 1), dk, [sx*.62, .22, 1.38]);   // mud flaps
+  for (let i = 0; i < 4; i++) add(g, rbox(.7, .025, .02, .01, 1), dk, [0, .74 + i*.045, -1.655]); // grille slats
+  for (const [z, y, r] of [[-1.735, .6, 0], [1.685, .8, Math.PI]]){ add(g, rbox(.38, .2, .02, .01, 1), dk, [0, y, z], [0, r, 0]); add(g, rbox(.34, .16, .025, .01, 1), softSolid("#F1EEE4"), [0, y, z + (r ? .006 : -.006)], [0, r, 0]); } // number plates
+  for (const sx of [-1, 1]){
+    add(g, rbox(.16, .2, .04, .03, 2), glow("#D2453A", .35), [sx*.6, .95, 1.68]);           // tail lights
+    add(g, rbox(.08, .08, .04, .02, 1), glow("#F4A24A", .3), [sx*.6, .78, 1.68]);
+    add(g, rbox(.006, .74, .02, .002, 1), seam, [sx*.732, 1.0, -.42]);                     // door seam
+    add(g, rbox(.02, .035, .12, .01, 1), chrome, [sx*.745, 1.02, -.58]);                   // door handle
+    add(g, rbox(.03, .03, .42, .01, 1), dk, [sx*.73, 1.56, -.95]);                         // rain gutter
+    add(g, rbox(.14, .035, .36, .015, 1), dk, [sx*.8, .44, -.92]);                         // side step
+    add(g, rcyl(.012, .012, .2, .004, 6), dk, [sx*.79, 1.25, -1.42], [0, 0, Math.PI/2]);   // mirror stalk
+    add(g, rcyl(.008, .008, .5, .003, 6), dk, [sx*.28, 1.3, -1.6], [.5, 0, sx*1.2]);      // wipers
+    for (const z of [.05, .7, 1.35]) add(g, rbox(.03, .06, .08, .01, 1), chrome, [sx*.745, .82, z]); // drop-side hinges
+    for (const z of [.15, 1.5]) add(g, new THREE.TorusGeometry(.03, .008, 6, 10), chrome, [sx*.75, .74, z], [0, Math.PI/2, 0]); // rope hooks
+  }
+  add(g, rcyl(.032, .032, .32, .008, 10), chrome, [.45, .34, 1.52], [Math.PI/2, 0, 0]);   // exhaust
+  add(g, new THREE.CircleGeometry(.05, 16), chrome, [.736, .9, .3], [0, Math.PI/2, 0]);    // fuel cap
+  add(g, rcyl(.006, .006, .7, .002, 5), dk, [-.62, 2.0, -1.25], [0, 0, -.12]);             // whip antenna
+  add(g, rbox(.05, .07, .015, .01, 1), softSolid("#C8463C"), [.3, 1.36, -1.5]);            // omamori charm on the mirror
+  for (const z of [.85, 1.25]) add(g, rcyl(.012, .012, .8, .004, 6), softSolid("#C9B48A"), [.33, .93, z], [0, 0, Math.PI/2]); // rope over the tarp
+  // wheels on a suspension rig (vehicles3.js wheels(): pivot moves with the ground, spin rolls, fronts steer)
+  if (typeof wheels === "function") wheels(g, [[-.66, -1.05, true], [.66, -1.05, true], [-.66, 1.0], [.66, 1.0]], .3, .17, "#C9C5BA");
+  else for (const sx of [-.66, .66]) for (const z of [-1.05, 1.0]){ const w = buildSoftWheel(.3, .17, "#C9C5BA"); w.position.set(sx, .3, z); g.add(w); }
+  g.userData.feel = { max: 16, accel: 9, steerRate: 1.9, wb: 2.05, tr: 1.32 };
+  return g;
+}
+
+/* ============ V2 LOCAL TRAIN CAR (NEW: one-car seaside/rice-field train; runs on rails, you race it gently or wait at crossings).
+   16 × 2.7 × 3.6 m, cream + a single faded colour band, round headlamps, pantograph. ============ */
+function buildTrainCar(band = "#5E8F86"){
+  const g = new THREE.Group(), cream = [C("#C9C1AE"), C("#E7E0CE"), C("#F7F2E6")];
+  const shell = rbox(2.7, 2.7, 16, .45, 5);
+  paintSmooth(shell, (v, n) => {
+    const win = v.y > .2 && v.y < .95 && Math.abs(n.y) < .6 && (Math.abs(v.z) < 7.4) && ((v.z + 16) % 1.6 > .3 || Math.abs(n.z) > .7);
+    if (win) return mixC(C("#3B5560"), C("#A8C3CA"), n.y*.5 + .55);
+    if (v.y < -.25 && v.y > -.6) return C(band);
+    return tone3(cream[0], cream[1], cream[2], n.y*.35 + .5, 0);
+  });
+  add(g, shell, softMat({ rough: .5 }), [0, 2.05, 0]);
+  for (const z of [-8, 8]) for (const sx of [-.7, .7]) add(g, new THREE.CircleGeometry(.14, 20), glow("#FFE7B4", 1.0), [sx, 1.35, z + Math.sign(z)*.03], [0, z < 0 ? Math.PI : 0, 0]);
+  // bogies (soft dark blocks) + pantograph (thin tubes)
+  for (const z of [-5.5, 5.5]) add(g, paintSmooth(rbox(2.2, .55, 2.6, .12, 3), () => C("#2E2D2B")), softMat(), [0, .55, z]);
+  const pan = [new THREE.Vector3(-.6, 3.45, 0), new THREE.Vector3(0, 4.1, .2), new THREE.Vector3(.6, 3.45, 0)];
+  add(g, paintSmooth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pan), 12, .03, 5), () => C("#3A3A3A")), softMat());
+  add(g, paintSmooth(pill(.04, 1.6, 6), () => C("#3A3A3A")), softMat(), [0, 4.12, .2], [0, 0, Math.PI/2]);
+  return g;
+}
+
+</script>
+<script>
+/* ============================================================
+   VEHICLES 3 — the garage: 12 new vehicles, realistic proportions, cozy finish
+   (port each to src/game/vehicle/<name>/<Name>Model.ts; sheets in docs/plan/VEHICLES.md)
+   Forward = -Z, origin = ground under the axle midpoint, metres. Visual only.
+   Realism comes from: real dimensions, side-profile bodies with real wheel arches, see-through
+   glass with an interior behind it, panel seams, plates, wipers, mirrors, lamps with bezels.
+   Coziness comes from: 4-8 cm rounded edges everywhere (creased normals, no facets), soft paints,
+   and lived-in props (a thermos, curtains, a kite on the roof).
+   Every builder sets g.userData:
+     wheels: [{ pivot, spin, r, steer }]  spin -= speed*dt/r; pivot.rotation.y = steer*0.45 if steer
+     lean:   0..1  two-wheelers bank into turns (roll = -steer*lean*min(1, speed/8)*0.35)
+     anim(dt, t, v)  optional idle life: exhaust puffs, swinging lanterns, bobbing on water
+     feel:   { max, accel, steerRate, wb, tr }  starting tuning row (copy into tuning.ts)
+============================================================ */
+
+/* ---------- body helpers ---------- */
+// smooth where surfaces flow, crisp where they fold: per-face normals averaged only within `deg`
+function creased(geo, deg = 50){
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  const p = geo.attributes.position, n = p.count, cos = Math.cos(deg*Math.PI/180), fn = [], map = new Map();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), key = (i) => Math.round(p.getX(i)*1e3) + "," + Math.round(p.getY(i)*1e3) + "," + Math.round(p.getZ(i)*1e3);
+  for (let f = 0; f < n/3; f++){
+    a.fromBufferAttribute(p, f*3); b.fromBufferAttribute(p, f*3 + 1); c.fromBufferAttribute(p, f*3 + 2);
+    fn.push(new THREE.Vector3().subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize());
+    for (let k = 0; k < 3; k++){ const kk = key(f*3 + k); if (!map.has(kk)) map.set(kk, []); map.get(kk).push(f); }
+  }
+  const nor = new Float32Array(n*3), s = new THREE.Vector3();
+  for (let i = 0; i < n; i++){ const f = (i/3) | 0; s.set(0, 0, 0); for (const g of map.get(key(i))) if (fn[g].dot(fn[f]) > cos) s.add(fn[g]); s.normalize(); nor[i*3] = s.x; nor[i*3 + 1] = s.y; nor[i*3 + 2] = s.z; }
+  geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  return geo;
+}
+// a side-view outline [[z, y], ...] extruded across the width with a rounded bevel
+function sideBody(pts, width, bevel = .06){
+  const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+  const d = Math.max(.005, width - bevel*2);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel*.8, bevelOffset: -bevel*.8, bevelSegments: 4, curveSegments: 6 });
+  g.rotateY(-Math.PI/2); g.translate(d/2, 0, 0);
+  return creased(g, 46);
+}
+// wheel arch points, rear -> front, for a bottom edge at height y
+const arch = (zc, r, y, n = 10) => { const o = []; for (let i = 0; i <= n; i++){ const a = i/n*Math.PI; o.push([zc + Math.cos(a)*r, y + Math.sin(a)*r]); } return o; };
+const fender = (z, r, y, t = .07) => arch(z, r + t, y, 14).concat(arch(z, r, y, 14).reverse());
+// polyline strip (thickened inward/outward) as a polygon for sideBody
+function strip(line, t){
+  const L = [], R = [];
+  for (let i = 0; i < line.length; i++){
+    const p = line[i], q = line[Math.min(i + 1, line.length - 1)], o = line[Math.max(i - 1, 0)];
+    let dz = q[0] - o[0], dy = q[1] - o[1]; const l = Math.hypot(dz, dy) || 1; dz /= l; dy /= l;
+    L.push([p[0], p[1]]); R.push([p[0] - dy*t, p[1] + dz*t]);
+  }
+  return L.concat(R.reverse());
+}
+
+/* ---------- shared materials ---------- */
+const V3M = {
+  glass: new THREE.MeshStandardMaterial({ color: C("#22343A"), roughness: .06, metalness: .5, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false }),
+  chrome: softSolid("#C9CCCB", { rough: .22, metal: .85 }),
+  rubber: softSolid("#2A2928", { rough: .9 }),
+  trim: softSolid("#3A3B3B", { rough: .7 }),
+  seat: softSolid("#6E5B4B", { rough: .95 }),
+  dash: softSolid("#3F3A36", { rough: .9 }),
+  wood: softSolid("#9A6B45", { rough: .7 }),
+};
+const paint = (hex, o = {}) => softSolid(hex, Object.assign({ rough: .38 }, o));
+
+// greenhouse: see-through glass volume + roof + pillars. G = [bottomFront, ...topLine..., bottomBack]
+function cabin(g, G, wg, roofHex, o = {}){
+  add(g, sideBody(G, wg - .04, .03), V3M.glass);
+  const top = G.slice(1, -1), roofT = o.roofT ?? .07, pw = o.pillarW ?? .07;
+  add(g, sideBody(strip(top, roofT), wg + .02, .035), paint(roofHex));
+  const pillar = (a, b, w) => { const poly = strip([a, b], -w); for (const s of [-1, 1]){ const m = add(g, sideBody(poly, .07, .02), paint(o.pillarHex || roofHex)); m.position.x = s*(wg/2 - .02); } };
+  pillar(G[0], G[1], pw); pillar(G[G.length - 2], G[G.length - 1], pw*1.4);
+  for (const z of o.b || []){ // B pillars: vertical-ish strips at z
+    const yb = lerpLine([G[0], G[G.length - 1]], z), yt = lerpLine(top, z);
+    for (const s of [-1, 1]){ const m = add(g, rbox(.07, yt - yb + .02, pw*1.2, .025, 2), paint(o.pillarHex || roofHex)); m.position.set(s*(wg/2 - .02), (yb + yt)/2, z); }
+  }
+}
+function lerpLine(line, z){ for (let i = 0; i < line.length - 1; i++){ const [z0, y0] = line[i], [z1, y1] = line[i + 1]; if ((z - z0)*(z - z1) <= 0) return y0 + (y1 - y0)*((z - z0)/((z1 - z0) || 1)); } return line[0][1]; }
+
+// an interior that reads through the glass: seats, dash, steering wheel
+function interior(g, o){
+  const { w, seats = [], dashZ, dashY, wheelX = -.36, wheelY, floorY = .5 } = o;
+  for (const [z, n = 2, sw = .46] of seats) for (let i = 0; i < n; i++){
+    const x = n === 1 ? (o.soloX ?? wheelX) : (i - (n - 1)/2)*(w*.9/n) ;
+    add(g, rbox(sw, .14, .48, .06, 2), V3M.seat, [x, floorY + .3, z]);
+    add(g, rbox(sw, .58, .12, .05, 2), V3M.seat, [x, floorY + .62, z + .22], [-.18, 0, 0]);
+  }
+  if (dashZ !== undefined){
+    add(g, rbox(w*.92, .2, .38, .08, 2), V3M.dash, [0, dashY, dashZ]);
+    const sw = add(g, new THREE.TorusGeometry(.17, .022, 8, 28), V3M.dash, [wheelX, wheelY ?? dashY + .14, dashZ + .3], [-.95, 0, 0]);
+    sw.castShadow = false;
+  }
+}
+// lamps
+function headlamp(g, x, y, z, r = .1, hex = "#FFE7B4"){ add(g, new THREE.CircleGeometry(r, 24), glow(hex, 1.1), [x, y, z - .012], [0, Math.PI, 0]); add(g, new THREE.TorusGeometry(r*1.04, r*.16, 8, 26), V3M.chrome, [x, y, z]); }
+function rectLamp(g, x, y, z, w, h, hex, base, back = false){ add(g, rbox(w, h, .04, Math.min(w, h)*.3, 2), glow(hex, base), [x, y, z + (back ? .01 : -.01)]); }
+// number plates (canvas texture; kei cars are yellow in Japan, regular cars white)
+const _plates = new Map();
+function plate(g, text, x, y, z, back, kind = "white"){
+  const k = text + kind;
+  if (!_plates.has(k)){
+    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const c = cv.getContext("2d");
+    c.fillStyle = kind === "kei" ? "#F2D24B" : "#F3F1EA"; c.fillRect(0, 0, 256, 128);
+    c.strokeStyle = kind === "kei" ? "#2E2A1E" : "#2F5A3D"; c.lineWidth = 6; c.strokeRect(6, 6, 244, 116);
+    c.fillStyle = c.strokeStyle; c.font = "bold 64px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 128, 70);
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; _plates.set(k, new THREE.MeshStandardMaterial({ map: t, roughness: .5 }));
+  }
+  add(g, new THREE.PlaneGeometry(.34, .17), _plates.get(k), [x, y, z], [0, back ? 0 : Math.PI, 0]);
+}
+// seams: thin dark lines laid on the panels (doors, hood) — the cheapest realism there is
+function seam(g, x, y, z, h, d, rot = 0){ add(g, rbox(.012, h, d, .004, 1), V3M.trim, [x, y, z], [rot, 0, 0]).castShadow = false; }
+function mirror(g, x, y, z, s = 1){ add(g, rbox(.05*s, .14*s, .2*s, .03*s, 2), V3M.trim, [x, y, z]); add(g, rbox(.12*s, .1*s, .16*s, .04*s, 2), V3M.trim, [x + Math.sign(x)*.06*s, y + .06*s, z]); }
+function wiper(g, x, y, z, len, tilt){ add(g, pill(.008, len, 4), V3M.trim, [x, y, z], [0, 0, Math.PI/2 + .25]).rotation.x = tilt; }
+
+// spoked wheel for bikes: tyre + rim tori, 18 spokes, hub
+function buildSpokeWheel(r, w = .05){
+  const g = new THREE.Group(), t = Math.max(.022, w*.45);
+  add(g, new THREE.TorusGeometry(r - t, t, 10, 40), V3M.rubber, null, [0, Math.PI/2, 0]);
+  add(g, new THREE.TorusGeometry(r - t*2.2, t*.35, 6, 40), V3M.chrome, null, [0, Math.PI/2, 0]);
+  add(g, rcyl(.035, .035, w*1.6, .01, 12), V3M.chrome, null, [0, 0, Math.PI/2]);
+  for (let i = 0; i < 18; i++){ const a = i/18*Math.PI*2, m = add(g, new THREE.CylinderGeometry(.004, .004, r - t*2.2, 3), V3M.chrome, [(i % 2 ? 1 : -1)*w*.25, Math.cos(a)*(r - t*2.2)/2, Math.sin(a)*(r - t*2.2)/2], [a, 0, 0]); m.castShadow = false; }
+  return g;
+}
+// wheel rig: each wheel sits in a steer pivot and a spin group
+function wheels(g, list, r, w, rim = "#D8D2C4"){
+  g.userData.wheels = g.userData.wheels || [];
+  for (const [x, z, steer, rr = r, ww = w] of list){
+    const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.position.set(x, rr, z); pivot.add(spin);
+    const spoke = rim === "spoke", wh = spoke ? buildSpokeWheel(rr, ww) : buildSoftWheel(rr, ww, rim); spin.add(wh);
+    // a few lug nuts so the spin reads
+    if (!spoke) for (let i = 0; i < 5; i++){ const a = i/5*Math.PI*2; add(spin, rcyl(.022, .022, .03, .008, 8), V3M.chrome, [Math.sign(x || 1)*ww*.5, Math.cos(a)*rr*.17, Math.sin(a)*rr*.17], [0, 0, Math.PI/2]); }
+    g.add(pivot); g.userData.wheels.push({ pivot, spin, r: rr, steer: !!steer });
+  }
+}
+function puffs(g, x, y, z, n = 6){ // little exhaust/steam puffs for anim()
+  const list = []; for (let i = 0; i < n; i++){ const m = add(g, blob(.07, 1, .1, 2, i + 3), new THREE.MeshStandardMaterial({ color: C("#E8E4DC"), transparent: true, opacity: .5, roughness: 1, depthWrite: false }), [x, y, z]); m.castShadow = false; list.push(m); }
+  return (t) => list.forEach((m, i) => { const k = (t*.6 + i/n) % 1; m.position.set(x + Math.sin(i*7 + t)*.05*k, y + k*.9, z + k*.35); m.scale.setScalar(.6 + k*2.2); m.material.opacity = .45*(1 - k); });
+}
+
+/* ============ V3 MAME — kei van (Suzuki Every / Honda Acty class). 3.40 × 1.47 × 1.89 m, wb 2.43.
+   Sliding doors, roof rack with a crate and a folded kite, curtains in the back. Paint "Rain blue" #9DBCC6, roof cream. ============ */
+function buildMame(col = "#9DBCC6", roof = "#EFE9DC"){
+  const g = new THREE.Group(), y0 = .26, wb = 1.215;
+  const out = [[-1.66, y0 + .02], [-1.71, .55], [-1.7, .96], [-1.6, 1.06], [1.64, 1.06], [1.69, .96], [1.69, y0 + .04], [1.56, y0]].concat(arch(wb, .36, y0), arch(-wb, .36, y0), [[-1.5, y0]]);
+  add(g, sideBody(out, 1.47, .07), paint(col));
+  cabin(g, [[-1.6, 1.02], [-1.22, 1.78], [-1.08, 1.86], [1.56, 1.87], [1.64, 1.02]], 1.4, roof, { b: [-.42, .5, 1.12] });
+  interior(g, { w: 1.3, seats: [[-.75, 2], [.35, 2]], dashZ: -1.25, dashY: 1.0, floorY: .45 });
+  for (const s of [-1, 1]) add(g, new THREE.PlaneGeometry(.9, .42), softSolid("#E8C9A0", { extra: { side: THREE.DoubleSide } }), [s*.68, 1.42, 1.0], [0, s*Math.PI/2, 0]); // curtains
+  // bumpers, grille, lamps, plates
+  add(g, rbox(1.52, .2, .18, .07, 3), V3M.trim, [0, .38, -1.7]); add(g, rbox(1.52, .2, .16, .07, 3), V3M.trim, [0, .38, 1.68]);
+  add(g, rbox(.8, .16, .05, .05, 2), V3M.trim, [0, .74, -1.74]);
+  for (const s of [-1, 1]){ rectLamp(g, s*.56, .76, -1.73, .26, .17, "#FFE7B4", 1.1); rectLamp(g, s*.66, .62, -1.73, .08, .06, "#F4A24A", .5); rectLamp(g, s*.66, .78, 1.72, .12, .3, "#D9473B", .45, true); mirror(g, s*.78, 1.22, -1.4); }
+  plate(g, "88-12", 0, .55, -1.81, false, "kei"); plate(g, "88-12", 0, .66, 1.73, true, "kei");
+  for (const s of [-1, 1]){ seam(g, s*.745, .7, -.42, .62, .012); seam(g, s*.745, .7, .52, .62, .012); add(g, rbox(.03, .03, .16, .01, 1), V3M.chrome, [s*.75, .9, .4]); }
+  wiper(g, -.25, 1.06, -1.6, .5, .5); wiper(g, .3, 1.06, -1.6, .5, .5);
+  // roof rack + cargo
+  for (const z of [-.6, .4, 1.3]) add(g, rbox(1.36, .04, .04, .015, 1), V3M.trim, [0, 1.97, z]);
+  for (const s of [-1, 1]) add(g, rbox(.04, .04, 2.1, .015, 1), V3M.trim, [s*.64, 2.0, .35]);
+  add(g, rbox(.5, .32, .4, .05, 2), paint("#B98A5E", { rough: .8 }), [-.3, 2.18, .2]);
+  add(g, rbox(.7, .06, .5, .03, 2), paint("#D96C5B", { rough: .8 }), [.25, 2.06, .9], [0, .3, 0]); // folded kite
+  wheels(g, [[-.6, -wb, 1], [.6, -wb, 1], [-.6, wb], [.6, wb]], .28, .17, "#CFCBC0");
+  g.userData.feel = { max: 15, accel: 8, steerRate: 1.9, wb: 2.43, tr: 1.3 };
+  return g;
+}
+
+/* ============ V4 PEBBLE — round little city car (Subaru 360 / Fiat 500 class). 3.00 × 1.32 × 1.33 m, wb 1.84.
+   Canvas sunroof, chrome bumpers, big round eyes. Paint "Butter" #E7C873, roof cream. ============ */
+function buildPebble(col = "#E7C873", roof = "#F2ECDD"){
+  const g = new THREE.Group(), y0 = .2, wb = .92, out = [];
+  // a smooth egg: sample the outline
+  for (let i = 0; i <= 24; i++){ const a = Math.PI*(1 - i/24); out.push([Math.cos(a)*1.5, y0 + .1 + Math.max(0, Math.sin(a))*.62*(1 - .25*Math.cos(a))]); }
+  const outline = out.concat([[1.48, y0 + .06]], arch(wb, .32, y0), arch(-wb, .32, y0), [[-1.48, y0 + .06]]);
+  add(g, sideBody(outline, 1.32, .14), paint(col));
+  cabin(g, [[-.78, .84], [-.42, 1.24], [-.1, 1.32], [.45, 1.31], [.78, 1.18], [1.02, .84]], 1.18, roof, { pillarW: .06 });
+  add(g, rbox(.62, .03, .7, .015, 2), paint("#5C5650", { rough: .9 }), [0, 1.355, .12]); // canvas roof
+  interior(g, { w: 1.1, seats: [[-.05, 2, .42], [.62, 2, .4]], dashZ: -.62, dashY: .82, floorY: .32 });
+  for (const s of [-1, 1]){ headlamp(g, s*.48, .7, -1.38, .12); rectLamp(g, s*.52, .64, 1.46, .1, .1, "#D9473B", .45, true); mirror(g, s*.66, .98, -.55, .8); }
+  add(g, rbox(1.4, .07, .12, .03, 2), V3M.chrome, [0, .38, -1.52]); add(g, rbox(1.4, .07, .12, .03, 2), V3M.chrome, [0, .38, 1.52]);
+  plate(g, "36-03", 0, .5, -1.56, false, "kei"); plate(g, "36-03", 0, .52, 1.56, true, "kei");
+  for (const s of [-1, 1]){ seam(g, s*.67, .62, -.6, .5, .012); seam(g, s*.67, .62, .5, .5, .012); add(g, rbox(.03, .03, .14, .01, 1), V3M.chrome, [s*.67, .78, .38]); }
+  wiper(g, -.2, .88, -.84, .38, .7);
+  add(g, rcyl(.13, .14, .04, .015, 16), V3M.chrome, [0, .72, -1.45], [Math.PI/2, 0, 0]); // badge
+  wheels(g, [[-.56, -wb, 1], [.56, -wb, 1], [-.56, wb], [.56, wb]], .26, .15, "#EDE7D8");
+  g.userData.feel = { max: 17, accel: 9, steerRate: 2.1, wb: 1.84, tr: 1.12 };
+  return g;
+}
+
+/* ============ V5 CUB — postal step-through scooter (Honda Super Cub class). 1.86 × 0.70 × 1.04 m, wb 1.2.
+   Leg shield, front basket, red mail box on the rack. Leans into turns. Paint "Post red" #C85A4A + cream. ============ */
+function buildCub(col = "#C85A4A", shield = "#EFE9DC"){
+  const g = new THREE.Group(), r = .3, fz = -.6, bz = .6;
+  const frame = tube(new THREE.CatmullRomCurve3([new THREE.Vector3(0, .82, -.5), new THREE.Vector3(0, .5, -.25), new THREE.Vector3(0, .38, .05), new THREE.Vector3(0, .55, .4)]), .045, 24, 8);
+  add(g, frame, paint(col));
+  add(g, sideBody([[-.6, .3], [-.58, .9], [-.46, .96], [-.38, .45], [-.3, .3]], .46, .06), paint(shield)); // leg shield
+  add(g, sideBody([[.0, .45], [.05, .7], [.45, .78], [.72, .66], [.72, .45]], .32, .08), paint(col));   // rear body
+  add(g, rbox(.28, .1, .52, .05, 3), V3M.seat, [0, .8, .3]);
+  // fork, bars, headlamp
+  add(g, pill(.025, .55, 6), V3M.chrome, [0, .62, fz + .08], [-.35, 0, 0]);
+  add(g, pill(.02, .64, 6), V3M.chrome, [0, 1.0, -.45], [0, 0, Math.PI/2]);
+  for (const s of [-1, 1]) add(g, pill(.026, .08, 6), V3M.rubber, [s*.34, 1.0, -.45], [0, 0, Math.PI/2]);
+  add(g, rbox(.22, .16, .16, .06, 2), paint(col), [0, .98, -.52]); headlamp(g, 0, .98, -.6, .065);
+  add(g, rbox(.34, .2, .26, .03, 2), paint("#8A7A64", { rough: .9 }), [0, .82, -.76]); // basket
+  add(g, rbox(.4, .3, .36, .05, 2), paint("#B84536"), [0, .98, .62]); add(g, rbox(.3, .05, .02, .01, 1), V3M.trim, [0, 1.02, .81]); // mail box + slot
+  rectLamp(g, 0, .72, .8, .1, .06, "#D9473B", .45, true); plate(g, "50cc", 0, .58, .74, true, "white");
+  for (const z of [fz, bz]) add(g, sideBody(fender(z, .34, .3, .05), .12, .02), paint(col)); // fenders
+  wheels(g, [[0, fz, 1], [0, bz]], r, .09, "spoke");
+  g.userData.lean = 1; g.userData.feel = { max: 13, accel: 7, steerRate: 2.4, wb: 1.2, tr: .3 };
+  return g;
+}
+
+/* ============ V6 RIDGE — classic short 4x4 (Land Cruiser FJ40 class). 3.84 × 1.67 × 1.95 m, wb 2.29.
+   Hard top, spare wheel on the back, snorkel, roof rack with a jerry can, light bar. Paint "Moss" #6E8466, roof cream. ============ */
+function buildRidge(col = "#6E8466", roof = "#ECE5D4"){
+  const g = new THREE.Group(), y0 = .42, wb = 1.145;
+  const out = [[-1.86, y0 + .05], [-1.9, .95], [-1.86, 1.16], [-.82, 1.2], [-.7, 1.26], [1.86, 1.26], [1.9, 1.16], [1.9, y0 + .1], [1.7, y0]].concat(arch(wb, .5, y0), arch(-wb, .5, y0), [[-1.66, y0]]);
+  add(g, sideBody(out, 1.62, .06), paint(col));
+  for (const s of [-1, 1]) for (const z of [-wb, wb]) add(g, sideBody(fender(z, .5, y0, .1), .22, .04), paint(col), [s*.76, 0, 0]); // flared arches
+  cabin(g, [[-.66, 1.22], [-.6, 1.84], [-.5, 1.92], [1.8, 1.93], [1.86, 1.22]], 1.56, roof, { b: [.1, 1.0] });
+  interior(g, { w: 1.4, seats: [[-.1, 2], [.95, 2]], dashZ: -.45, dashY: 1.22, floorY: .62 });
+  add(g, rbox(1.2, .5, .06, .05, 2), V3M.trim, [0, .86, -1.92]); for (let i = 0; i < 5; i++) add(g, rbox(.03, .38, .04, .012, 1), V3M.chrome, [-.4 + i*.2, .86, -1.95]);
+  for (const s of [-1, 1]){ headlamp(g, s*.66, .98, -1.92, .1); rectLamp(g, s*.74, .72, 1.93, .12, .18, "#D9473B", .45, true); mirror(g, s*.86, 1.42, -.6); }
+  add(g, rbox(1.74, .18, .2, .05, 2), V3M.chrome, [0, .55, -2.0]); add(g, rbox(1.74, .18, .2, .05, 2), V3M.trim, [0, .55, 1.98]);
+  plate(g, "40-77", 0, .66, -2.11, false); plate(g, "40-77", 0, .8, 1.94, true);
+  for (const s of [-1, 1]){ seam(g, s*.815, .95, -.6, .62, .012); seam(g, s*.815, .95, .55, .62, .012); add(g, rbox(.03, .03, .14, .01, 1), V3M.chrome, [s*.82, 1.12, .4]); }
+  wiper(g, -.3, 1.25, -.66, .5, .1); wiper(g, .35, 1.25, -.66, .5, .1);
+  // snorkel, rack, jerry can, light bar, spare
+  add(g, pill(.05, 1.0, 10), V3M.trim, [.84, 1.5, -.7]); add(g, rbox(.12, .1, .18, .04, 2), V3M.trim, [.84, 2.05, -.76]);
+  for (const z of [-.3, .6, 1.5]) add(g, rbox(1.5, .04, .04, .015, 1), V3M.trim, [0, 2.04, z]);
+  for (const s of [-1, 1]) add(g, rbox(.04, .08, 2.0, .015, 1), V3M.trim, [s*.74, 2.06, .6]);
+  add(g, rbox(.18, .42, .32, .04, 2), paint("#B8473C", { rough: .6 }), [-.4, 2.27, 1.2]);
+  add(g, rbox(1.1, .1, .1, .04, 2), V3M.trim, [0, 2.06, -.42]); for (let i = 0; i < 4; i++) headlamp(g, -.39 + i*.26, 2.06, -.48, .045);
+  const sp = buildSoftWheel(.42, .26, "#CFCBC0"); sp.rotation.y = Math.PI/2; sp.position.set(0, 1.0, 2.08); g.add(sp);
+  wheels(g, [[-.7, -wb, 1], [.7, -wb, 1], [-.7, wb], [.7, wb]], .4, .27, "#CFCBC0");
+  g.userData.feel = { max: 16, accel: 8.5, steerRate: 1.6, wb: 2.29, tr: 1.42 };
+  return g;
+}
+
+/* ============ V7 NEST — split-screen camper bus (VW T2 class). 4.50 × 1.72 × 2.05 m (pop top up 2.65), wb 2.40.
+   Two-tone, split windscreen, pop-top tent, curtains, spare wheel on the nose, side awning. Paint "Clay" #CF8B67 + cream. ============ */
+function buildNest(col = "#CF8B67", cream = "#F1EBDD", popped = true){
+  const g = new THREE.Group(), y0 = .3, wb = 1.2;
+  const low = [[-2.2, y0 + .05], [-2.27, .6], [-2.28, 1.05], [2.22, 1.05], [2.26, .6], [2.24, y0 + .05], [2.0, y0]].concat(arch(wb, .4, y0), arch(-wb, .4, y0), [[-1.9, y0]]);
+  add(g, sideBody(low, 1.72, .1), paint(col));
+  // V-shaped cream nose panel (the bus face)
+  add(g, sideBody([[-2.3, .78], [-2.31, 1.08], [-2.12, 1.08]], 1.5, .03), paint(cream));
+  add(g, sideBody([[-2.26, 1.05], [-2.16, 1.2], [2.22, 1.2], [2.26, 1.05]], 1.7, .08), paint(cream)); // belt band
+  cabin(g, [[-2.2, 1.18], [-2.1, 1.82], [-1.92, 1.98], [2.12, 1.98], [2.22, 1.18]], 1.64, cream, { b: [-1.25, -.1, 1.0] });
+  add(g, rbox(.06, .66, .06, .02, 2), paint(cream), [0, 1.52, -2.16], [.12, 0, 0]); // split screen bar
+  interior(g, { w: 1.5, seats: [[-1.45, 2], [.95, 3, .48]], dashZ: -1.85, dashY: 1.12, floorY: .5 });
+  add(g, rbox(1.2, .06, .7, .02, 2), V3M.wood, [0, .95, .0]); // fold-out table
+  const cur = softSolid("#E9C47D", { extra: { side: THREE.DoubleSide } });
+  for (const s of [-1, 1]) for (const z of [-.6, .45, 1.5]) add(g, new THREE.PlaneGeometry(.5, .5), cur, [s*.76, 1.55, z], [0, s*Math.PI/2, 0]);
+  // pop top: striped canvas walls + lifted roof
+  if (popped){
+    const can = new THREE.Group(); g.add(can);
+    add(can, sideBody([[-1.4, 2.0], [-1.4, 2.12], [1.9, 2.62], [1.9, 2.0]], 1.5, .02), softSolid("#D8BE96", { rough: .95 }));
+    add(can, rbox(1.66, .08, 3.5, .04, 2), paint(cream), [0, 2.42, .25], [-.15, 0, 0]);
+  }
+  for (const s of [-1, 1]){ headlamp(g, s*.6, .86, -2.29, .11); rectLamp(g, s*.66, .66, -2.3, .08, .05, "#F4A24A", .5); rectLamp(g, s*.7, .82, 2.27, .1, .2, "#D9473B", .45, true); mirror(g, s*.92, 1.32, -1.95, .9); }
+  add(g, new THREE.CircleGeometry(.22, 28), paint(cream), [0, .95, -2.31], [0, Math.PI, 0]); // the round badge
+  add(g, rbox(1.76, .14, .16, .06, 2), V3M.chrome, [0, .44, -2.34]); add(g, rbox(1.76, .14, .16, .06, 2), V3M.chrome, [0, .44, 2.32]);
+  plate(g, "71-01", 0, .58, -2.42, false); plate(g, "71-01", 0, .62, 2.29, true);
+  for (const s of [-1, 1]){ seam(g, s*.86, .78, -1.3, .5, .012); seam(g, s*.86, .78, -.15, .5, .012); seam(g, s*.86, .78, .95, .5, .012); }
+  wiper(g, -.35, 1.2, -2.22, .44, .3); wiper(g, .35, 1.2, -2.22, .44, .3);
+  // rolled awning on the curb side + a surfboard-ish wooden board on the roof rack
+  add(g, pill(.08, 2.6, 10), softSolid("#D9A65B", { rough: .9 }), [.9, 1.95, .2], [Math.PI/2, 0, 0]);
+  wheels(g, [[-.72, -wb, 1], [.72, -wb, 1], [-.72, wb], [.72, wb]], .34, .2, "#F1EBDD");
+  g.userData.feel = { max: 14, accel: 6.5, steerRate: 1.5, wb: 2.4, tr: 1.44 };
+  return g;
+}
+
+/* ============ V8 MAMACHARI — the town bicycle. 1.80 × 0.56 × 1.05 m, wb 1.1.
+   Step-through frame, front basket, chain guard, kickstand, bell, dynamo lamp. Leans. Paint "Mint" #9CC3B0. ============ */
+function buildMamachari(col = "#9CC3B0"){
+  const g = new THREE.Group(), r = .33, fz = -.55, bz = .55, M = paint(col), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  add(g, tube(new THREE.CatmullRomCurve3([V(0, .92, -.42), V(0, .55, -.28), V(0, .36, .05), V(0, .38, .2)]), .025, 20, 8), M);
+  add(g, tube(new THREE.CatmullRomCurve3([V(0, .38, .2), V(0, .62, .14), V(0, .82, .16)]), .022, 12, 8), M);
+  for (const s of [-1, 1]){ add(g, tube(new THREE.LineCurve3(V(s*.05, .36, .18), V(s*.05, r, bz)), .012, 4, 6), M); add(g, tube(new THREE.LineCurve3(V(s*.05, .8, .2), V(s*.05, r, bz)), .012, 4, 6), M); add(g, tube(new THREE.LineCurve3(V(s*.045, .9, -.43), V(s*.045, r, fz)), .014, 4, 6), V3M.chrome); }
+  add(g, rbox(.2, .07, .3, .035, 2), V3M.seat, [0, .86, .2]);
+  add(g, tube(new THREE.CatmullRomCurve3([V(-.3, 1.0, -.32), V(-.12, 1.0, -.44), V(.12, 1.0, -.44), V(.3, 1.0, -.32)]), .014, 16, 6), V3M.chrome);
+  for (const s of [-1, 1]) add(g, pill(.02, .08, 6), V3M.rubber, [s*.31, 1.0, -.31], [Math.PI/2, 0, 0]);
+  add(g, rbox(.36, .22, .28, .02, 2), paint("#BFB7A8", { rough: .6 }), [0, .9, -.66]); // wire basket
+  add(g, paintSmooth(blob(.08, 2, .1), () => C("#7E9A55")), softMat(), [-.05, 1.04, -.66]); add(g, rcyl(.05, .05, .2, .02, 12), paint("#E3DCCB"), [.08, 1.04, -.64], [.4, 0, .2]); // groceries: greens + a leek
+  add(g, rbox(.04, .14, .48, .04, 2), M, [.07, .36, .36]); // chain guard
+  add(g, rcyl(.04, .04, .03, .01, 12), V3M.chrome, [-.14, .99, -.38], [0, 0, Math.PI/2]); // bell
+  headlamp(g, 0, .7, -.62, .04);
+  add(g, rbox(.24, .04, .3, .02, 2), V3M.trim, [0, .78, .5]); // rear rack
+  for (const z of [fz, bz]) add(g, sideBody(fender(z, .37, .33, .04), .06, .015), M);
+  wheels(g, [[0, fz, 1], [0, bz]], r, .045, "spoke");
+  g.userData.lean = 1; g.userData.feel = { max: 7, accel: 3.5, steerRate: 2.6, wb: 1.1, tr: .2 };
+  return g;
+}
+
+/* ============ V9 TILLY — compact farm tractor with a little hay trailer (Kubota class). 2.70 (+2.4 trailer) × 1.20 × 2.05 m, wb 1.55.
+   Big rear tyres, roll bar, exhaust stack that puffs, trailer of round bales. Paint "Persimmon" #E07B39. ============ */
+function buildTilly(col = "#E07B39", withTrailer = true){
+  const g = new THREE.Group(), fz = -.82, bz = .72;
+  add(g, sideBody([[-1.42, .55], [-1.44, .95], [-1.36, 1.12], [-.1, 1.16], [.1, .96], [.1, .55]], .62, .08), paint(col)); // hood
+  add(g, rbox(.66, .3, .06, .04, 2), V3M.trim, [0, .85, -1.47]); headlamp(g, -.2, 1.0, -1.45, .06); headlamp(g, .2, 1.0, -1.45, .06);
+  add(g, rbox(.9, .2, 1.4, .06, 2), V3M.trim, [0, .55, -.2]); // chassis
+  for (const s of [-1, 1]) add(g, sideBody(fender(bz, .64, .58, .09), .42, .04), paint(col), [s*.68, 0, 0]); // rear fenders
+  add(g, rbox(.48, .12, .44, .06, 3), V3M.seat, [0, 1.12, .55]); add(g, rbox(.48, .4, .1, .05, 2), V3M.seat, [0, 1.36, .78], [-.2, 0, 0]);
+  add(g, pill(.025, .5, 6), V3M.trim, [0, 1.22, -.05], [-.6, 0, 0]); add(g, new THREE.TorusGeometry(.17, .022, 8, 24), V3M.dash, [0, 1.42, .08], [-.95, 0, 0]);
+  for (const s of [-1, 1]) add(g, pill(.035, 1.2, 8), V3M.trim, [s*.62, 1.75, 1.02]); add(g, pill(.035, 1.2, 8), V3M.trim, [0, 2.38, 1.02], [0, 0, Math.PI/2]);
+  add(g, pill(.045, .72, 8), V3M.trim, [.22, 1.48, -.62]); add(g, rcyl(.06, .05, .06, .02, 10), V3M.chrome, [.22, 1.86, -.62]);
+  plate(g, "farm", 0, .9, 1.12, true, "white");
+  wheels(g, [[-.5, fz, 1, .32, .2], [.5, fz, 1, .32, .2], [-.66, bz, 0, .58, .34], [.66, bz, 0, .58, .34]], .4, .2, "#E9D9B4");
+  if (withTrailer){
+    const tr = new THREE.Group(); tr.position.set(0, 0, 2.4); g.add(tr);
+    add(tr, pill(.03, 1.0, 6), V3M.trim, [0, .55, -1.05], [Math.PI/2, 0, 0]);
+    add(tr, rbox(1.36, .12, 1.9, .05, 2), V3M.wood, [0, .62, .1]);
+    for (const s of [-1, 1]) add(tr, rbox(.05, .3, 1.9, .02, 2), V3M.wood, [s*.66, .82, .1]);
+    for (const [x, z] of [[-.32, -.3], [.32, -.3], [0, .5]]) add(tr, paintSmooth(rcyl(.4, .4, .6, .12, 20), (v, n) => mixC(C("#C9A85E"), C("#E6CF8E"), Math.abs(n.y)*.6 + n3(v.x*9, v.y*9, v.z*9)*.3)), softMat(), [x, 1.08, z], [0, 0, Math.PI/2]);
+    for (const s of [-1, 1]){ const w = buildSoftWheel(.3, .16, "#E9D9B4"); w.position.set(s*.62, .3, .1); tr.add(w); }
+    g.userData.trailer = tr;
+  }
+  const puff = puffs(g, .22, 1.92, -.62);
+  g.userData.anim = (dt, t) => puff(t);
+  g.userData.feel = { max: 8, accel: 4, steerRate: 1.5, wb: 1.55, tr: 1.2 };
+  return g;
+}
+
+/* ============ V10 KISSA — little coffee van (Citroën H class) with a serving hatch. 4.30 × 1.98 × 2.30 m, wb 2.50.
+   Ribbed sides, hatch up as an awning, counter with cups, menu board, string lights. Paint "Matcha milk" #A8C8B4. ============ */
+function buildKissa(col = "#A8C8B4", open = true){
+  const g = new THREE.Group(), y0 = .3, wb = 1.25;
+  const out = [[-2.08, y0 + .05], [-2.18, .78], [-2.1, 1.0], [-1.95, 1.1], [-1.62, 1.18], [-1.5, 2.12], [-1.3, 2.28], [2.0, 2.28], [2.12, 2.16], [2.14, y0 + .05], [1.9, y0]].concat(arch(wb, .42, y0), arch(-wb, .42, y0), [[-1.8, y0]]);
+  add(g, sideBody(out, 1.98, .1), paint(col));
+  // windscreen + doors glass inset on the front
+  add(g, sideBody([[-1.6, 1.22], [-1.48, 2.06], [-1.0, 2.06], [-1.0, 1.22]], 2.0, .02), V3M.glass);
+  interior(g, { w: 1.6, seats: [[-.8, 2]], dashZ: -1.3, dashY: 1.25, floorY: .55 });
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) add(g, rbox(.04, .9, .05, .02, 2), paint(col), [s*1.0, .78 + (i % 2)*0, -.6 + i*.38]); // ribs (low)
+  add(g, rbox(1.2, .12, .05, .04, 2), V3M.trim, [0, .7, -2.2]); for (const s of [-1, 1]){ headlamp(g, s*.66, .86, -2.12, .1); rectLamp(g, s*.8, .9, 2.15, .1, .16, "#D9473B", .45, true); mirror(g, s*1.05, 1.62, -1.5); }
+  add(g, rbox(1.9, .14, .16, .06, 2), V3M.chrome, [0, .45, -2.22]); add(g, rbox(1.9, .14, .16, .06, 2), V3M.trim, [0, .45, 2.2]);
+  plate(g, "珈琲", 0, .6, -2.3, false); plate(g, "珈琲", 0, .62, 2.25, true);
+  wiper(g, -.4, 1.24, -1.62, .5, .14); wiper(g, .4, 1.24, -1.62, .5, .14);
+  // serving hatch on the curb side (+x)
+  if (open){
+    add(g, rbox(.03, 1.0, 2.1, .01, 2), V3M.dash, [1.0, 1.6, .55]); // dark opening
+    const hatch = add(g, rbox(.05, 1.0, 2.2, .03, 2), paint(col), [1.0 + Math.sin(1.92)*.5, 2.1 - Math.cos(1.92)*.5, .55], [0, 0, 1.92]);
+    add(g, sideBody([[-.5, 0], [-.5, .04], [1.6, .04], [1.6, 0]], .5, .02), V3M.wood, [1.15, 1.12, 0]); // counter
+    for (let i = 0; i < 3; i++) add(g, rcyl(.045, .035, .1, .01, 12), paint(["#F3EEE2", "#E5B79B", "#F3EEE2"][i]), [1.2, 1.21, .1 + i*.32]);
+    add(g, rbox(.04, .6, .45, .03, 2), paint("#3E4A44"), [1.25, .6, -1.0], [0, 0, -.25]); // menu board
+    const bulbs = []; for (let i = 0; i <= 9; i++){ const z = -.45 + i*.22, sag = Math.sin(i/9*Math.PI)*.12; bulbs.push(add(g, new THREE.SphereGeometry(.035, 10, 8), glow(i % 2 ? "#FFD68A" : "#FFB9A0", .9), [1.9, 2.36 - sag, z])); }
+    g.userData.hatch = hatch;
+  }
+  add(g, rbox(.9, .3, .06, .05, 2), paint("#F3EEE2"), [0, 2.46, -1.15]); add(g, rbox(.6, .08, .065, .03, 1), paint("#7A5A44"), [0, 2.46, -1.16]); // roof sign
+  wheels(g, [[-.84, -wb, 1], [.84, -wb, 1], [-.84, wb], [.84, wb]], .36, .22, "#DCD6C8");
+  g.userData.feel = { max: 13, accel: 5.5, steerRate: 1.4, wb: 2.5, tr: 1.68 };
+  return g;
+}
+
+/* ============ V11 KAI — small wooden fishing boat with squid lamps (ika-tsuri-sen). 7.2 × 2.2 × 3.4 m.
+   Lofted hull, white wheelhouse, a line of big bulbs that make the night sea glow. Bobs on water (anim). ============ */
+function hullGeo(L = 7.2, B = 2.2, D = 1.1, tint){
+  const nz = 30, nx = 24, pos = [], idx = [];
+  for (let i = 0; i <= nz; i++){ const t = i/nz, z = (t - .5)*L, bow = Math.max(0, (.5 - t)/.5);
+    const half = B/2*Math.sqrt(Math.max(.55, 1 - Math.pow(Math.max(0, (t - .55)/.45), 6)))*(1 - Math.pow(bow, 1.8)*.97), sheer = D + Math.pow(bow, 2)*.5;
+    for (let j = 0; j <= nx; j++){ const a = j/nx*Math.PI; pos.push(Math.cos(a)*half, sheer - Math.sin(a)*(sheer - (1 - Math.cos(a)*Math.cos(a))*0) + (1 - Math.sin(a))*0, z); }
+  }
+  // re-shape: deck edge at sheer, keel V below
+  for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++){ const k = (i*(nx + 1) + j)*3, a = j/nx*Math.PI, s = Math.sin(a), t = i/nz, bow = Math.max(0, (.5 - t)/.5), sheer = D + Math.pow(bow, 2)*.5;
+    pos[k + 1] = sheer - s*(sheer + .15)*(1 - .25*Math.cos(a)*Math.cos(a)); }
+  for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++){ const a = i*(nx + 1) + j, b = a + nx + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  if (tint){ const col = []; for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++){ const c = tint(Math.sin(j/nx*Math.PI)); col.push(c.r, c.g, c.b); } g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); } g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function buildKai(col = "#3F6F86", band = "#C7533F"){
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const hull = hullGeo(7.2, 2.2, 1.1, (s) => s < .2 ? C("#F1ECDF") : s < .34 ? C(band) : s < .9 ? C(col) : C("#4C3B33"));
+  add(body, hull, softMat({ rough: .55, side: THREE.DoubleSide }));
+  add(body, rbox(1.9, .06, 6.2, .03, 2), V3M.wood, [0, 1.02, .2]); // deck
+  add(body, rbox(1.5, 1.1, .08, .04, 2), paint(col), [0, .5, 3.58]); // transom
+  add(body, rbox(1.3, 1.25, 1.4, .1, 3), paint("#F1ECDF"), [0, 1.66, .9]);
+  add(body, rbox(1.36, .1, 1.5, .05, 2), paint(col), [0, 2.32, .9]);
+  add(body, rbox(1.32, .4, 1.2, .05, 2), softSolid("#41575F", { rough: .15 }), [0, 1.95, .9]);
+  add(body, pill(.05, 2.8, 8), paint("#F1ECDF"), [0, 3.0, -.8]); add(body, pill(.035, 4.6, 8), paint("#F1ECDF"), [0, 3.4, .2], [Math.PI/2, 0, 0]);
+  const lamps = []; for (let i = 0; i < 9; i++){ const z = -2.0 + i*.5; add(body, pill(.012, .2, 4), V3M.trim, [0, 3.3, z]); lamps.push(add(body, new THREE.SphereGeometry(.11, 14, 10), glow("#FFF1C9", 1.3), [0, 3.16, z])); }
+  add(body, rbox(.5, .4, .5, .05, 2), paint("#5C88A0"), [-.5, 1.25, -1.5]); add(body, rbox(.5, .3, .5, .05, 2), paint("#D7B26A"), [.45, 1.2, -1.2]); // fish boxes
+  for (let i = 0; i < 4; i++) add(body, rcyl(.17, .17, .1, .05, 14), paint(i % 2 ? "#F1ECDF" : band), [1.02, 1.0, -1.2 + i*.75], [0, 0, Math.PI/2]); // fenders
+  g.userData.anim = (dt, t) => { body.position.y = Math.sin(t*1.3)*.06; body.rotation.z = Math.sin(t*.9)*.035; body.rotation.x = Math.sin(t*.7 + 1)*.02; };
+  g.userData.water = true; g.userData.lamps = lamps; g.userData.feel = { max: 9, accel: 2.5, steerRate: .7, wb: 4, tr: 1.8 };
+  return g;
+}
+
+/* ============ V12 MIDGET — three-wheeled mini truck (Daihatsu Midget class). 2.90 × 1.30 × 1.55 m, wb 1.9.
+   One front wheel, round cab, open bed with crates of oranges. Paint "Tide teal" #5E9C95. ============ */
+function buildMidget(col = "#5E9C95"){
+  const g = new THREE.Group(), y0 = .28, fz = -1.0, bz = .9, out = [];
+  for (let i = 0; i <= 16; i++){ const a = Math.PI*.5 + i/16*Math.PI*.5; out.push([-.65 + Math.cos(a)*.75, .3 + Math.sin(a)*1.22]); }
+  add(g, sideBody(out.concat([[-.1, .3], [-.1, 1.5]]), 1.2, .1), paint(col));
+  add(g, sideBody([[-1.35, .82], [-1.1, 1.36], [-.8, 1.5], [-.5, 1.5], [-.5, .82]], 1.12, .03), V3M.glass);
+  interior(g, { w: 1.0, seats: [[-.5, 1, .5]], soloX: 0, dashZ: -1.0, dashY: .82, wheelX: 0, floorY: .3 });
+  add(g, rbox(1.3, .1, 1.7, .03, 2), paint(col), [0, .62, .62]);
+  for (const s of [-1, 1]) add(g, rbox(.05, .3, 1.7, .02, 2), paint(col), [s*.63, .82, .62]); add(g, rbox(1.3, .3, .05, .02, 2), paint(col), [0, .82, 1.46]);
+  for (const [x, z] of [[-.3, .3], [.3, .3], [-.3, .95], [.3, .95]]){ add(g, rbox(.48, .26, .5, .03, 2), V3M.wood, [x, .82, z]); for (let i = 0; i < 4; i++) add(g, paintSmooth(blob(.08, 2, .05), () => C("#E8913A")), softMat(), [x - .1 + (i % 2)*.2, .98, z - .1 + (i >> 1)*.2]); }
+  headlamp(g, 0, 1.0, -1.38, .1); add(g, sideBody(fender(fz, .36, .3, .06), .26, .04), paint(col));
+  for (const s of [-1, 1]){ rectLamp(g, s*.55, .78, 1.49, .1, .1, "#D9473B", .45, true); mirror(g, s*.62, 1.12, -1.15, .8); }
+  plate(g, "3輪", 0, .7, 1.5, true, "kei");
+  wheels(g, [[0, fz, 1], [-.56, bz], [.56, bz]], .3, .17, "#DCD6C8");
+  g.userData.feel = { max: 12, accel: 6, steerRate: 1.9, wb: 1.9, tr: .9 };
+  return g;
+}
+
+/* ============ V13 WOODY — long estate car with wood side panels (Volvo 245 / Country Squire mood). 4.80 × 1.71 × 1.46 m, wb 2.64.
+   Roof bars with a canoe, real wood trim panels, chrome everywhere. Paint "Cream" #EFE4CC + wood. ============ */
+function buildWoody(col = "#EFE4CC"){
+  const g = new THREE.Group(), y0 = .26, wb = 1.32;
+  const out = [[-2.36, y0 + .08], [-2.42, .62], [-2.38, .82], [-1.4, .9], [2.38, .92], [2.42, .8], [2.42, y0 + .1], [2.2, y0]].concat(arch(wb, .38, y0), arch(-wb, .38, y0), [[-2.1, y0]]);
+  add(g, sideBody(out, 1.71, .08), paint(col));
+  for (const s of [-1, 1]){ add(g, sideBody([[-.7, .46], [-.7, .84], [2.3, .86], [2.3, .46]], .03, .012), V3M.wood, [s*.86, 0, 0]); add(g, sideBody(strip([[-.7, .46], [-.7, .84], [2.3, .86], [2.3, .46], [-.7, .46]], .05), .035, .01), paint("#D9C9A5"), [s*.875, 0, 0]); }
+  cabin(g, [[-1.38, .9], [-.8, 1.38], [-.6, 1.44], [2.3, 1.45], [2.38, .92]], 1.6, col, { b: [-.05, 1.0] });
+  interior(g, { w: 1.44, seats: [[-.3, 2], [.75, 3, .42]], dashZ: -1.0, dashY: .92, floorY: .3 });
+  add(g, rbox(1.1, .26, .06, .05, 2), V3M.chrome, [0, .62, -2.44]); for (let i = 0; i < 6; i++) add(g, rbox(1.0, .02, .03, .01, 1), V3M.trim, [0, .52 + i*.04, -2.46]);
+  for (const s of [-1, 1]){ rectLamp(g, s*.66, .62, -2.43, .3, .2, "#FFE7B4", 1.1); rectLamp(g, s*.7, .72, 2.43, .14, .34, "#D9473B", .45, true); mirror(g, s*.86, 1.0, -.95, .9); }
+  add(g, rbox(1.76, .14, .16, .06, 2), V3M.chrome, [0, .38, -2.5]); add(g, rbox(1.76, .14, .16, .06, 2), V3M.chrome, [0, .38, 2.48]);
+  plate(g, "24-50", 0, .4, -2.6, false); plate(g, "24-50", 0, .58, 2.46, true);
+  for (const s of [-1, 1]){ seam(g, s*.855, .68, -.75, .4, .012); add(g, rbox(.03, .03, .14, .01, 1), V3M.chrome, [s*.86, .8, -.6]); }
+  wiper(g, -.3, .92, -1.36, .52, .9); wiper(g, .35, .92, -1.36, .52, .9);
+  for (const z of [-.3, 1.6]) add(g, rbox(1.5, .05, .06, .02, 1), V3M.trim, [0, 1.52, z]);
+  add(g, sideBody([[-2.3, 1.82], [-1.9, 1.6], [1.9, 1.6], [2.3, 1.82], [1.9, 1.86], [-1.9, 1.86]], .62, .12), paint("#C8643E", { rough: .5 }), [0, 0, .65]); // canoe
+  wheels(g, [[-.72, -wb, 1], [.72, -wb, 1], [-.72, wb], [.72, wb]], .32, .2, "#D9D4C6");
+  g.userData.feel = { max: 19, accel: 8, steerRate: 1.5, wb: 2.64, tr: 1.46 };
+  return g;
+}
+
+/* ============ V14 TANDEM — motorcycle with a sidecar (Ural class). 2.55 × 1.65 × 1.10 m.
+   For two (multiplayer-ready seat in the tub), a picnic basket on the luggage rack, a dog-friendly blanket. Paint "Olive" #7C7A4E + cream tub. ============ */
+function buildTandem(col = "#7C7A4E", tub = "#ECE3CC"){
+  const g = new THREE.Group(), fz = -.72, bz = .72, V = (x, y, z) => new THREE.Vector3(x, y, z), M = paint(col);
+  add(g, tube(new THREE.CatmullRomCurve3([V(0, .95, -.6), V(0, .7, -.3), V(0, .52, .2), V(0, .6, .6)]), .04, 20, 8), M);
+  add(g, rbox(.3, .26, .55, .12, 3), M, [0, .86, -.2]); // tank
+  add(g, rbox(.26, .1, .62, .05, 2), V3M.seat, [0, .92, .32]);
+  add(g, rbox(.34, .26, .3, .08, 2), V3M.chrome, [0, .5, -.12]); // engine
+  for (const s of [-1, 1]) add(g, pill(.06, .3, 8), V3M.chrome, [s*.2, .5, -.18], [0, 0, Math.PI/2]); // boxer cylinders
+  add(g, pill(.03, .62, 6), V3M.chrome, [0, .76, fz + .05], [-.35, 0, 0]);
+  add(g, pill(.022, .74, 6), V3M.chrome, [0, 1.12, -.55], [0, 0, Math.PI/2]); for (const s of [-1, 1]) add(g, pill(.026, .08, 6), V3M.rubber, [s*.4, 1.12, -.55], [0, 0, Math.PI/2]);
+  headlamp(g, 0, 1.02, -.74, .09); add(g, rcyl(.1, .11, .12, .03, 18), M, [0, 1.02, -.68], [Math.PI/2, 0, 0]);
+  add(g, pill(.04, .8, 8), V3M.chrome, [.2, .4, .5], [Math.PI/2 - .08, 0, 0]); // exhaust
+  // sidecar on the right
+  const sc = new THREE.Group(); sc.position.set(.95, 0, .1); g.add(sc);
+  add(sc, sideBody([[-.95, .45], [-1.0, .62], [-.85, .82], [.55, .86], [.78, .74], [.75, .42], [.4, .34], [-.6, .34]], .72, .16), paint(tub));
+  add(sc, rbox(.56, .08, .5, .04, 2), V3M.seat, [0, .8, .22]); add(sc, rbox(.56, .4, .1, .05, 2), V3M.seat, [0, .98, .48]);
+  add(sc, sideBody([[-.62, .86], [-.5, 1.12], [-.42, .86]], .6, .02), V3M.glass); // little screen
+  add(sc, rbox(.5, .04, .56, .02, 2), paint("#B5523F", { rough: 1 }), [0, .87, -.2]); // tartan blanket
+  add(sc, rbox(.36, .22, .3, .05, 2), paint("#B98A5E", { rough: .8 }), [0, .98, .78]); // picnic basket
+  for (const z of [-.2, .5]) add(sc, pill(.022, .9, 6), V3M.chrome, [-.5, .42, z], [0, 0, Math.PI/2]);
+  rectLamp(g, 0, .82, .98, .1, .06, "#D9473B", .45, true); plate(g, "TANDEM", 0, .62, .98, true);
+  for (const z of [fz, bz]) add(g, sideBody(fender(z, .36, .32, .05), .16, .03), M);
+  wheels(g, [[0, fz, 1], [0, bz], [1.15, .2]], .32, .12, "spoke");
+  g.userData.feel = { max: 15, accel: 7, steerRate: 1.8, wb: 1.44, tr: 1.1 };
+  return g;
+}
+
+const GARAGE = [
+  ["V3", "Mame", "kei van", buildMame], ["V4", "Pebble", "round city car", buildPebble], ["V5", "Cub", "postal scooter", buildCub],
+  ["V6", "Ridge", "short 4x4", buildRidge], ["V7", "Nest", "camper bus", buildNest], ["V8", "Mamachari", "town bicycle", buildMamachari],
+  ["V9", "Tilly", "tractor + hay trailer", buildTilly], ["V10", "Kissa", "coffee van", buildKissa], ["V11", "Kai", "squid-lamp fishing boat", buildKai],
+  ["V12", "Midget", "three-wheel truck", buildMidget], ["V13", "Woody", "estate with wood sides", buildWoody], ["V14", "Tandem", "motorbike + sidecar", buildTandem],
+];
+
+</script>
+<script>
+/* ============================================================
+   FESTIVAL — J26 Lantern Matsuri kit (port to src/game/festival/*.ts; spec docs/plan/FESTIVAL.md)
+   People, the ORIGINAL cast, stalls, fairy lights, the yagura drum tower, the temple with its
+   walk-around stage. Forward = -Z, origin on the ground, metres. Soft kit only (soft.js).
+   Cast rule: original characters. Never names, faces, outfits, catchphrases or gadgets from
+   existing franchises.
+============================================================ */
+const FEST = {
+  yukata: [["#2F4A7A", "#E8C26A"], ["#E9A3B4", "#7A3E5E"], ["#F3EEE2", "#3E6E8C"], ["#6E8F5A", "#F2D59A"], ["#C8463C", "#F3EEE2"], ["#7B5EA7", "#F2C6D1"], ["#3E7C78", "#F0B24F"], ["#E7C873", "#C8463C"]],
+  skin: ["#F2D3BC", "#E8C0A0", "#D9A982", "#C58E6A"], hair: ["#2B2421", "#3E2E26", "#5A4234", "#1F1D22"],
+};
+const fm = (hex, o) => softSolid(hex, Object.assign({ rough: .75 }, o || {}));
+
+/* ============ P0 PERSON — yukata walker. 1.62 m adult (kid: scale .62). ~2.6k tris.
+   Parts in userData for the walk cycle: legs[2], arms[2], head. animPerson(g, phase, speed). ============ */
+function buildPerson(o = {}){
+  const R = rng(o.seed || 1), g = new THREE.Group(), [yk, obi] = o.yukata || FEST.yukata[(o.seed || 0) % FEST.yukata.length];
+  const skin = fm(o.skin || FEST.skin[(o.seed || 0) % 4]), hair = fm(o.hair || FEST.hair[(o.seed || 0) % 4]), cloth = fm(yk), band = fm(obi);
+  const body = new THREE.Group(); g.add(body);
+  // robe: a soft tapered column with a crossed collar, obi sash and a bow at the back
+  add(body, rcyl(o.wide ? .25 : .19, o.wide ? .27 : .23, .95, .08, o.lod ? 8 : 16), cloth, [0, .62, 0]);
+  add(body, rcyl(o.wide ? .24 : .18, o.wide ? .25 : .19, .4, .1, o.lod ? 8 : 16), cloth, [0, 1.2, 0]);
+  add(body, rcyl(o.wide ? .255 : .195, o.wide ? .265 : .2, .13, .03, o.lod ? 8 : 16), band, [0, 1.0, 0]);
+  if (!o.noBow) add(body, rbox(.26, .14, .08, .05, o.lod ? 1 : 2), band, [0, 1.0, .2]);
+  add(body, rbox(.12, .2, .02, .01, 1), fm("#F3EEE2"), [0, 1.3, -.17], [.2, 0, .5]); // collar cross
+  const head = new THREE.Group(); head.position.set(0, 1.5, 0); g.add(head);
+  add(head, blob(.13, o.lod ? 1 : 2, .02, 1, o.seed || 1), skin, [0, 0, 0], null, [1, 1.08, 1]);
+  add(head, new THREE.SphereGeometry(.14, o.lod ? 10 : 16, o.lod ? 6 : 10, 0, Math.PI*2, 0, Math.PI*.55), hair, [0, .02, .015]);
+  if (o.bun) add(head, blob(.06, 1, .02), hair, [0, .1, .1]);
+  for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(.014, 8, 6), fm("#2B2421"), [s*.045, .0, -.12]);
+  const arms = [], legs = [];
+  for (const s of [-1, 1]){
+    const arm = new THREE.Group(); arm.position.set(s*(o.wide ? .27 : .21), 1.36, 0); g.add(arm);
+    add(arm, pill(.065, .34, o.lod ? 5 : 8), cloth, [0, -.22, 0]); add(arm, blob(.045, 1, .02), skin, [0, -.47, 0]); arms.push(arm);
+    const leg = new THREE.Group(); leg.position.set(s*.08, .18, 0); g.add(leg);
+    add(leg, rcyl(.045, .05, .2, .02, 8), skin, [0, -.06, 0]); add(leg, rbox(.09, .04, .22, .015, 1), fm("#8A6446"), [0, -.16, -.02]); legs.push(leg);
+  }
+  if (o.prop === "fan") add(arms[1], rcyl(.13, .13, .01, .004, 16), fm("#F2E3C2"), [0, -.5, -.12], [Math.PI/2, 0, 0]);
+  if (o.prop === "goldfish"){ add(arms[0], blob(.07, 1, .02), new THREE.MeshStandardMaterial({ color: C("#CFE6F2"), transparent: true, opacity: .55, roughness: .1 }), [0, -.6, 0]); add(arms[0], blob(.02, 1, .02), fm("#E8632F"), [0, -.6, 0]); }
+  if (o.prop === "apple") add(arms[1], new THREE.SphereGeometry(.045, 12, 8), fm("#C8241F", { rough: .2 }), [0, -.62, -.04]);
+  g.userData = { arms, legs, head, body, h: 1.62 };
+  if (o.kid) g.scale.setScalar(.62);
+  return g;
+}
+function animPerson(g, phase, speed){
+  const u = g.userData, sw = Math.min(1, speed/1.4), s = Math.sin(phase);
+  u.legs[0].rotation.x = s*.5*sw; u.legs[1].rotation.x = -s*.5*sw; u.arms[0].rotation.x = -s*.35*sw; u.arms[1].rotation.x = s*.35*sw;
+  u.body.position.y = Math.abs(Math.cos(phase))*.03*sw; u.head.position.y = 1.5 + u.body.position.y;
+}
+
+/* ============ C1 PON — helper robot (original). 1.0 m. Mint and cream, cat-like ears, a paper-lantern antenna,
+   a furoshiki bundle of inventions on its back. Not blue, no pocket, no bell. ============ */
+function buildPon(){
+  const g = new THREE.Group(), mint = fm("#9CCFBF", { rough: .35 }), cream = fm("#F3EEE2", { rough: .4 }), ink = fm("#2B2622");
+  add(g, blob(.32, 3, .01), mint, [0, .38, 0], null, [1, .95, .9]);
+  add(g, rcyl(.22, .22, .02, .01, 24), cream, [0, .4, -.27], [Math.PI/2 - .1, 0, 0]);
+  add(g, blob(.36, 3, .01), mint, [0, .92, 0]);
+  add(g, blob(.28, 3, .01), cream, [0, .88, -.12], null, [1, .9, .8]);
+  for (const s of [-1, 1]){
+    add(g, new THREE.ConeGeometry(.1, .18, 12), mint, [s*.22, 1.24, 0], [0, 0, -s*.35]);
+    add(g, blob(.06, 2, .01), ink, [s*.11, .96, -.33], null, [.8, 1.2, .5]); add(g, new THREE.SphereGeometry(.018, 8, 6), cream, [s*.1, .99, -.36]);
+    add(g, pill(.07, .1, 8), mint, [s*.33, .45, -.02], [0, 0, s*.5]); add(g, blob(.07, 2, .01), cream, [s*.42, .3, -.04]);
+    add(g, blob(.09, 2, .01), cream, [s*.13, .06, -.04], null, [1, .55, 1.3]);
+  }
+  add(g, new THREE.TorusGeometry(.06, .012, 6, 16, Math.PI), ink, [0, .82, -.36], [0, 0, Math.PI]); // smile
+  add(g, pill(.012, .3, 6), ink, [0, 1.42, 0]); const lamp = add(g, rcyl(.08, .08, .14, .04, 14), glow("#FFD08A", 1.6), [0, 1.66, 0]);
+  add(g, blob(.24, 2, .1, 2, 7), fm("#C8463C"), [0, .62, .3], null, [1, .9, .8]); add(g, blob(.07, 1, .05), fm("#C8463C"), [0, .85, .44]); // furoshiki + knot
+  for (let i = 0; i < 12; i++) add(g, new THREE.SphereGeometry(.035, 8, 6), fm("#F3EEE2"), [Math.cos(i)*.2, .62 + Math.sin(i*3)*.15, .45 + Math.sin(i)*.05]); // white dots on the cloth
+  g.userData.lamp = lamp; return g;
+}
+
+/* ============ C2 KENTA — cheeky kid, 5 (original). 1.05 m. Big round head, green dinosaur hoodie with soft spikes,
+   beige shorts, a plaster on one knee. ============ */
+function buildKenta(){
+  const g = new THREE.Group(), skin = fm("#F2D3BC"), green = fm("#7FB069"), shorts = fm("#D9C49A");
+  add(g, rcyl(.17, .2, .36, .08, 16), green, [0, .52, 0]); add(g, rcyl(.17, .17, .16, .05, 16), shorts, [0, .3, 0]);
+  for (const s of [-1, 1]){ add(g, pill(.05, .16, 8), skin, [s*.08, .14, 0]); add(g, rbox(.08, .06, .16, .02, 1), fm("#F3EEE2"), [s*.08, .03, -.02]); add(g, pill(.05, .2, 8), green, [s*.22, .56, 0], [0, 0, s*.3]); }
+  add(g, rbox(.05, .04, .01, .01, 1), fm("#F2C9A0"), [-.08, .16, -.05]); // plaster
+  add(g, blob(.25, 3, .02), skin, [0, .92, 0], null, [1.1, 1, 1]);
+  add(g, new THREE.SphereGeometry(.27, 20, 12, 0, Math.PI*2, 0, Math.PI*.5), green, [0, .95, .04]); // hood up
+  for (let i = 0; i < 5; i++) add(g, new THREE.ConeGeometry(.04, .09, 8), fm("#F0B24F"), [0, 1.2 - i*.06, .1 + i*.06], [.6 + i*.25, 0, 0]); // dino spikes
+  for (const s of [-1, 1]){ add(g, new THREE.SphereGeometry(.03, 10, 8), fm("#2B2421"), [s*.09, .95, -.24]); add(g, new THREE.SphereGeometry(.04, 10, 8), fm("#F2A0A0"), [s*.15, .87, -.21], null, [1, .6, .4]); }
+  add(g, new THREE.TorusGeometry(.07, .014, 6, 16, Math.PI), fm("#7A3E3E"), [0, .84, -.24], [0, 0, Math.PI]); // big grin
+  return g;
+}
+
+/* ============ C3 THE HOSHINO FAMILY + DAIFUKU (original). Mum Yui, Dad Taro, baby Momo in a sling, Daifuku the round shiba. ============ */
+function buildYui(){ const p = buildPerson({ seed: 2, yukata: ["#3E6E8C", "#F2D59A"], hair: "#3E2E26", bun: true, prop: "fan" }); return p; }
+function buildTaro(){
+  const p = buildPerson({ seed: 5, yukata: ["#E6E1D6", "#5A6B7A"], hair: "#2B2421", noBow: true, wide: true });
+  add(p.userData.body, rbox(.05, .26, .02, .01, 1), fm("#7A3E5E"), [.1, 1.25, -.2]); // tie in the shirt pocket
+  add(p.userData.body, rbox(.42, .5, .3, .08, 2), fm("#E7A15E"), [0, 1.15, .12]); // baby sling
+  const baby = add(p.userData.body, blob(.1, 2, .02), fm("#F2D3BC"), [0, 1.37, .2]); add(p.userData.body, new THREE.SphereGeometry(.105, 12, 8, 0, Math.PI*2, 0, Math.PI*.45), fm("#F2C6D1"), [0, 1.39, .2]);
+  return p;
+}
+function buildDaifuku(){ // round brown shiba
+  const g = new THREE.Group(), fur = fm("#C98A4B"), white = fm("#F3EEE2");
+  add(g, blob(.22, 2, .02), fur, [0, .28, 0], null, [.9, .85, 1.3]); add(g, blob(.13, 2, .02), white, [0, .24, -.2]);
+  add(g, blob(.16, 2, .02), fur, [0, .48, -.28]); add(g, blob(.08, 2, .02), white, [0, .43, -.4]); add(g, new THREE.SphereGeometry(.025, 8, 6), fm("#2B2421"), [0, .45, -.48]);
+  for (const s of [-1, 1]){ add(g, new THREE.ConeGeometry(.05, .1, 8), fur, [s*.08, .62, -.27]); add(g, new THREE.SphereGeometry(.018, 8, 6), fm("#2B2421"), [s*.06, .52, -.42]); add(g, pill(.04, .1, 6), white, [s*.1, .08, -.15]); add(g, pill(.04, .1, 6), white, [s*.1, .08, .15]); }
+  add(g, new THREE.TorusGeometry(.07, .035, 8, 16, Math.PI*1.5), fur, [0, .45, .28], [0, Math.PI/2, 0]); // curled tail
+  return g;
+}
+
+/* ============ C4 THE KAZE TROUPE — festival ninja performers (original). Raiden (indigo jacket, red scarf),
+   Sora (teal braid, first-aid satchel), Kage (grey cloak, sketchbook). ============ */
+function buildNinja(who = "raiden"){
+  const L = { raiden: [["#33406E", "#C8463C"], "#2B2421"], sora: [["#3E7C78", "#F3EEE2"], "#2F6E6A"], kage: [["#7E7A76", "#3A3532"], "#C9C5BA"] }[who];
+  const p = buildPerson({ seed: 9, yukata: L[0], hair: L[1], noBow: true });
+  const b = p.userData.body, h = p.userData.head;
+  add(h, rbox(.3, .05, .02, .02, 1), fm("#F3EEE2"), [0, .06, -.12]); add(h, rbox(.08, .04, .015, .01, 1), fm("#B8693F", { rough: .3, metal: .4 }), [0, .06, -.135]); // headband + plate
+  if (who === "raiden"){ add(b, new THREE.TorusGeometry(.17, .05, 8, 20), fm("#C8463C"), [0, 1.36, 0], [Math.PI/2, 0, 0]); add(b, rbox(.12, .5, .03, .03, 1), fm("#C8463C"), [.08, 1.1, .2], [.2, 0, .1]); }
+  if (who === "sora"){ add(h, pill(.04, .4, 8), fm(L[1]), [0, -.2, .12], [.3, 0, 0]); add(b, rbox(.2, .16, .08, .04, 2), fm("#F3EEE2"), [.2, .82, .05]); add(b, rbox(.06, .06, .01, .01, 1), fm("#C8463C"), [.2, .84, .01]); }
+  if (who === "kage"){ add(b, rcyl(.3, .36, .9, .04, 16), fm("#6E6A66"), [0, .95, .03]); add(p.userData.arms[0], rbox(.16, .22, .03, .01, 1), fm("#E9DFC9"), [0, -.5, -.08]); }
+  return p;
+}
+
+/* ============ S20 STALL — 12 festival stall types on the S9 yatai cart. noren + painted sign + goods + vendor. ============ */
+const STALLS = {
+  takoyaki: ["たこ焼き", "#E7A15E"], taiyaki: ["たい焼き", "#C98A4B"], yakisoba: ["焼そば", "#D9573B"], kakigori: ["かき氷", "#7FB3D5"],
+  ringoame: ["りんご飴", "#C8463C"], wataame: ["わたあめ", "#F2C6D1"], chocoban: ["チョコバナナ", "#7B4A33"], ramune: ["ラムネ", "#5C9EC2"],
+  kingyo: ["金魚すくい", "#3E7C9E"], shateki: ["射的", "#6E8F5A"], wanage: ["輪投げ", "#E8C26A"], omen: ["お面", "#7B5EA7"],
+};
+const _signs = new Map();
+function signMat(text, hex){
+  const k = text + hex; if (_signs.has(k)) return _signs.get(k);
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128; const c = cv.getContext("2d");
+  c.fillStyle = "#F6EEDD"; c.fillRect(0, 0, 512, 128); c.fillStyle = hex; c.fillRect(0, 0, 512, 10); c.fillRect(0, 118, 512, 10);
+  c.fillStyle = "#2B2622"; c.font = "bold 72px serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; const m = new THREE.MeshStandardMaterial({ map: t, roughness: .8, emissive: C("#FFE2B8"), emissiveMap: t, emissiveIntensity: .35 }); _signs.set(k, m); return m;
+}
+function buildStall(type = "takoyaki", withVendor = true){
+  const [label, hex] = STALLS[type], g = buildYatai(), M = fm(hex);
+  add(g, new THREE.PlaneGeometry(2.6, .55), signMat(label, hex), [0, 2.3, -.82], [0, Math.PI, 0]);
+  for (let i = 0; i < 5; i++) add(g, new THREE.PlaneGeometry(.5, .42), fm(i % 2 ? hex : "#F3EEE2", { extra: { side: THREE.DoubleSide } }), [-1.04 + i*.52, 1.92, -.78]); // noren
+  add(g, new THREE.SphereGeometry(.09, 10, 8), glow("#FFD08A", 1.6), [0, 1.98, -.3]);
+  const top = 1.14, G = (geo, mat, p, r, s) => add(g, geo, mat, p, r, s);
+  if (type === "takoyaki"){ G(rbox(1.1, .1, .5, .03, 2), fm("#3A3532", { rough: .4 }), [0, top, -.1]); for (let i = 0; i < 12; i++) G(new THREE.SphereGeometry(.05, 8, 6), fm("#D9A05A"), [-.42 + (i % 6)*.17, top + .07, -.2 + Math.floor(i/6)*.2]); }
+  if (type === "taiyaki") for (let i = 0; i < 6; i++) G(blob(.08, 1, .05), fm("#C98A4B"), [-.4 + i*.16, top + .03, -.1], null, [1.4, .4, .8]);
+  if (type === "yakisoba"){ G(rbox(1.2, .06, .55, .02, 1), fm("#4A4644", { rough: .3, metal: .4 }), [0, top, -.1]); G(blob(.25, 2, .2, 3), fm("#B8803F"), [0, top + .06, -.1], null, [1.6, .25, .9]); }
+  if (type === "kakigori") for (let i = 0; i < 5; i++){ G(rcyl(.05, .05, .24, .01, 10), fm(["#E9476A", "#5AA9E6", "#F2D24B", "#7FC97F", "#C27FE6"][i], { rough: .1, extra: { transparent: true, opacity: .8 } }), [-.4 + i*.2, top + .12, -.25]); }
+  if (type === "ringoame") for (let i = 0; i < 10; i++){ G(new THREE.SphereGeometry(.06, 12, 8), fm("#C8241F", { rough: .15 }), [-.45 + (i % 5)*.22, top + .16, -.15 + Math.floor(i/5)*.18]); }
+  if (type === "wataame") for (let i = 0; i < 8; i++) G(blob(.11, 2, .15), fm(["#F2C6D1", "#C9E3FF", "#F7E6A6", "#D9C9F2"][i % 4]), [-.95 + i*.27, 1.62, -.62]);
+  if (type === "chocoban") for (let i = 0; i < 9; i++){ G(pill(.03, .14, 6), fm("#5A3A2A"), [-.45 + i*.11, top + .14, -.2]); G(new THREE.SphereGeometry(.012, 6, 4), fm(["#F2C6D1", "#7FC97F", "#F2D24B"][i % 3]), [-.45 + i*.11, top + .2, -.23]); }
+  if (type === "ramune"){ G(rcyl(.38, .34, .26, .05, 18), fm("#5C9EC2", { rough: .2 }), [0, top + .1, -.15]); for (let i = 0; i < 8; i++) G(rcyl(.03, .03, .2, .01, 8), fm("#BFE3E8", { rough: .05, extra: { transparent: true, opacity: .7 } }), [Math.cos(i)*.22, top + .26, -.15 + Math.sin(i)*.18]); }
+  if (type === "kingyo"){ G(rcyl(1.0, .95, .3, .08, 28), fm("#5C9EC2", { rough: .3 }), [0, .4, -1.4]); G(new THREE.CircleGeometry(.92, 28), fm("#9CCBE0", { rough: .05, extra: { transparent: true, opacity: .8 } }), [0, .54, -1.4], [-Math.PI/2, 0, 0]); for (let i = 0; i < 14; i++) G(blob(.035, 1, .05), fm(i % 4 ? "#E8632F" : "#2B2421"), [Math.cos(i*2.4)*.6*((i % 3 + 1)/3), .5, -1.4 + Math.sin(i*2.4)*.6*((i % 3 + 1)/3)], null, [1.6, .6, .8]); }
+  if (type === "shateki"){ for (let r = 0; r < 3; r++){ G(rbox(2.2, .04, .3, .01, 1), V3M.wood, [0, 1.25 + r*.32, .3]); for (let i = 0; i < 6; i++) G(rbox(.14, .18, .1, .03, 1), fm(["#C8463C", "#F2D24B", "#5C9EC2", "#7FB069"][(i + r) % 4]), [-.9 + i*.36, 1.36 + r*.32, .3]); } }
+  if (type === "wanage") for (let i = 0; i < 9; i++) G(rbox(.16, .16 + (i % 3)*.08, .16, .03, 1), fm(["#C8463C", "#F2D24B", "#5C9EC2"][i % 3]), [-.8 + (i % 3)*.8 + (i > 2 ? .2 : 0), .2, -1.2 - Math.floor(i/3)*.4]);
+  if (type === "omen") for (let i = 0; i < 12; i++){ const f = G(new THREE.CircleGeometry(.12, 18), fm(["#F3EEE2", "#9CCFBF", "#E9A3B4", "#F2D24B"][i % 4], { extra: { side: THREE.DoubleSide } }), [-.9 + (i % 6)*.36, 1.45 + Math.floor(i/6)*.3, .45], [0, Math.PI, 0]); for (const s of [-1, 1]) G(new THREE.SphereGeometry(.014, 6, 4), fm("#2B2421"), [-.9 + (i % 6)*.36 + s*.04, 1.47 + Math.floor(i/6)*.3, .44]); }
+  if (withVendor){ const v = buildPerson({ seed: label.length*7, yukata: [hex, "#F3EEE2"], noBow: true }); v.position.set(0, 0, .7); add(v.userData.head, rbox(.3, .06, .3, .03, 1), fm("#F3EEE2"), [0, .1, 0]); g.add(v); }
+  return g;
+}
+
+/* ============ L1 FAIRY LIGHTS — bulbs on a sagging wire between two points. Returns { wire, bulbs:[Vector3] } so a scene
+   can instance thousands of bulbs in one draw call per colour. ============ */
+function fairyLine(a, b, sag = .6, every = .45){
+  const cur = catenary(a, b, sag), n = Math.max(2, Math.round(a.distanceTo(b)/every)), bulbs = [];
+  for (let i = 1; i < n; i++) bulbs.push(cur.getPoint(i/n));
+  return { wire: tube(cur, .008, 24, 4), bulbs };
+}
+
+/* ============ Y1 YAGURA — bon-odori drum tower. 5 × 6 × 5 m. Timber frame, red-white bunting, taiko on top. ============ */
+function buildYagura(){
+  const g = new THREE.Group(), wood = fm("#8A6446"), red = fm("#C8463C"), white = fm("#F3EEE2");
+  for (const x of [-2, 2]) for (const z of [-2, 2]) add(g, rcyl(.12, .14, 5.6, .03, 10), wood, [x, 2.8, z]);
+  add(g, rbox(4.6, .2, 4.6, .06, 2), wood, [0, 2.6, 0]); add(g, rbox(4.8, .14, 4.8, .05, 2), wood, [0, 4.4, 0]);
+  for (let i = 0; i < 16; i++){ const side = i % 4, k = Math.floor(i/4), along = -1.8 + k*1.2, x = side < 2 ? along : (side === 2 ? -2.32 : 2.32), z = side < 2 ? (side ? 2.32 : -2.32) : along;
+    add(g, rbox(side < 2 ? 1.2 : .03, 1.0, side < 2 ? .03 : 1.2, .01, 1), k % 2 ? red : white, [x, 2.0, z]); } // kōhaku cloth
+  const roof = rbox(5.4, .16, 5.4, .06, 2), p = roof.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - (Math.abs(p.getX(i)) + Math.abs(p.getZ(i)))*.08); roof.computeVertexNormals(); add(g, roof, fm("#5E412E"), [0, 5.8, 0]);
+  const drum = add(g, rcyl(.55, .55, .8, .1, 24), fm("#7A3E2E"), [0, 5.05, 0], [Math.PI/2, 0, 0]); add(g, rcyl(.5, .5, .82, .02, 24), fm("#E9DFC9"), [0, 5.05, 0], [Math.PI/2, 0, 0]);
+  for (let i = 0; i < 4; i++) add(g, new THREE.CylinderGeometry(.08, .08, 5, 6), wood, [Math.cos(i*Math.PI/2 + .78)*1.5, 1.6, Math.sin(i*Math.PI/2 + .78)*1.5], [Math.sin(i*Math.PI/2 + .78)*.5, 0, -Math.cos(i*Math.PI/2 + .78)*.5]); // ladder-ish braces
+  g.userData.drum = drum; return g;
+}
+
+/* ============ T1 TEMPLE + STAGE — hilltop hall with a wooden stage ringing the top (walkable).
+   Hall 10 × 9 × 8 m; stage ring outer radius R (default 15), on timber legs reaching `legs` m down. ============ */
+function buildTemple(R = 15, legs = 6){
+  const g = new THREE.Group(), wood = fm("#8A6446"), dark = fm("#5E412E"), red = fm("#B8402C"), plaster = fm("#EFE6D3"), tile = fm("#4A4E57", { rough: .6 });
+  add(g, rbox(11, .6, 10, .1, 2), fm("#A7A194"), [0, .3, 0]);
+  add(g, rbox(9, 3.4, 8, .08, 2), plaster, [0, 2.3, 0]);
+  for (const x of [-4.4, -1.5, 1.5, 4.4]) for (const z of [-3.9, 3.9]) add(g, rcyl(.18, .2, 3.4, .03, 12), red, [x, 2.3, z]);
+  add(g, rbox(3, 2.4, .1, .04, 2), fm("#3A3532"), [0, 1.9, -4.0]); // open doors, dark inside
+  add(g, new THREE.SphereGeometry(.4, 14, 10), glow("#FFC27A", 1.2), [0, 2.2, -2.6]);
+  // two-slope roof with upturned eaves (bent rbox), ridge
+  for (const s of [-1, 1]){ const r = rbox(13, .3, 6.6, .1, 3), p = r.attributes.position; for (let i = 0; i < p.count; i++){ const x = p.getX(i); p.setY(i, p.getY(i) + Math.pow(Math.abs(x)/6.5, 3)*.9); } r.computeVertexNormals(); add(g, r, tile, [0, 5.0, s*2.6], [s*.42, 0, 0]); }
+  add(g, rbox(12.4, .4, .5, .15, 2), tile, [0, 6.35, 0]);
+  // stage ring: deck annulus, railing posts + rail, legs going down the slope
+  const deck = new THREE.RingGeometry(7.2, R, 64, 2); deck.rotateX(-Math.PI/2); add(g, deck, fm("#9A7452", { extra: { side: THREE.DoubleSide } }), [0, .62, 0]);
+  add(g, new THREE.TorusGeometry(R - .1, .05, 6, 96), dark, [0, 1.62, 0], [Math.PI/2, 0, 0]);
+  const posts = [], legsArr = [];
+  for (let i = 0; i < 48; i++){ const a = i/48*Math.PI*2; posts.push([Math.cos(a)*(R - .1), Math.sin(a)*(R - .1)]); }
+  for (const [x, z] of posts) add(g, rcyl(.05, .05, 1, .02, 6), dark, [x, 1.12, z]);
+  for (let i = 0; i < 24; i++){ const a = i/24*Math.PI*2; for (const rr of [R - .6, (R + 7.2)/2]) legsArr.push(add(g, rcyl(.16, .18, legs, .03, 8), wood, [Math.cos(a)*rr, .6 - legs/2, Math.sin(a)*rr])); }
+  for (let i = 0; i < 8; i++){ const a = i/8*Math.PI*2; add(g, new THREE.TorusGeometry(R - .6, .07, 6, 96, Math.PI/4), wood, [0, -1.6, 0], [Math.PI/2, 0, a]); }
+  // bell + omikuji stand on the stage
+  const bell = new THREE.Group(); add(bell, rcyl(.08, .08, 2.4, .02, 8), dark, [-.8, 1.8, 0]); add(bell, rcyl(.08, .08, 2.4, .02, 8), dark, [.8, 1.8, 0]); add(bell, rbox(1.9, .14, .2, .04, 1), dark, [0, 3.0, 0]); add(bell, rcyl(.35, .45, .7, .1, 16), fm("#6E6A56", { rough: .4, metal: .5 }), [0, 2.4, 0]);
+  bell.position.set(0, .62, -11); g.add(bell);
+  add(g, rbox(1.2, 1.1, .5, .05, 2), fm("#C8463C"), [6, 1.17, -9]);
+  g.userData.R = R; return g;
+}
+
+</script>
+<script>
+/* Tiny demo engine for plan v2 concept demos: soft sky + light presets, one terrain mesh from a
+   height function, instanced soft props, an arcade vehicle with the CLAUDE.md chase camera, touch stick. */
+(function(){
+const E = window.ENG = {};
+const LIGHT = E.LIGHT = {
+  morning: { sun: "#FFF1DA", si: 2.3, el: .6, az: .9, top: "#6E9BD2", hor: "#E4EEF2", hemiS: "#C4D8EA", hemiG: "#5A5444", hi: .8, glow: .3, rim: "#FFF4E0", exp: 1.0, stars: 0 },
+  golden: { sun: "#FFC27A", si: 2.5, el: .16, az: 2.4, top: "#5E77A6", hor: "#F2C18E", hemiS: "#E6D2BC", hemiG: "#6A4E3A", hi: .75, glow: .8, rim: "#FFD9A6", exp: 1.08, stars: 0 },
+  sunset: { sun: "#FF9A62", si: 1.6, el: .04, az: 2.5, top: "#4B4F86", hor: "#F59E7A", hemiS: "#B7A6C8", hemiG: "#6E4E4A", hi: .75, glow: 1.4, rim: "#FFB18E", exp: 1.12, stars: .1 },
+  blue: { sun: "#B7C4F0", si: .55, el: .5, az: -1.2, top: "#1E2E62", hor: "#7E83B4", hemiS: "#6A7AB0", hemiG: "#2A2A3C", hi: .9, glow: 2.2, rim: "#9FB0E8", exp: 1.25, stars: .5 },
+  night: { sun: "#A9BCF0", si: .6, el: .8, az: -1, top: "#060C1E", hor: "#22325A", hemiS: "#45578C", hemiG: "#181826", hi: .85, glow: 2.6, rim: "#8FA8D8", exp: 1.3, stars: 1 },
+};
+const ORDER = E.ORDER = ["morning", "golden", "sunset", "blue", "night"];
+
+E.init = function(o){
+  const host = o.host || document.body;
+  const r = E.renderer = new THREE.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(Math.min(o.pr || 1.5, devicePixelRatio || 1)); r.setSize(host.clientWidth, host.clientHeight);
+  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(r.domElement);
+  const scene = E.scene = new THREE.Scene();
+  const cam = E.cam = new THREE.PerspectiveCamera(55, host.clientWidth/host.clientHeight, .3, 4000);
+  // sky dome with stars + moon glow
+  E.skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, stars: { value: 0 } };
+  const sky = E.sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: E.skyU,
+    vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; uniform float stars; varying vec3 vP;
+      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
+      void main(){ float y = max(vP.y, 0.0); vec3 c = mix(hor, top, pow(y, .5));
+        c += vec3(1.0) * .08 * exp(-y * 18.0);                       // anime haze band at the horizon
+        float s = max(dot(vP, normalize(sunDir)), 0.0); c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * .25);
+        vec3 q = floor(vP * 420.0); float st = step(.9975, h(q)) * stars * smoothstep(.0, .3, vP.y); c += vec3(st) * (.6 + .4 * h(q + 1.0));
+        gl_FragColor = vec4(c, 1.0); }` }));
+  scene.add(sky);
+  const sun = E.sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0003; sun.shadow.normalBias = .05; sun.shadow.radius = 3;
+  const sc = sun.shadow.camera; sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.near = 1; sc.far = 400;
+  scene.add(sun, sun.target);
+  E.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, .8); scene.add(E.hemi);
+  scene.fog = new THREE.FogExp2(0xffffff, o.fog || .0022);
+  E.fogBase = o.fog || .0022;
+  E.height = o.height; E.size = o.size || 1200;
+  if (o.height) buildTerrain(o);
+  E.frameFns = [];
+  addEventListener("resize", () => { r.setSize(host.clientWidth, host.clientHeight); cam.aspect = host.clientWidth/host.clientHeight; cam.updateProjectionMatrix(); });
+  E.setLight(o.light || "golden", true);
+  return E;
+};
+
+function buildTerrain(o){
+  const S = o.size || 1200, N = o.seg || 300, g = new THREE.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI/2);
+  const p = g.attributes.position, cols = new Float32Array(p.count*3), e = .8;
+  for (let i = 0; i < p.count; i++) p.setY(i, o.height(p.getX(i), p.getZ(i)));
+  // analytic normals from the height function (SOFT §S.6): no facets on the ground
+  const nrm = new Float32Array(p.count*3), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i), z = p.getZ(i), hx = o.height(x + e, z) - o.height(x - e, z), hz = o.height(x, z + e) - o.height(x, z - e);
+    v.set(-hx, 2*e, -hz).normalize(); nrm[i*3] = v.x; nrm[i*3 + 1] = v.y; nrm[i*3 + 2] = v.z;
+    const c = o.ground(x, z, p.getY(i), v.y); cols[i*3] = c.r; cols[i*3 + 1] = c.g; cols[i*3 + 2] = c.b;
+  }
+  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3)); g.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  const m = E.terrain = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97, dithering: true }));
+  m.receiveShadow = true; E.scene.add(m);
+}
+
+E.setLight = function(name, now){
+  const L = LIGHT[name]; E.light = name;
+  E.target = { sun: new THREE.Color(L.sun), si: L.si, top: new THREE.Color(L.top), hor: new THREE.Color(L.hor), hemiS: new THREE.Color(L.hemiS), hemiG: new THREE.Color(L.hemiG), hi: L.hi, exp: L.exp, stars: L.stars, glow: L.glow, el: L.el, az: L.az, rim: new THREE.Color(L.rim) };
+  if (now || !E.cur) E.cur = JSON.parse(JSON.stringify({ si: L.si, hi: L.hi, exp: L.exp, stars: L.stars, glow: L.glow, el: L.el, az: L.az })), Object.assign(E.cur, { sun: E.target.sun.clone(), top: E.target.top.clone(), hor: E.target.hor.clone(), hemiS: E.target.hemiS.clone(), hemiG: E.target.hemiG.clone(), rim: E.target.rim.clone() });
+};
+E.cycleLight = () => E.setLight(ORDER[(ORDER.indexOf(E.light) + 1) % ORDER.length]);
+function stepLight(dt){
+  const c = E.cur, t = E.target, k = 1 - Math.exp(-1.1*dt);
+  for (const key of ["si", "hi", "exp", "stars", "glow", "el", "az"]) c[key] += (t[key] - c[key])*k;
+  for (const key of ["sun", "top", "hor", "hemiS", "hemiG", "rim"]) c[key].lerp(t[key], k);
+  E.sun.color.copy(c.sun); E.sun.intensity = c.si; E.hemi.color.copy(c.hemiS); E.hemi.groundColor.copy(c.hemiG); E.hemi.intensity = c.hi;
+  E.renderer.toneMappingExposure = c.exp;
+  E.skyU.top.value.copy(c.top); E.skyU.hor.value.copy(c.hor); E.skyU.sunCol.value.copy(c.sun); E.skyU.stars.value = c.stars;
+  E.sunDir = new THREE.Vector3(Math.cos(c.az)*Math.cos(c.el), Math.sin(c.el), Math.sin(c.az)*Math.cos(c.el));
+  E.skyU.sunDir.value.copy(E.sunDir);
+  E.scene.fog.color.copy(c.hor).multiplyScalar(.94);
+  if (typeof emissives !== "undefined") for (const em of emissives){ if (em.m) em.m.emissiveIntensity = em.base*c.glow; if (em.sprite) em.sprite.material.opacity = Math.min(1, .3*c.glow); if (em.plight) em.plight.intensity = em.base*c.glow*.5; }
+  if (typeof SOFT !== "undefined"){ SOFT.rim.copy(c.rim); for (const m of _softCache.values()) if (m.userData.soft) m.userData.soft.uRim.value.copy(c.rim); }
+  if (E.onLight) E.onLight(c);
+}
+
+/* ---------- bake a built group into one geometry per material, then instance it ---------- */
+E.bake = function(group){
+  group.updateMatrixWorld(true);
+  const by = new Map();
+  group.traverse((o) => { if (!o.isMesh) return; const key = o.material.uuid; if (!by.has(key)) by.set(key, { mat: o.material, list: [] });
+    let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+    if (!g.index) { const idx = []; for (let i = 0; i < g.attributes.position.count; i++) idx.push(i); g.setIndex(idx); }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    by.get(key).list.push(g); });
+  return [...by.values()].map(({ mat, list }) => ({ mat, geo: mergeGeos(list) }));
+};
+E.cells = [];
+// instances are split into 120 m cells; each cell is hidden when off-screen or past the fog, and only near cells cast shadows
+E.instance = function(baked, mats, opts = {}){
+  const out = [], CELL = opts.cell || 120, groups = new Map(), v = new THREE.Vector3();
+  for (const m of mats){ v.setFromMatrixPosition(m); const k = Math.floor(v.x/CELL) + "," + Math.floor(v.z/CELL); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
+  for (const list of groups.values()){
+    const box = new THREE.Box3(); list.forEach((m) => box.expandByPoint(v.setFromMatrixPosition(m)));
+    const sphere = box.getBoundingSphere(new THREE.Sphere()); sphere.radius += opts.pad || 18;
+    const ims = [];
+    for (const { mat, geo } of baked){
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true;
+      im.castShadow = opts.shadow !== false; im.receiveShadow = true; im.frustumCulled = false;
+      E.scene.add(im); out.push(im); ims.push(im);
+    }
+    E.cells.push({ sphere, ims, shadow: opts.shadow !== false, far: opts.far || 650 });
+  }
+  return out;
+};
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+function cullCells(){
+  E.cam.updateMatrixWorld(); _pm.multiplyMatrices(E.cam.projectionMatrix, E.cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+  const f = E.focus || E.cam.position;
+  for (const c of E.cells){ const d = c.sphere.center.distanceTo(E.cam.position) - c.sphere.radius;
+    const near = c.sphere.center.distanceTo(f) - c.sphere.radius < 90;
+    const vis = d < c.far && (near || _fr.intersectsSphere(c.sphere));
+    for (const im of c.ims){ im.visible = vis; im.castShadow = c.shadow && near; } }
+}
+E.place = (x, z, yaw = 0, s = 1, y) => new THREE.Matrix4().compose(new THREE.Vector3(x, y ?? E.height(x, z), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s, s, s));
+E.add = (group, x, z, yaw = 0, y) => { group.position.set(x, y ?? E.height(x, z), z); group.rotation.y = yaw; group.traverse((o) => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); E.scene.add(group); return group; };
+
+/* ---------- input ---------- */
+const keys = E.keys = {};
+addEventListener("keydown", (e) => { keys[e.code] = true; if (["ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault(); });
+addEventListener("keyup", (e) => { keys[e.code] = false; });
+const touch = E.touch = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
+E.bindTouch = (el) => {
+  el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; touch.id = e.pointerId; touch.ox = e.clientX; touch.oy = e.clientY; });
+  el.addEventListener("pointermove", (e) => { if (e.pointerId !== touch.id) return; touch.x = Math.max(-1, Math.min(1, (e.clientX - touch.ox)/60)); touch.y = Math.max(-1, Math.min(1, -(e.clientY - touch.oy)/60)); });
+  const up = (e) => { if (e.pointerId === touch.id){ touch.id = null; touch.x = touch.y = 0; } };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+};
+E.axis = () => {
+  const th = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.y;
+  const st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) - touch.x;
+  return { th: Math.max(-1, Math.min(1, th)), st: Math.max(-1, Math.min(1, st)), brake: !!keys.Space };
+};
+
+/* ---------- bumps: rocks, roots and ruts the wheels can feel (E.addBump / E.rocks) ---------- */
+E.bumps = new Map();
+const bkey = (x, z) => (Math.floor(x/4) + 4096)*8192 + Math.floor(z/4) + 4096;
+E.addBump = (x, z, r, h) => { for (let a = Math.floor((x - r)/4); a <= Math.floor((x + r)/4); a++) for (let b = Math.floor((z - r)/4); b <= Math.floor((z + r)/4); b++){ const k = (a + 4096)*8192 + b + 4096; if (!E.bumps.has(k)) E.bumps.set(k, []); E.bumps.get(k).push([x, z, r, h]); } };
+E.bumpAt = (x, z, rough = 0) => {
+  let h = rough ? rough*(n3(x*1.9, 0, z*1.9)*.7 + n3(x*5.3, 3, z*5.3)*.3) : 0;
+  const l = E.bumps.get(bkey(x, z)); if (l) for (const [bx, bz, r, bh] of l){ const d = Math.hypot(x - bx, z - bz); if (d < r) h += bh*(Math.cos(d/r*Math.PI) + 1)/2; }
+  return h;
+};
+// soft rocks scattered naturally: clumps, random size, tilt and yaw; each one is a bump the wheels ride over
+E.rocks = function(pts, o = {}){
+  const R = rng(o.seed || 7), kinds = [0, 1, 2].map((i) => { const g = new THREE.Group(); const geo = blob(.5, 2, .28, 1.3, 31 + i*17 + (o.seed || 0)); geo.scale(1, .55 + i*.1, .85);
+    paintSmooth(geo, (q, n) => tone3(C(o.dark || "#6F6A62"), C(o.mid || "#9A948A"), C(o.light || "#C9C2B4"), n.y*.5 + .4, n3(q.x*4, q.y*4, q.z*4)*.15)); add(g, geo, softMat({ rough: .9 }), [0, .12, 0]); return { g, m: [] }; });
+  for (const p of pts){ const s = p.s ?? (.15 + R()*R()*.6), k = kinds[Math.floor(R()*3)];
+    k.m.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, E.height(p.x, p.z) - s*.12, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler((R() - .5)*.4, R()*6.28, (R() - .5)*.4)), new THREE.Vector3(s, s, s)));
+    if (o.bump !== false) E.addBump(p.x, p.z, s*.55, s*.42); }
+  for (const k of kinds) if (k.m.length) E.instance(E.bake(k.g), k.m, { cell: 60, far: o.far || 400 });
+};
+// natural scatter: Poisson-ish clumps (never rows). Returns [{x, z, s, yaw, k}] for k kinds.
+E.scatter = function({ n, seed = 1, area, ok = () => true, clump = .6, spread = 6, kinds = 1, minD = 1.2, s = [.7, 1.3] }){
+  const R = rng(seed), out = [], grid = new Map(), cell = minD, key = (x, z) => Math.floor(x/cell) + "," + Math.floor(z/cell);
+  const free = (x, z) => { const cx = Math.floor(x/cell), cz = Math.floor(z/cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++){ const l = grid.get((cx + a) + "," + (cz + b)); if (l) for (const q of l) if (Math.hypot(q.x - x, q.z - z) < minD) return false; } return true; };
+  let tries = 0, seedP = null;
+  while (out.length < n && tries++ < n*30){
+    let x, z;
+    if (seedP && R() < clump){ const a = R()*6.28, r = spread*Math.sqrt(R()); x = seedP.x + Math.cos(a)*r; z = seedP.z + Math.sin(a)*r; }
+    else { const p = area(R); x = p[0]; z = p[1]; seedP = { x, z }; }
+    if (!ok(x, z) || !free(x, z)) continue;
+    const q = { x, z, s: s[0] + (s[1] - s[0])*R()*R()*1.4, yaw: R()*6.28, k: Math.floor(R()*kinds) }; q.s = Math.min(q.s, s[1]);
+    out.push(q); const kk = key(x, z); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(q);
+  }
+  return out;
+};
+
+/* ---------- arcade vehicle (CLAUDE.md §4 feel targets, simplified) ---------- */
+E.vehicle = function(model, o = {}){
+  const v = { x: o.x || 0, z: o.z || 0, yaw: o.yaw || 0, speed: 0, y: 0, pitch: 0, roll: 0, steer: 0, model, max: o.max || 18, accel: o.accel || 9, steerRate: o.steerRate || 1.7, wb: o.wb || 2.4, tr: o.tr || 1.4, clamp: o.clamp, solid: o.solid };
+  E.scene.add(model); model.traverse((m) => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } });
+  const GH = o.ground || E.height, NOIN = { th: 0, st: 0, brake: true };
+  v.update = (dt) => {
+    const a = v.parked ? NOIN : E.axis(); v.steer += (a.st - v.steer)*(1 - Math.exp(-7*dt));
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const slope = (GH(v.x + fx*1.5, v.z + fz*1.5) - GH(v.x - fx*1.5, v.z - fz*1.5))/3;
+    if (a.brake) v.speed -= Math.sign(v.speed)*Math.min(Math.abs(v.speed), 26*dt);
+    else if (a.th > 0) v.speed += a.th*v.accel*(1 - Math.max(0, v.speed)/v.max)*dt;
+    else if (a.th < 0) v.speed += a.th*(v.speed > 0 ? 16 : 5)*dt;
+    else v.speed -= Math.sign(v.speed)*Math.min(Math.abs(v.speed), 3*dt);
+    v.speed -= slope*9.8*.45*dt; v.speed = Math.max(-7, Math.min(v.max, v.speed));
+    const grip = o.walk ? 1 : Math.min(1, Math.abs(v.speed)/4)*(1 - .35*Math.abs(v.speed)/v.max);
+    v.yaw += v.steer*v.steerRate*grip*dt*Math.sign(v.speed || 1);
+    let nx = v.x + fx*v.speed*dt, nz = v.z + fz*v.speed*dt;
+    if (v.solid && v.solid(nx, nz)){ v.speed *= -.2; nx = v.x; nz = v.z; }
+    if (v.clamp){ const c = v.clamp(nx, nz); nx = c[0]; nz = c[1]; }
+    v.x = nx; v.z = nz;
+    // ---- suspension: every wheel feels the ground (rocks, ruts, grain); the body follows on
+    //      critically damped springs (settles, never bounces), squats on throttle, dives on
+    //      brakes and leans out of turns. Wheels move up and down in their arches.
+    const ud = model.userData, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), rough = o.rough ?? (o.walk ? 0 : .014);
+    if (!v.cp){
+      v.cp = ud.wheels ? ud.wheels.map((w) => { w.y0 = w.pivot.position.y; return { lx: w.pivot.position.x, lz: w.pivot.position.z, w }; })
+        : [[1, -1], [-1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ lx: a*v.tr/2, lz: b*v.wb/2 }));
+      v.vy = 0; v.vp = 0; v.vr = 0; v.ps = v.speed; v.py = v.yaw;
+    }
+    let hF = 0, hB = 0, hL = 0, hR = 0, nF = 0, nB = 0, nL = 0, nR = 0, zF = 0, zB = 0, xL = 0, xR = 0, hm = 0;
+    for (const c of v.cp){
+      c.g = GH(v.x + c.lx*cy + c.lz*sy, v.z - c.lx*sy + c.lz*cy) + E.bumpAt(v.x + c.lx*cy + c.lz*sy, v.z - c.lx*sy + c.lz*cy, rough);
+      hm += c.g;
+      if (c.lz <= 0){ hF += c.g; nF++; zF += c.lz; } if (c.lz >= 0){ hB += c.g; nB++; zB += c.lz; }
+      if (c.lx >= 0){ hR += c.g; nR++; xR += c.lx; } if (c.lx <= 0){ hL += c.g; nL++; xL += c.lx; }
+    }
+    hm /= v.cp.length; hF /= nF || 1; hB /= nB || 1; hR /= nR || 1; hL /= nL || 1;
+    const L = Math.max(.3, zB/(nB || 1) - zF/(nF || 1)), T = Math.max(.2, xR/(nR || 1) - xL/(nL || 1));
+    const acc = dt > 0 ? (v.speed - v.ps)/dt : 0; let yr = v.yaw - v.py; while (yr > Math.PI) yr -= Math.PI*2; while (yr < -Math.PI) yr += Math.PI*2;
+    const lat = dt > 0 ? yr/dt*v.speed : 0; v.ps = v.speed; v.py = v.yaw;
+    const tY = hm, tP = Math.atan2(hF - hB, L) + (o.walk ? 0 : Math.max(-.035, Math.min(.035, acc*.0045))),
+      tR = (ud.lean || o.walk ? 0 : Math.atan2(hR - hL, T)) - (o.walk || ud.lean ? 0 : Math.max(-.055, Math.min(.055, lat*.011)));
+    const spring = (x, vx, t, K) => { vx += (K*(t - x) - 2*Math.sqrt(K)*vx)*dt; return [x + vx*dt, vx]; };
+    if (dt > 0 && !o.walk){ [v.y, v.vy] = spring(v.y, v.vy, tY, 120); [v.pitch, v.vp] = spring(v.pitch, v.vp, tP, 80); [v.roll, v.vr] = spring(v.roll, v.vr, tR, 80); }
+    else { const k = 1 - Math.exp(-12*dt); v.y += (tY - v.y)*k; v.pitch += (tP - v.pitch)*k; v.roll += (tR - v.roll)*k; }
+    const travel = o.travel || .1; v.y = Math.max(v.y, tY - travel*.8);   // never sink through a rock
+    const idle = !o.walk && !v.parked && Math.abs(v.speed) < .3 ? Math.sin((E.t || 0)*47)*.0012 : 0;   // engine idle shiver
+    model.position.set(v.x, v.y + idle, v.z);
+    model.rotation.set(0, 0, 0); model.rotateY(v.yaw); model.rotateX(v.pitch); model.rotateZ(v.roll);
+    // wheels: spin with distance, steer, and ride up and down over what's under them
+    for (const c of v.cp){ if (!c.w) continue; const w = c.w;
+      w.spin.rotation.x -= v.speed*dt/w.r; if (w.steer) w.pivot.rotation.y = v.steer*.45;
+      const off = c.g - (v.y + (-c.lz)*Math.sin(v.pitch) + c.lx*Math.sin(v.roll));
+      w.pivot.position.y = w.y0 + Math.max(-travel, Math.min(travel, off));
+    }
+    if (ud.lean){ v.lean = (v.lean || 0) + (v.steer*ud.lean*Math.min(1, Math.abs(v.speed)/8)*.32 - (v.lean || 0))*(1 - Math.exp(-5*dt)); model.rotateZ(v.lean); }
+  };
+  return v;
+};
+
+/* ---------- chase camera (CLAUDE.md §4 Camera) ---------- */
+const camS = { pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: 0, init: false, drag: 0, dragT: 0 };
+E.chase = function(v, dt, o = {}){
+  const sp = Math.abs(v.speed), dist = (o.dist || 8.6) + .11*sp, hgt = (o.height || 3.1) + .025*sp;
+  const ky = 1 - Math.exp(-2.6*dt); let dy = v.yaw - camS.yaw; while (dy > Math.PI) dy -= Math.PI*2; while (dy < -Math.PI) dy += Math.PI*2; camS.yaw += dy*ky;
+  camS.dragT -= dt; if (camS.dragT < 0) camS.drag *= Math.exp(-3*dt);
+  const yaw = camS.yaw + camS.drag;
+  const want = new THREE.Vector3(v.x + Math.sin(yaw)*dist, 0, v.z + Math.cos(yaw)*dist);
+  want.y = Math.max(v.y + hgt, E.height(want.x, want.z) + 1.7);
+  const lookW = new THREE.Vector3(v.x - Math.sin(v.yaw)*3, v.y + 1.4, v.z - Math.cos(v.yaw)*3);
+  if (!camS.init){ camS.pos.copy(want); camS.look.copy(lookW); camS.init = true; }
+  camS.pos.lerp(want, 1 - Math.exp(-5*dt)); camS.look.lerp(lookW, 1 - Math.exp(-7*dt));
+  E.cam.position.copy(camS.pos); E.cam.lookAt(camS.look);
+  E.cam.fov += (55 + 7*Math.min(1, sp/20) - E.cam.fov)*(1 - Math.exp(-2*dt)); E.cam.updateProjectionMatrix();
+};
+E.bindDrag = (el) => { let d = null; el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") d = e.clientX; }); addEventListener("pointermove", (e) => { if (d !== null){ camS.drag -= (e.clientX - d)*.006; d = e.clientX; camS.dragT = 1.6; } }); addEventListener("pointerup", () => d = null); };
+
+/* ---------- loop ---------- */
+E.start = function(){
+  let last = performance.now();
+  const loop = (now) => {
+    const dt = Math.min(.05, (now - last)/1000); last = now; E.t = (E.t || 0) + dt;
+    if (typeof SOFT !== "undefined") SOFT.time.value = E.t;
+    stepLight(dt);
+    for (const f of E.frameFns) f(dt, E.t);
+    // sun + shadow camera follow the focus point
+    const f = E.focus || new THREE.Vector3();
+    E.sun.position.copy(f).addScaledVector(E.sunDir, 200); E.sun.target.position.copy(f);
+    E.sky.position.copy(E.cam.position);
+    cullCells();
+    E.renderer.render(E.scene, E.cam);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+};
+
+/* ---------- particles: soft points (petals, leaves, snow, fireflies) ---------- */
+E.particles = function(n, col, size, area, opts = {}){
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(n*3), seed = new Float32Array(n), R = rng(opts.seed || 3);
+  for (let i = 0; i < n; i++){ pos[i*3] = (R() - .5)*area; pos[i*3 + 1] = R()*(opts.h || 30); pos[i*3 + 2] = (R() - .5)*area; seed[i] = R(); }
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
+  const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(opts.glow ? .25 : .55, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+  const m = new THREE.PointsMaterial({ color: new THREE.Color(col), size, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: opts.glow ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !opts.glow });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; E.scene.add(pts);
+  const fall = opts.fall ?? 1, drift = opts.drift ?? 1, h = opts.h || 30;
+  E.frameFns.push((dt, t) => {
+    const f = E.focus || new THREE.Vector3(), p = g.attributes.position;
+    for (let i = 0; i < n; i++){
+      let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); const s = seed[i];
+      Y -= fall*(.6 + s)*dt; X += Math.sin(t*.7 + s*20)*drift*dt; Z += Math.cos(t*.5 + s*13)*drift*.6*dt;
+      if (opts.hover) Y = (opts.hover + Math.sin(t*.8 + s*30)*1.2) + s*3;
+      if (Y < (opts.floor ? E.height(X, Z) : -5)) Y += h;
+      if (X - f.x > area/2) X -= area; if (X - f.x < -area/2) X += area; if (Z - f.z > area/2) Z -= area; if (Z - f.z < -area/2) Z += area;
+      if (opts.floor && Y > E.height(X, Z) + h) Y = E.height(X, Z) + s*h;
+      p.setXYZ(i, X, Y, Z);
+    }
+    p.needsUpdate = true;
+    if (opts.flicker) m.opacity = .7 + .3*Math.sin(t*3);
+  });
+  return pts;
+};
+
+/* ---------- HUD ---------- */
+E.hud = function(o){
+  const d = document.createElement("div"); d.className = "hud";
+  d.innerHTML = `<div class="ttl"><b>${o.title}</b><span>${o.line}</span></div><div class="keys">${o.keys}</div><div class="btns">${(o.buttons || []).map((b, i) => `<button data-i="${i}">${b[0]}</button>`).join("")}</div>`;
+  document.body.appendChild(d);
+  d.querySelectorAll("button").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); o.buttons[+b.dataset.i][1](b); b.blur(); }));
+  E.msg = (t) => { let m = document.querySelector(".msg"); if (!m){ m = document.createElement("div"); m.className = "msg"; document.body.appendChild(m); } m.textContent = t; m.classList.add("on"); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove("on"), 4200); };
+  let hid = 0; addEventListener("keydown", (e) => { if (e.code === "KeyH"){ hid ^= 1; d.style.opacity = hid ? 0 : 1; } });
+  return d;
+};
+E.css = `html,body{margin:0;height:100%;overflow:hidden;background:#1a1a22;font-family:"Jost","Avenir Next","Segoe UI",system-ui,sans-serif;color:#F4EFE5}
+#app{position:fixed;inset:0;touch-action:none}
+.hud{position:fixed;inset:0;pointer-events:none;transition:opacity .6s}
+.hud .ttl{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));display:grid;gap:4px;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.hud .ttl b{font:400 30px/1 "Marcellus",Georgia,serif;letter-spacing:.02em}
+.hud .ttl span{font-weight:300;font-size:15px;opacity:.86;max-width:46ch}
+.hud .keys{position:absolute;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));font-size:13px;font-weight:300;opacity:.75;text-align:right;line-height:1.7;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.hud .btns{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
+.hud button{font:300 14px "Jost",system-ui,sans-serif;color:#F4EFE5;background:rgba(16,22,28,.42);border:0;padding:7px 12px;border-radius:3px;cursor:pointer;backdrop-filter:blur(4px)}
+.hud button:hover{background:rgba(16,22,28,.62)}
+.msg{position:fixed;left:50%;top:18%;transform:translate(-50%,6px);font:400 22px "Marcellus",Georgia,serif;color:#F4EFE5;opacity:0;transition:opacity 1.2s cubic-bezier(.45,0,.2,1),transform 1.2s cubic-bezier(.45,0,.2,1);text-shadow:0 1px 10px rgba(0,0,0,.45);pointer-events:none;text-align:center;width:min(90vw,640px)}
+.msg.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:640px){.hud .keys{display:none}.hud .ttl b{font-size:24px}}`;
+})();
+
+</script>
+<script>
+/* DEMO · Lantern Matsuri (J26 concept): a summer festival you walk, cycle or drive through.
+   Stall street, crowds, fairy lights, a bon-odori drum tower, a hill temple with a stage you can walk
+   all the way round, a lantern trail round a pond, fireworks over the river, and an ORIGINAL cast. */
+(function(){
+SOFT.crownDetail = 1;
+const sm = (a, b, t) => { t = Math.max(0, Math.min(1, (t - a)/(b - a))); return t*t*(3 - 2*t); };
+const fbm = (x, z) => n3(x*.008, 0, z*.008)*.6 + n3(x*.022, 1, z*.022)*.3 + n3(x*.07, 2, z*.07)*.1;
+const HX = 20, HZ = -150, TOP = 26, PX = -120, PZ = -120, PLX = 140, RIVER = 62;
+function terrainH(x, z){
+  let h = 1 + fbm(x, z)*.6*sm(20, 60, Math.abs(z)) + fbm(x*.5, z*.5)*8*sm(90, 200, Math.hypot(x - HX, z - HZ))*sm(40, -40, z);
+  const dh = Math.hypot(x - HX, z - HZ); h += (TOP - 1)*sm(80, 16, dh);
+  h -= sm(RIVER - 6, RIVER + 12, z)*3.6;
+  const dp = Math.hypot(x - PX, z - PZ); h -= sm(28, 20, dp)*2.6;
+  return h;
+}
+const bridgeY = (x) => 1.2 + 1.5*Math.cos(Math.min(1, Math.abs(x - PX)/26)*Math.PI/2);
+function walkH(x, z){ let h = terrainH(x, z); if (Math.abs(z - PZ) < 1.7 && Math.abs(x - PX) < 27) h = Math.max(h, bridgeY(x)); return h; }
+const G = { grass: C("#5E7A45"), grassL: C("#86A35A"), earth: C("#A8957A"), stone: C("#B4AA98"), sand: C("#CDBD98") };
+function ground(x, z, h, ny){
+  let c = mixC(G.grass, G.grassL, fbm(x*2, z*2)*.5 + .5);
+  c = mixC(c, G.earth, sm(9, 7, Math.abs(z))*sm(205, 190, Math.abs(x + 45)));            // stall street
+  c = mixC(c, G.earth, sm(36, 32, Math.hypot(x - PLX, z)));                               // plaza
+  c = mixC(c, G.stone, sm(3, 2, Math.abs(x - HX))*sm(-8, -14, z)*sm(-136, -130, z));      // approach + steps
+  c = mixC(c, G.earth, sm(3.5, 2.2, Math.abs(Math.hypot(x - PX, z - PZ) - 44)));          // park trail
+  c = mixC(c, G.sand, sm(RIVER - 8, RIVER, z));
+  c = mixC(c, C("#7E776C"), sm(.8, .62, ny));
+  return c;
+}
+const host = document.getElementById("app");
+ENG.init({ host, size: 900, seg: 280, height: terrainH, ground, fog: .0026, light: "blue" });
+const S = ENG.scene, R = rng(26), solids = [];
+const water = (y, w, d, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({ color: C("#3E5F7A"), roughness: .12, metalness: .35, transparent: true, opacity: .9 })); m.position.set(x, y, z); S.add(m); return m; };
+const river = water(-1.2, 3000, 600, 0, RIVER + 300), pond = water(-.6, 60, 60, PX, PZ);
+ENG.onLight = (c) => { for (const w of [river, pond]) w.material.color.copy(c.hor).lerp(C("#22384E"), .6); };
+
+// ---------- the stall street ----------
+const TYPES = Object.keys(STALLS), stallMats = {}; TYPES.forEach((t) => stallMats[t] = []);
+let k = 0; for (let x = -175; x <= 75; x += 6.6){ for (const side of [-1, 1]){ if (side < 0 && Math.abs(x - HX) < 9) continue; const t = TYPES[(k++ * 5) % TYPES.length]; stallMats[t].push(ENG.place(x, side*9.5, side < 0 ? Math.PI : 0, 1, walkH(x, side*9.5))); solids.push([x, side*9.5 + (t === "kingyo" || t === "wanage" ? -side*1 : 0), t === "kingyo" ? 2 : 1.6]); } }
+for (const t of TYPES) if (stallMats[t].length) ENG.instance(ENG.bake(buildStall(t)), stallMats[t], { cell: 60 });
+
+// ---------- fairy lights (instanced bulbs, one draw call per colour) + lantern strings ----------
+const BULB = ["#FFD9A0", "#FFB9A0", "#C9E3FF", "#F7C6D3", "#FFF1C9"], bulbs = BULB.map(() => []), wires = [];
+const line = (a, b, sag, every) => { const f = fairyLine(a, b, sag, every); wires.push(f.wire); f.bulbs.forEach((p, i) => bulbs[(i + wires.length) % BULB.length].push(p)); };
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+for (let x = -175; x <= 75; x += 8){ line(V(x, 5, -7), V(x + 8, 5, 7), .7, .5); line(V(x, 5, 7), V(x + 8, 5, -7), .7, .5); }
+for (let i = 0; i < 16; i++){ const a = i/16*Math.PI*2; line(V(PLX, 6.6, 0), V(PLX + Math.cos(a)*30, 4, Math.sin(a)*30), 1.2, .55); }
+for (let i = 0; i < 40; i++){ const a0 = i/40*Math.PI*2, a1 = (i + 1)/40*Math.PI*2, r = 46.5; line(V(PX + Math.cos(a0)*r, terrainH(PX + Math.cos(a0)*r, PZ + Math.sin(a0)*r) + 2.6, PZ + Math.sin(a0)*r), V(PX + Math.cos(a1)*r, terrainH(PX + Math.cos(a1)*r, PZ + Math.sin(a1)*r) + 2.6, PZ + Math.sin(a1)*r), .4, .5); }
+for (let z = -20; z > -134; z -= 8) for (const s of [-1, 1]) line(V(HX + s*3.2, terrainH(HX, z) + 2.4, z), V(HX + s*3.2, terrainH(HX, z - 8) + 2.4, z - 8), .3, .45);
+const wireM = softSolid("#2E2724"); for (const w of wires) S.add(new THREE.Mesh(w, wireM));
+const bulbGeo = new THREE.SphereGeometry(.06, 6, 4), bulbMeshes = [];
+BULB.forEach((hex, i) => { const im = new THREE.InstancedMesh(bulbGeo, glow(hex, 2.2), bulbs[i].length); bulbs[i].forEach((p, j) => im.setMatrixAt(j, new THREE.Matrix4().makeTranslation(p.x, p.y, p.z))); im.frustumCulled = false; S.add(im); bulbMeshes.push(im); });
+const nBulbs = bulbs.reduce((a, b) => a + b.length, 0);
+// posts for the zigzag lights
+const postM = softSolid("#5E412E"); const posts = []; for (let x = -175; x <= 83; x += 8) for (const s of [-1, 1]) posts.push(ENG.place(x, s*7, 0, 1, walkH(x, s*7)));
+const postG = new THREE.Group(); add(postG, new THREE.CylinderGeometry(.07, .09, 5.2, 7), postM, [0, 2.6, 0]); ENG.instance(ENG.bake(postG), posts, { shadow: false });
+
+// ---------- plaza: yagura + bon-odori ring ----------
+const yag = buildYagura(); ENG.add(yag, PLX, 0, 0, walkH(PLX, 0)); solids.push([PLX, 0, 3.4]);
+for (let i = 0; i < 16; i++){ const a = i/16*Math.PI*2; const p = new THREE.Group(); add(p, rcyl(.06, .08, 4.4, .02, 6), postM, [0, 2.2, 0]); ENG.add(p, PLX + Math.cos(a)*30, Math.sin(a)*30, 0); }
+
+// ---------- temple hill: torii, steps, lanterns, the temple with its stage ----------
+const tor = buildTorii(6, 6.4); ENG.add(tor, HX, -18, 0, walkH(HX, -18));
+const stepPos = []; for (let z = -70; z > -134; z -= .9){ const y = terrainH(HX, z); stepPos.push(new THREE.Matrix4().compose(V(HX, y - .12, z), new THREE.Quaternion(), V(1, 1, 1))); }
+const stepG = new THREE.Group(); add(stepG, rbox(4.6, .36, 1.0, .05, 1), softSolid("#A7A194", { rough: .95 })); ENG.instance(ENG.bake(stepG), stepPos, { cell: 40 });
+for (let z = -26; z > -134; z -= 14) for (const s of [-1, 1]){ const t = buildToro(); ENG.add(t, HX + s*4.2, z, 0, terrainH(HX + s*4.2, z)); }
+const temple = buildTemple(15, 7); temple.position.set(HX, TOP - .62, HZ); temple.rotation.y = Math.PI; S.add(temple); temple.traverse((o) => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+// forest on the hill (not on the steps or the top)
+const sug = [], mom = []; for (let i = 0; i < 1600 && sug.length < 170; i++){ const a = R()*6.28, r = 27 + R()*65, x = HX + Math.cos(a)*r, z = HZ + Math.sin(a)*r; if (Math.abs(x - HX) < 11 && z > HZ) continue; (R() < .3 ? mom : sug).push(ENG.place(x, z, R()*6, .7 + R()*.4)); }
+ENG.instance(ENG.bake(buildSugi(2)), sug, { far: 300 }); ENG.instance(ENG.bake(buildMomiji(3, 4.5, "summer")), mom, { far: 300 });
+
+// ---------- park trail: pond, arched bridge, bamboo, floating lanterns, fireflies ----------
+const br = new THREE.Group(), red = softSolid("#C8463C"); const deck = []; for (let x = -26; x <= 26; x += 1.3){ deck.push(add(br, rbox(1.36, .14, 3.2, .04, 1), softSolid("#9A7452"), [x, bridgeY(PX + x) - .07, 0])); }
+for (const s of [-1, 1]){ const pts = []; for (let x = -26; x <= 26; x += 2) pts.push(V(x, bridgeY(PX + x) + .9, s*1.6)); add(br, tube(new THREE.CatmullRomCurve3(pts), .06, 40, 6), red); for (let x = -26; x <= 26; x += 4) add(br, rcyl(.06, .06, .9, .02, 6), red, [x, bridgeY(PX + x) + .45, s*1.6]); }
+br.position.set(PX, 0, PZ); S.add(br);
+const bam = []; for (let i = 0; i < 90; i++){ const a = R()*6.28, r = 50 + R()*22, x = PX + Math.cos(a)*r, z = PZ + Math.sin(a)*r; bam.push(ENG.place(x, z, R()*6, .8 + R()*.3)); } ENG.instance(ENG.bake(buildBamboo(5, 7)), bam, { far: 300 });
+const floaters = []; for (let i = 0; i < 26; i++){ const g = new THREE.Group(); add(g, rbox(.32, .3, .32, .05, 1), glow(["#FFD9A0", "#FFB9A0", "#F7C6D3"][i % 3], 1.4), [0, .15, 0]); add(g, rbox(.42, .06, .42, .02, 1), softSolid("#7A5A3E"), [0, 0, 0]); g.position.set(PX + (R() - .5)*36, -.55, PZ + (R() - .5)*36); S.add(g); floaters.push({ g, ph: R()*6 }); }
+ENG.particles(220, "#E8F59A", .5, 90, { seed: 3, fall: 0, drift: .5, h: 4, hover: .8, glow: true });
+
+// ---------- the river: mats, sitters, lantern release ----------
+for (let i = 0; i < 14; i++){ const x = -150 + i*22 + R()*6, z = RIVER - 10; add(S, rbox(2.2, .03, 1.6, .01, 1), softSolid(["#5C86B8", "#C9584A", "#E8C26A"][i % 3]), [x, terrainH(x, z) + .03, z]); }
+
+// ---------- crowd (instanced: 8 palettes, adults + kids), bob + walk along lanes, part round you ----------
+const people = [];
+const crowdBaked = FEST.yukata.map((y, i) => ENG.bake(buildPerson({ seed: i + 11, yukata: y, prop: ["fan", "goldfish", "apple", null][i % 4], lod: true })));
+const crowdIM = crowdBaked.map((b) => { const list = []; for (const { mat, geo } of b){ const im = new THREE.InstancedMesh(geo, mat, 40); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; S.add(im); list.push(im); } return list; });
+const counts = crowdIM.map(() => 0);
+function addPerson(o){ const pal = o.pal ?? Math.floor(R()*8); if (counts[pal] >= 40) return; o.slot = counts[pal]++; o.pal = pal; o.off = 0; o.ph = R()*6; people.push(o); }
+for (let i = 0; i < 200; i++) addPerson({ kind: "walk", x: -175 + R()*250, lane: (R() - .5)*9, dir: R() < .5 ? 1 : -1, sp: .8 + R()*.6, kid: R() < .25 });
+for (let i = 0; i < 26; i++) addPerson({ kind: "dance", a: i/26*Math.PI*2, r: 11 + (i % 2)*1.6, kid: i % 7 === 0 });
+for (let i = 0; i < 24; i++) addPerson({ kind: "sit", x: -150 + R()*300, z: RIVER - 10 + (R() - .5)*1.4, kid: R() < .3 });
+for (let i = 0; i < 20; i++) addPerson({ kind: "trail", a: R()*6.28, sp: (.02 + R()*.02)*(R() < .5 ? 1 : -1), kid: R() < .2 });
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), P3 = V(0, 0, 0), SC = V(1, 1, 1);
+function updateCrowd(dt, t, me){
+  for (const p of people){
+    let x, z, yaw, bob = 0;
+    if (p.kind === "walk"){ p.x += p.dir*p.sp*dt; if (p.x > 80) p.x = -175; if (p.x < -175) p.x = 80; x = p.x; z = p.lane; yaw = p.dir > 0 ? -Math.PI/2 : Math.PI/2; bob = Math.abs(Math.sin(t*5*p.sp + p.ph))*.04; }
+    else if (p.kind === "dance"){ p.a += dt*.12; x = PLX + Math.cos(p.a)*p.r; z = Math.sin(p.a)*p.r; yaw = -p.a + Math.sin(t*2 + p.a*3)*.6; bob = Math.abs(Math.sin(t*3.2 + p.a))*.08; }
+    else if (p.kind === "trail"){ p.a += p.sp*dt; x = PX + Math.cos(p.a)*44; z = PZ + Math.sin(p.a)*44; yaw = -p.a + (p.sp > 0 ? Math.PI : 0); bob = Math.abs(Math.sin(t*4 + p.ph))*.03; }
+    else { x = p.x; z = p.z; yaw = Math.PI; bob = -.55; }
+    // make room: ease sideways away from the player
+    const dx = x - me.x, dz = z + p.off - me.z, d = Math.hypot(dx, dz), want = d < 2.6 && p.kind !== "sit" ? Math.sign(dz || 1)*(2.6 - d) + p.off*.0 : 0;
+    p.off += ((d < 2.6 ? p.off + want*.6 : 0) - p.off)*(1 - Math.exp(-3*dt)); z += p.off;
+    const s = p.kid ? .62 : 1; Q.setFromAxisAngle(UP, yaw); P3.set(x, walkH(x, z) + bob, z); SC.set(s, p.kind === "sit" ? s*.7 : s, s);
+    M4.compose(P3, Q, SC); for (const im of crowdIM[p.pal]) im.setMatrixAt(p.slot, M4);
+  }
+  crowdIM.forEach((list, i) => list.forEach((im) => { im.count = counts[i]; im.instanceMatrix.needsUpdate = true; }));
+}
+
+// ---------- the ORIGINAL cast ----------
+const cast = [];
+const meet = (id, name, line, model, x, z, rot, y, color) => { ENG.add(model, x, z, rot, y ?? walkH(x, z)); cast.push({ id, name, line, model, x, z, color, met: false }); };
+meet("pon", "Pon", "“A bubble fan! It makes bubbles. That is all it does. Isn’t it wonderful?”", buildPon(), -101, 4.5, Math.PI*.8, undefined, "#9CCFBF");
+meet("kenta", "Kenta", "“I’m not lost. Mum is lost. Have you seen her? She has a fan.”", buildKenta(), PLX + 15, 3, -Math.PI/2, undefined, "#7FB069");
+const fam = new THREE.Group(); const yui = buildYui(); yui.position.set(-1, 0, 0); fam.add(yui); const taro = buildTaro(); taro.position.set(.9, 0, .3); fam.add(taro); const dai = buildDaifuku(); dai.position.set(0, 0, -1.2); fam.add(dai);
+meet("hoshino", "The Hoshino family", "“Have you seen a small dinosaur? About this tall? Answers to Kenta?”", fam, -44, 4.8, Math.PI, undefined, "#3E6E8C");
+const troupe = new THREE.Group(); ["raiden", "sora", "kage"].forEach((w, i) => { const n = buildNinja(w); n.position.set((i - 1)*1.3, 0, 0); troupe.add(n); });
+meet("kaze", "The Kaze Troupe", "“Five of us are hiding round the festival. Well. Three. Find us at the fireworks!”", troupe, 2.5, -9.4, 0, walkH(2.5, -9.4) + 2.25, "#33406E");
+const gen = buildPerson({ seed: 4, yukata: ["#7E786D", "#3A3532"], hair: "#C9C5BA", noBow: true }); add(gen, rbox(.42, .06, .42, .02, 1), softSolid("#5E412E"), [0, .45, .25]);
+meet("gen", "Grandpa Gen", "“Sit a while. From up here the fireworks look like they’re for you alone.”", gen, HX + 3.4, -131, Math.PI, undefined, "#7E786D");
+
+// ---------- you: on foot, the bicycle, the Hako ----------
+const me = buildPerson({ seed: 1, yukata: ["#F3EEE2", "#C8463C"] });
+const walker = ENG.vehicle(me, { x: -222, z: 6, yaw: -Math.PI/2, max: 1.6, accel: 5, steerRate: 2.6, wb: .3, tr: .3, walk: true, ground: walkH,
+  solid: (x, z) => blocked(x, z, .45) });
+walker.y = walkH(walker.x, walker.z);
+const bike = ENG.vehicle(buildMamachari(), Object.assign({}, buildMamachari().userData.feel, { x: -228, z: 10, yaw: -Math.PI/2, ground: walkH, solid: (x, z) => blocked(x, z, .5) || onStairs(x, z) }));
+const car = ENG.vehicle(buildHako(), { x: -238, z: -6, yaw: -Math.PI/2, max: 16, accel: 9, steerRate: 1.9, wb: 2.05, tr: 1.32, ground: walkH, solid: (x, z) => blocked(x, z, 1.4) || onStairs(x, z) || Math.hypot(x - HX, z - HZ) < 75 });
+for (const v of [bike, car]){ v.parked = true; v.y = walkH(v.x, v.z); v.update(0); }
+const rack = new THREE.Group(); add(rack, rbox(3, .5, .1, .04, 1), softSolid("#7A7A78", { rough: .4, metal: .5 }), [0, .3, 0]); ENG.add(rack, -228, 11.2, 0);
+function onStairs(x, z){ return Math.abs(x - HX) < 3 && z < -60 && z > -136; }
+function blocked(x, z, r){
+  if (solids.some(([sx, sz, sr]) => (x - sx)**2 + (z - sz)**2 < (sr + r)**2)) return true;
+  const dh = Math.hypot(x - HX, z - HZ);
+  if (dh < 17.2 && dh > 14.6 && !(Math.abs(x - HX) < 2.4 && z > HZ)) return true;        // stage railing (gap at the steps)
+  const lx = x - HX, lz = z - HZ; if (Math.abs(lx) < 5.6 && Math.abs(lz) < 5.2) return true; // the hall
+  if (z > RIVER + 2) return true;
+  return false;
+}
+let mode = "walk", active = walker;
+const MODES = { walk: walker, bike, car };
+function setMode(m){ const prev = active; active = MODES[m]; mode = m;
+  if (m === "walk"){ walker.x = prev.x + Math.cos(prev.yaw)*1.4; walker.z = prev.z - Math.sin(prev.yaw)*1.4; walker.yaw = prev.yaw; walker.y = walkH(walker.x, walker.z); me.visible = true; prev.parked = true; walker.parked = false; }
+  else { me.visible = false; walker.parked = true; active.parked = false; }
+  ui.querySelectorAll(".mode span").forEach((s) => s.classList.toggle("on", s.dataset.m === m)); ENG.msg({ walk: "On foot", bike: "On the bicycle", car: "In the Hako" }[m]); if (m === "bike") stamp("bike"); }
+
+// ---------- fireworks over the river ----------
+const FW = []; const fwGeo = (n) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n*3), 3)); return g; };
+const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "#fff"); gr.addColorStop(.3, "rgba(255,255,255,.8)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+for (let i = 0; i < 7; i++){ const n = 220, g = fwGeo(n), dirs = []; for (let j = 0; j < n; j++){ const u = R()*2 - 1, a = R()*6.28, s = Math.sqrt(1 - u*u); dirs.push(V(s*Math.cos(a), u, s*Math.sin(a)).multiplyScalar(.85 + R()*.3)); }
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, map: dotTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: C("#FFD9A0") })); pts.frustumCulled = false; pts.visible = false; S.add(pts); FW.push({ pts, dirs, t: 99, c: V() }); }
+const FWC = ["#FFC27A", "#F7A6C8", "#9FD3FF", "#C9F59A", "#FFF1C9", "#E88CFF"];
+let fwNext = 25, show = 0, flash = 0;
+function burst(){ const f = FW.find((q) => q.t > 3.4); if (!f) return; f.t = 0; f.c.set(-120 + R()*300, 70 + R()*55, RIVER + 150 + R()*80); f.pts.material.color.set(FWC[Math.floor(R()*FWC.length)]); f.pts.visible = true; flash = 1; boom(); }
+
+// ---------- sound (optional): taiko + fireworks ----------
+let ac = null, soundOn = false, taikoT = 0;
+const thump = (f = 80, g0 = .25, dur = .5) => { if (!ac || !soundOn) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = "sine"; o.frequency.setValueAtTime(f*1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + .08); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(ac.destination); o.start(); o.stop(t + dur); };
+const boom = () => thump(48, .35, 1.6);
+
+// ---------- UI: mode chip, stamp rally card, cast card, prompt ----------
+const css = document.createElement("style"); css.textContent = `
+.fui{position:fixed;inset:0;pointer-events:none;font-family:"Jost",system-ui,sans-serif;color:#F6F1E7}
+.gl{background:rgba(22,26,30,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:14px}
+.mode{position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:4px;padding:5px;font-size:13px}
+.mode span{padding:5px 11px;border-radius:10px;opacity:.65}.mode span.on{background:rgba(246,241,231,.88);color:#2B2622;opacity:1}
+.rally{position:absolute;left:18px;top:calc(14px + env(safe-area-inset-top));padding:10px 13px;width:min(262px,58vw);background:linear-gradient(180deg,#B98A5E,#9A6B45);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);color:#FBF3E4}
+.rally b{font:400 15px "Marcellus",serif;display:block;margin-bottom:6px}
+.rally .g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.rally i{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;border:1.5px dashed rgba(251,243,228,.6);font-style:normal;font-size:9.5px;text-align:center;line-height:1.05;transition:background .8s,color .8s}
+.rally i.on{background:#C8463C;border:1.5px solid #E86B4E;color:#FBF3E4;box-shadow:0 0 0 3px rgba(200,70,60,.25)}
+.castc{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,10px);display:flex;gap:14px;align-items:center;padding:12px 18px 12px 12px;max-width:min(520px,90vw);opacity:0;transition:opacity .8s cubic-bezier(.45,0,.2,1),transform .8s cubic-bezier(.45,0,.2,1);background:#F3EDE0;color:#2B2622;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.castc.on{opacity:1;transform:translate(-50%,0)}
+.castc .pt{flex:0 0 56px;height:56px;border-radius:50%;border:3px solid #F6F1E7;box-shadow:0 0 0 1px rgba(43,38,34,.15)}
+.castc b{font:400 18px "Marcellus",serif;display:block}.castc span{font-size:14.5px;line-height:1.4}
+.prompt2{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom));transform:translateX(-50%);font-weight:300;font-size:15px;opacity:0;transition:opacity .5s;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.prompt2.on{opacity:.9}
+.fwc{position:absolute;right:18px;top:calc(62px + env(safe-area-inset-top));padding:6px 12px;font-size:13px}
+@media (max-width:640px){.rally{transform:scale(.82);transform-origin:top left}.mode{top:auto;bottom:calc(150px + env(safe-area-inset-bottom))}.castc span{font-size:13px}}
+`; document.head.appendChild(css);
+const RALLY = [["pon", "Pon"], ["kenta", "Kenta"], ["hoshino", "Hoshi­no"], ["kaze", "Kaze"], ["gen", "Gen"], ["stage", "Stage"], ["bridge", "Bridge"], ["dance", "Dance"], ["bike", "Bike"], ["fire", "Fire­works"]];
+const ui = document.createElement("div"); ui.className = "fui";
+ui.innerHTML = `<div class="rally"><b>Festival stamp card</b><div class="g">${RALLY.map(([id, l]) => `<i data-s="${id}">${l}</i>`).join("")}</div></div>
+<div class="mode gl"><span data-m="walk" class="on">On foot</span><span data-m="bike">Bicycle</span><span data-m="car">Hako</span></div>
+<div class="fwc gl">Fireworks soon</div>
+<div class="castc"><div class="pt"></div><div><b></b><span></span></div></div><div class="prompt2"></div>`;
+document.body.appendChild(ui);
+const stamped = new Set(); function stamp(id){ if (stamped.has(id)) return; stamped.add(id); const el = ui.querySelector(`[data-s="${id}"]`); if (el) el.classList.add("on"); if (stamped.size === RALLY.length) ENG.msg("Stamp card full. The paper fan is yours."); }
+let castT = 0; const castEl = ui.querySelector(".castc");
+function showCast(c){ castEl.querySelector(".pt").style.background = `radial-gradient(circle at 40% 35%, #fff8, transparent 60%), ${c.color}`; castEl.querySelector("b").textContent = c.name; castEl.querySelector("span").textContent = c.line; castEl.classList.add("on"); castT = 6; }
+const promptEl = ui.querySelector(".prompt2"), fwcEl = ui.querySelector(".fwc");
+
+// ---------- loop ----------
+let phase = 0, wasF = false, lap = 0, lastA = null;
+ENG.focus = new THREE.Vector3();
+ENG.frameFns.push((dt, t) => {
+  const keys = ENG.keys;
+  walker.max = keys.ShiftLeft || keys.ShiftRight ? 3.4 : 1.6;
+  if (mode === "car"){ const inZone = car.x > -200 && Math.abs(car.z) < 50; car.max += ((inZone ? 4 : 16) - car.max)*(1 - Math.exp(-2*dt)); }
+  for (const v of [walker, bike, car]) if (v === active || Math.abs(v.speed) > .05) v.update(dt);
+  if (mode === "walk"){ phase += Math.abs(walker.speed)*dt*4.2; animPerson(me, phase, Math.abs(walker.speed)); }
+  ENG.focus.set(active.x, active.y, active.z);
+  ENG.chase(active, dt, mode === "walk" ? { dist: 4.4, height: 1.9 } : mode === "bike" ? { dist: 5, height: 2.1 } : { dist: 7.5, height: 2.6 });
+  // F: get on / off
+  const nearV = mode === "walk" ? [["bike", bike], ["car", car]].find(([, v]) => Math.hypot(v.x - walker.x, v.z - walker.z) < 3) : null;
+  if (keys.KeyF && !wasF){ if (mode !== "walk" && Math.abs(active.speed) < 1.5) setMode("walk"); else if (nearV) setMode(nearV[0]); } wasF = !!keys.KeyF;
+  let prompt = nearV ? (nearV[0] === "bike" ? "F · ride the bicycle" : "F · drive the Hako") : mode !== "walk" && Math.abs(active.speed) < 1.5 ? "F · get off and walk" : "";
+  if (mode === "bike" && Math.hypot(bike.x - HX, bike.z + 60) < 6) prompt = "Leave the bicycle here and take the steps (F)";
+  promptEl.textContent = prompt; promptEl.classList.toggle("on", !!prompt);
+  // cast encounters
+  for (const c of cast){ const d = Math.hypot(active.x - c.x, active.z - c.z); if (d < 5.5 && !c.met){ c.met = true; showCast(c); stamp(c.id); } }
+  castT -= dt; if (castT <= 0) castEl.classList.remove("on");
+  // places
+  const dh = Math.hypot(active.x - HX, active.z - HZ); if (dh < 15 && mode === "walk"){ const a = Math.atan2(active.z - HZ, active.x - HX); if (lastA !== null){ let da = a - lastA; if (da > Math.PI) da -= Math.PI*2; if (da < -Math.PI) da += Math.PI*2; lap += da; } lastA = a; if (Math.abs(lap) > Math.PI*1.9){ stamp("stage"); if (!stamped.has("stageMsg")){ stamped.add("stageMsg"); ENG.msg("All the way round the top. The whole festival glows below."); } } } else lastA = null;
+  if (Math.abs(active.z - PZ) < 1.7 && Math.abs(active.x - PX) < 4) stamp("bridge");
+  if (Math.hypot(active.x - PLX, active.z) < 14) stamp("dance");
+  // life
+  updateCrowd(dt, t, active);
+  cast[1].model.position.y = walkH(cast[1].x, cast[1].z) + Math.abs(Math.sin(t*4))*.18; cast[1].model.rotation.y = -Math.PI/2 + Math.sin(t*2)*.6; // Kenta dances badly
+  cast[0].model.rotation.z = Math.sin(t*1.6)*.06; troupe.children.forEach((n, i) => n.position.y = Math.abs(Math.sin(t*2.2 + i))*.25);
+  yag.userData.drum.rotation.x = Math.PI/2 + Math.sin(t*12)*.01; taikoT -= dt; if (taikoT <= 0 && Math.hypot(active.x - PLX, active.z) < 90){ thump(70, .18*(1 - Math.hypot(active.x - PLX, active.z)/90)); taikoT = (Math.floor(t*2) % 4 === 3) ? .25 : .5; }
+  for (const f of floaters){ f.g.position.x += Math.sin(t*.1 + f.ph)*.01; f.g.position.z += Math.cos(t*.08 + f.ph)*.01; f.g.position.y = -.55 + Math.sin(t*1.2 + f.ph)*.03; }
+  bulbMeshes.forEach((im, i) => { im.material.emissiveIntensity = 1.8 + Math.sin(t*2 + i*1.3)*.35; });
+  // fireworks
+  fwNext -= dt; fwcEl.textContent = show > 0 ? "Fireworks!" : `Fireworks in ${Math.max(0, Math.ceil(fwNext))} s`;
+  if (fwNext <= 0 && show <= 0){ show = 22; ENG.msg("The first rocket goes up over the river."); }
+  if (show > 0){ show -= dt; if (R() < dt*1.6) burst(); if (Math.hypot(active.x - HX, active.z - HZ) < 17 || active.z > RIVER - 16) stamp("fire"); if (show <= 0) fwNext = 45; }
+  for (const f of FW){ if (f.t > 3.4){ f.pts.visible = false; continue; } f.t += dt; const p = f.pts.geometry.attributes.position, T = f.t, sp = 26*(1 - Math.exp(-T*2.2))/2.2;
+    f.dirs.forEach((d, j) => p.setXYZ(j, f.c.x + d.x*sp*1.6, f.c.y + d.y*sp*1.6 - 2.2*T*T, f.c.z + d.z*sp*1.6)); p.needsUpdate = true; f.pts.material.opacity = Math.max(0, 1 - T/3.2); }
+  flash = Math.max(0, flash - dt*2); ENG.hemi.intensity += flash*.25;
+});
+ENG.hud({ title: "Lantern Matsuri", line: "J26 concept. A summer festival you can walk, cycle or drive through. Find the cast, fill the stamp card, walk round the temple stage, watch the fireworks.",
+  keys: "W A S D · move &nbsp; Shift · jog<br>F · get on / off the bike or car<br>Space · brake &nbsp; drag · look &nbsp; H · hide",
+  buttons: [["Fireworks now", () => { fwNext = 0; show = 0; }], ["Time of day", () => { ENG.cycleLight(); ENG.msg({ morning: "Morning", golden: "Golden hour", sunset: "Sunset", blue: "Blue hour", night: "Night" }[ENG.light]); }],
+    ["Sound off", (b) => { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); soundOn = !soundOn; ac.resume(); b.textContent = soundOn ? "Sound on" : "Sound off"; }]] });
+ENG.bindTouch(host); ENG.bindDrag(host);
+window.DEMO = { walker, bike, car, setMode, walkH, fire: () => { fwNext = 0; show = 0; } };
+setTimeout(() => ENG.msg(`Walk in. ${nBulbs.toLocaleString()} fairy lights, 60-odd stalls, and somewhere a small dinosaur.`), 900);
+ENG.start();
+})();
+
+</script>

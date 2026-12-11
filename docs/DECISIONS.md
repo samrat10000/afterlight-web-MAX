@@ -8,7 +8,8 @@
 - Keep the town's name off screen.
 - UI kit / model lab comes before the city; the city is a separate build.
 - "Similar or better" than the Hinterland/Konoha work: no downgrades.
-- Original characters only. No Naruto/Konoha names, characters or designs in this repo.
+- AFTERLIGHT uses original characters only. Konoha (Naruto names and designs) sits in `reference/hinterland/` as
+  Sam's earlier work and code reference; nothing from it goes on screen in AFTERLIGHT.
 
 ## Fixed by the bible
 - Lead is Kagari Ishida (never "Sam" on screen). CRT headline: 204 DEAD.
