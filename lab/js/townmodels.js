@@ -77,8 +77,8 @@
   };
   let q = 0; const pn = () => "P-" + String(++q).padStart(2, "0");
   pdef("pstation", pn(), "The station", "Wooden hall, two platforms, the footbridge", ["#6e5a46", "#e3d8c2", "#a6a196", "#5b6a74"],
-    "The hall faces the square with its porch and clock. Ticket gates, the window, the kiosk, benches inside. Behind it the two platforms with canopies, yellow tactile strips, vending machines and the footbridge over both tracks.",
-    ["board hall on a stone footing", "porch with the clock", "five ticket gates", "ticket window and kiosk", "two platforms with canopies", "tactile strips and white edges", "footbridge and stairs", "both tracks"],
+    "The hall faces the square with its porch and clock. Walk in through the porch: a departure board hangs over the five ticket gates, three ticket machines and a fare chart line the west wall, a row of blue seats the east wall, with the ticket window, the kiosk, a clock, posters, bins and the yellow guide line. In the town a clerk works the window, an attendant stands by the gates, and people wait on both platforms. Behind it the two platforms with canopies, yellow tactile strips, vending machines and the footbridge over both tracks.",
+    ["board hall on a stone footing", "porch with the clock", "five ticket gates", "departure board", "ticket machines and fare chart", "row of seats", "ticket window and kiosk", "two platforms with canopies", "tactile strips and white edges", "footbridge and stairs", "both tracks"],
     place(T => { T.buildStation(); T.layTrack(-50, 50); T.slab(-50, R.cor0, 50, R.cor1, -.75, -.45, "#6f6a62", TK.SURF.ballast); T.slab(-37, -14, 37, -4, 0, .12, "#9b9284", TK.SURF.paving); }, 11));
   pdef("pcrossing", pn(), "Lantern Crossing", "Where the line crosses Lantern lane", ["#f2c230", "#1d1d1d", "#2b2a28", "#ff2a1a"],
     "Both warning posts with the crossbucks and twin red lamps, the barrier machines, rubber panels between the rails, the fences either side. Barriers up, the way it stands most of the day.",
@@ -101,8 +101,8 @@
     "A long concrete block with balconies on every floor, the clock over the middle, a rail along the roof, the sand yard with goalposts at both ends and the fence round it.",
     ["three-storey block", "balconies on every floor", "the clock", "roof rail", "sand yard", "two goals", "fence and gate"], place(T => T.PLACE.school(), 23));
   pdef("pkonbini", pn(), "The corner store", "Open all night, by the square", ["#e9e6de", "#f4f2ec", "#c8352a", "#f2f8ff"],
-    "Glass front, a lit sign band, vending machines outside, a bin and a few painted bays.",
-    ["glass front", "lit sign band", "two vending machines", "bin", "car park lines"], place(T => T.PLACE.konbini(), 29));
+    "You can walk in. Glass front with the sliding doors pushed open, eight lit fridges along the back, three stocked aisles, magazines under the window, the till with a hot case and a coffee machine. The clerk stands behind the counter in the town.",
+    ["glass front, open doors", "lit sign band", "fridge wall", "three aisles", "till counter", "hot case", "coffee machine", "magazine rack", "two vending machines", "car park lines"], place(T => T.PLACE.konbini(), 29));
   pdef("plaundry", pn(), "The laundromat", "Washers behind the glass", ["#d6d2c8", "#2b3a4a", "#e4f2ff"],
     "Five washers in a row behind the front glass, the sign over the door, cold light all night.",
     ["front glass", "five washers", "sign", "tiled roof"], place(T => T.PLACE.laundry(), 31));
