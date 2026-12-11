@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AFTERLIGHT, the town set</title>
+<meta name="claude:search" content="AFTERLIGHT town set: a walkable railway town for filming, with the cast, the hatchback, trains, a level crossing, a shrine on the hill, a river, rice fields, day and night, rain and the rift.">
+<meta name="description" content="Walk the AFTERLIGHT railway town as any of the cast: shops, lanes, the station, the crossing, the shrine on the hill, the river and the rice fields. Drive the hatchback, watch the trains, change the hour and the weather, and film it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Spline+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #efe6d2; --paper2: #e6dbc2; --ink: #2b2219; --pencil: #5d5347; --red: #b23a2a; --tape: rgba(236, 222, 170, .72); --hand: Caveat, "Segoe Print", "Bradley Hand", cursive; --mono: "JetBrains Mono", ui-monospace, monospace; --sans: "Spline Sans", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0c0d10; overflow: hidden; font-family: var(--sans); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas#c:active { cursor: grabbing; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+[hidden] { display: none !important; }
+
+/* paper: a warm sheet with a little tooth, never a flat card */
+.paper { background: var(--paper); background-image: radial-gradient(rgba(120, 90, 50, .07) 1px, transparent 1.2px), radial-gradient(rgba(255, 255, 255, .35) 1px, transparent 1.4px), linear-gradient(170deg, #f3ebd9, #e8dcc3);
+  background-size: 7px 7px, 11px 11px, 100% 100%; background-position: 0 0, 3px 5px, 0 0; box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 14px 30px -12px rgba(0, 0, 0, .55), 0 2px 4px rgba(0, 0, 0, .25); }
+.tape { position: absolute; width: 86px; height: 24px; background: var(--tape); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); mix-blend-mode: multiply; }
+.tape::before, .tape::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; background: inherit; clip-path: polygon(0 0, 100% 10%, 30% 30%, 100% 50%, 20% 70%, 100% 90%, 0 100%); }
+.tape::before { left: -5px; transform: scaleX(-1); } .tape::after { right: -5px; }
+
+/* loading: a sheet pinned to the board while the set is built */
+#load { position: fixed; inset: 0; display: grid; place-items: center; z-index: 30; background: radial-gradient(ellipse at 50% 40%, #23201b, #0c0d10 70%); transition: opacity 1.2s ease; }
+#load.gone { opacity: 0; pointer-events: none; }
+#load .sheet { position: relative; width: min(440px, 88vw); padding: 34px 34px 26px; transform: rotate(-1.2deg); }
+#load .tape { top: -12px; left: 50%; margin-left: -43px; transform: rotate(2deg); }
+.kicker { font: 600 11px/1 var(--mono); letter-spacing: .32em; color: var(--pencil); }
+#load h1 { font: 700 54px/.95 var(--hand); margin: 10px 0 4px; color: var(--ink); }
+#load p { font: 500 22px/1.2 var(--hand); color: var(--pencil); margin: 0 0 16px; }
+#steps { list-style: none; margin: 0; padding: 0; font: 500 21px/1.35 var(--hand); color: var(--ink); }
+#steps li { position: relative; width: fit-content; padding-left: 22px; opacity: .55; }
+#steps li::before { content: ""; position: absolute; left: 0; top: .55em; width: 11px; height: 11px; border: 1.6px solid var(--pencil); border-radius: 3px 5px 2px 4px; }
+#steps li.done { opacity: 1; } #steps li.done::before { border-color: var(--ink); }
+#steps li.done::after { content: ""; position: absolute; left: 1px; top: .2em; width: 13px; height: 8px; border-left: 2.4px solid var(--red); border-bottom: 2.4px solid var(--red); transform: rotate(-48deg); }
+#steps li.err { color: var(--red); opacity: 1; }
+
+/* who are we following: polaroids on the table */
+#choose { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: linear-gradient(to bottom, rgba(10, 10, 12, .2), rgba(10, 10, 12, .78)); }
+#choose .wrap { width: min(1080px, 94vw); max-height: 94vh; overflow: auto; padding: 18px 10px 26px; text-align: center; }
+#choose h2 { font: 700 46px/1 var(--hand); color: #f1e7d0; margin: 0 0 4px; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+#choose .sub { font: 500 21px/1.2 var(--hand); color: #cfc3a8; margin: 0 0 18px; }
+#cards { display: flex; flex-wrap: wrap; gap: 18px 16px; justify-content: center; }
+.card { position: relative; width: 150px; padding: 9px 9px 12px; background: #f6f1e6; box-shadow: 0 10px 22px -8px rgba(0, 0, 0, .7), 0 1px 2px rgba(0, 0, 0, .3); transform: rotate(var(--tilt)); transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; text-align: left; }
+.card:hover { transform: rotate(0deg) translateY(-6px); }
+.card .ph { display: block; aspect-ratio: 4/5; background: #d9cfb8; overflow: hidden; } .card img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.92) contrast(1.03); }
+.card b { display: block; font: 700 23px/1 var(--hand); margin: 8px 2px 2px; color: var(--ink); } .card i { display: block; font: 500 16px/1.05 var(--hand); color: var(--pencil); font-style: normal; margin: 0 2px; }
+.card.on { transform: rotate(0deg) translateY(-8px) scale(1.04); }
+.card.on::after { content: ""; position: absolute; inset: -10px -12px; border: 3px solid var(--red); border-radius: 48% 52% 46% 54% / 55% 45% 55% 45%; transform: rotate(-2deg); pointer-events: none; opacity: .85; }
+#go { margin-top: 24px; font: 700 30px/1 var(--hand); color: var(--ink); padding: 12px 30px 14px; background: #f3c94e; border-radius: 3px 8px 4px 9px; box-shadow: 0 8px 18px -6px rgba(0, 0, 0, .6); transform: rotate(-1deg); transition: transform .2s; }
+#go:hover { transform: rotate(0deg) scale(1.04); }
+
+/* the notebook page, top right */
+#book { position: fixed; top: 14px; right: 14px; z-index: 10; width: 286px; padding: 16px 16px 12px 22px; transform: rotate(.6deg); transition: transform .4s cubic-bezier(.2, .7, .2, 1), opacity .3s; }
+#book::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: repeating-linear-gradient(to bottom, transparent 0 9px, rgba(40, 30, 20, .55) 9px 13px, transparent 13px 18px); }
+#book .tape { top: -10px; right: 22px; transform: rotate(-4deg); width: 70px; }
+#book h3 { font: 700 26px/1 var(--hand); margin: 0 0 6px; display: flex; justify-content: space-between; align-items: baseline; }
+#book h3 small { font: 600 11px/1 var(--mono); letter-spacing: .08em; color: var(--pencil); }
+#book .row { margin: 4px 0 8px; } #book .lab { font: 600 10px/1 var(--mono); letter-spacing: .22em; color: var(--pencil); margin-bottom: 3px; }
+#book .opts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.w { position: relative; font: 600 20px/1.15 var(--hand); color: var(--ink); padding: 1px 4px; }
+.w.on::after { content: ""; position: absolute; inset: -2px -5px -1px; border: 2px solid var(--red); border-radius: 50% 46% 52% 48% / 58% 44% 56% 42%; transform: rotate(-3deg); }
+.w:hover { color: #000; text-decoration: underline wavy rgba(178, 58, 42, .5) 1.5px; text-underline-offset: 4px; }
+#book .acts { display: flex; flex-wrap: wrap; gap: 4px 10px; border-top: 1.5px dashed rgba(60, 45, 30, .3); padding-top: 8px; margin-top: 4px; }
+#book a { font: 600 18px/1.2 var(--hand); color: var(--red); text-decoration: none; }
+#book.fold { transform: translateY(calc(-100% + 46px)) rotate(.6deg); }
+#fold { position: absolute; bottom: 6px; right: 12px; font: 600 16px/1 var(--hand); color: var(--pencil); }
+
+/* place name: a strip of masking tape with the place written on it */
+#title { position: fixed; left: 22px; top: 18px; z-index: 9; opacity: 0; transform: translateY(-8px) rotate(-1.5deg); pointer-events: none; }
+#title.show { animation: card 6.5s ease forwards; }
+@keyframes card { 0% { opacity: 0; transform: translateY(-8px) rotate(-1.5deg); } 9% { opacity: 1; transform: translateY(0) rotate(-1.5deg); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(0) rotate(-1.5deg); } }
+#title .strip { background: var(--tape); padding: 6px 18px 8px; mix-blend-mode: normal; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .6); background-color: rgba(238, 226, 186, .9); }
+#title b { display: block; font: 700 40px/1 var(--hand); color: var(--ink); } #title i { display: block; font: 500 19px/1 var(--hand); color: var(--pencil); font-style: normal; margin-top: 2px; }
+
+/* bottom left: who you are and the hour, in pencil on a scrap */
+#me { position: fixed; left: 16px; bottom: 16px; z-index: 9; padding: 8px 14px 9px; transform: rotate(-.8deg); }
+#me #who { font: 700 22px/1 var(--hand); } #me #clock { font: 500 17px/1 var(--hand); color: var(--pencil); margin-top: 2px; }
+#hint { position: fixed; left: 50%; bottom: 26px; z-index: 9; transform: translateX(-50%) translateY(10px); opacity: 0; transition: .3s; font: 700 22px/1 var(--hand); color: #f4ead2; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); pointer-events: none; white-space: pre; }
+#hint.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#keys { position: fixed; right: 16px; bottom: 16px; z-index: 9; width: 224px; padding: 10px 14px 10px; transform: rotate(1.2deg); font: 500 17px/1.25 var(--hand); color: var(--ink); }
+#keys kbd { font: 600 11px/1 var(--mono); border: 1.3px solid rgba(43, 34, 25, .55); border-radius: 3px; padding: 1px 4px 2px; margin-right: 2px; background: rgba(255, 255, 255, .25); }
+
+/* the paper map */
+#map { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(8, 8, 10, .6); }
+#map .sheet { position: relative; width: min(86vh, 94vw); padding: 12px; transform: rotate(-.6deg); }
+#mapc { width: 100%; height: auto; display: block; cursor: crosshair; }
+#map .tape { top: -10px; } #map .t1 { left: 18px; transform: rotate(-8deg); } #map .t2 { right: 18px; transform: rotate(6deg); }
+#map .note { position: absolute; left: 22px; bottom: 18px; font: 600 22px/1 var(--hand); color: var(--pencil); pointer-events: none; }
+#mapx { position: absolute; right: 18px; bottom: 14px; font: 700 24px/1 var(--hand); color: var(--red); }
+
+/* phone frame guide for reels, and the clean frame */
+#guide { position: fixed; inset: 0; z-index: 8; pointer-events: none; display: grid; place-items: center; }
+#guide div { height: 100%; aspect-ratio: 9/16; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .42); outline: 1px dashed rgba(255, 245, 220, .5); }
+body.clean #book, body.clean #me, body.clean #keys, body.clean #hint, body.clean #title, body.clean #touch { display: none; }
+#unhide { position: fixed; left: 10px; top: 10px; z-index: 11; font: 600 16px/1 var(--hand); color: rgba(240, 230, 210, .35); display: none; }
+body.clean #unhide { display: block; }
+body:not(.playing) #book, body:not(.playing) #me, body:not(.playing) #keys, body:not(.playing) #touch { display: none; }
+
+/* touch: a thumb stick drawn like a coin, and two buttons */
+#joy { position: fixed; z-index: 12; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px dashed rgba(240, 230, 210, .5); pointer-events: none; }
+#joyk { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgba(240, 230, 210, .75); }
+#touch { display: none; position: fixed; right: 16px; bottom: 120px; z-index: 9; flex-direction: column; gap: 12px; }
+#touch button { width: 64px; height: 64px; border-radius: 50%; font: 700 20px/1 var(--hand); }
+@media (pointer: coarse) { #touch { display: flex; } #keys { display: none; } }
+@media (max-width: 700px) { #book { width: 228px; padding: 12px 12px 10px 18px; } .w { font-size: 17px; } #book h3 { font-size: 21px; } #title b { font-size: 30px; } #book:not(.open) { transform: translateY(calc(-100% + 40px)) rotate(.6deg); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="load"><div class="sheet paper"><span class="tape"></span>
+  <div class="kicker">AFTERLIGHT</div><h1>the town by the line</h1><p>building the set, give it a moment</p>
+  <ul id="steps"></ul></div></div>
+
+<div id="choose" hidden><div class="wrap">
+  <h2>Who are we following?</h2><p class="sub">pick anyone, you can swap later from the notebook</p>
+  <div id="cards"></div><button id="go">Walk into town</button></div></div>
+
+<div id="title"><div class="strip"><b></b><i></i></div></div>
+
+<div id="book" class="paper"><span class="tape"></span>
+  <h3>On set <small id="whois"></small></h3>
+  <div class="row"><div class="lab">TIME</div><div class="opts">
+    <button class="w" data-hour="Morning">Morning</button><button class="w" data-hour="Noon">Noon</button><button class="w" data-hour="Golden hour">Golden hour</button><button class="w" data-hour="Dusk">Dusk</button><button class="w" data-hour="Night">Night</button><button class="w" id="btime">let it run</button></div></div>
+  <div class="row"><div class="lab">WEATHER</div><div class="opts">
+    <button class="w" data-weather="dry">Dry</button><button class="w" data-weather="rain">Rain</button><button class="w" data-weather="rift">The rift</button></div></div>
+  <div class="row"><div class="lab">CAMERA</div><div class="opts">
+    <button class="w" data-cam="follow">Follow</button><button class="w" data-cam="shoulder">Shoulder</button><button class="w" data-cam="low">Low</button><button class="w" data-cam="drone">Drone</button><button class="w" data-cam="still">Tripod</button></div></div>
+  <div class="row"><div class="lab">DETAIL</div><div class="opts">
+    <button class="w" data-quality="high">Full</button><button class="w" data-quality="low">Lighter</button></div></div>
+  <div class="acts"><button class="w" id="bmap">Map</button><button class="w" id="bwho">Someone else</button><button class="w" id="bguide">Phone frame</button><button class="w" id="bclean">Clean frame</button>
+    <a href="https://claude.ai/artifact/5Lek61ieHN6Vy7bRYzN8Kk" target="_top">back to the lab</a></div>
+  <button id="fold" title="fold the page away">fold</button></div>
+
+<div id="me" class="paper"><div id="who"></div><div id="clock"></div></div>
+<div id="hint"></div>
+<div id="keys" class="paper"><kbd>W A S D</kbd> walk, <kbd>Shift</kbd> run<br>drag to look round, wheel to come closer<br><kbd>E</kbd> the hatchback, <kbd>L</kbd> its lights<br><kbd>M</kbd> map, <kbd>F</kbd> do something<br><kbd>1</kbd> to <kbd>5</kbd> cameras, <kbd>T</kbd> next hour<br><kbd>H</kbd> hide all this, <kbd>G</kbd> phone frame</div>
+
+<div id="map" hidden><div class="sheet paper"><span class="tape t1"></span><span class="tape t2"></span><canvas id="mapc"></canvas><div class="note">tap a place to go there</div><button id="mapx">put it away</button></div></div>
+<div id="guide" hidden><div></div></div>
+<button id="unhide">show the notes</button>
+<div id="joy" hidden><div id="joyk"></div></div>
+<div id="touch"><button id="bcar" class="paper">car</button><button id="brun" class="paper">run</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" onerror="void 0"></script>
+<script src="js/kit.js"></script>
+<script src="js/look.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/props.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/town.js"></script>
+<script src="js/play.js"></script>
+<script>
+  // the notebook folds away; on a phone it starts folded
+  (() => { const b = document.getElementById("book"), f = document.getElementById("fold");
+    f.onclick = () => { const small = matchMedia("(max-width: 700px)").matches; if (small) b.classList.toggle("open"); else b.classList.toggle("fold"); f.textContent = (small ? !b.classList.contains("open") : b.classList.contains("fold")) ? "open" : "fold"; };
+    if (matchMedia("(max-width: 700px)").matches) f.textContent = "open"; })();
+</script>
+</body>
+</html>
