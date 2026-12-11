@@ -1,8 +1,8 @@
-# afterlight-web · read this first (any AI: Claude, Codex, Gemini, Duet)
+# afterlight-web-MAX · read this first (any AI: Claude, Codex, Gemini, Duet)
 
 Browser (three.js r128) build of AFTERLIGHT, Sam's original animated series: model lab + UI kit now, then the
 railway town, then Episode 1 played part by part as 9:16 reels. Separate from `../afterlight/` (the Blender series repo).
-Lives in the studio umbrella at `studio/afterlight-web/` (git submodule). Private repo: github.com/samrat10000/afterlight-web
+Lives in the studio umbrella at `studio/afterlight-web-MAX/` (git submodule). Private repo: github.com/samrat10000/afterlight-web-MAX
 
 ## Read order (stop when you have enough)
 1. `STATE.md`: where it stands, the Next task, who is working on what. Always.
@@ -42,7 +42,7 @@ line in `catalog.js` with `status: "art"` (from Sam's sheets) or `"bible"` (from
 - Keep commits small, one area each. Message: `<area>: <what changed> (<agent>)`, area = lab|city|episode|docs.
   Example: `lab: Mina gets the STARLIGHT shield action (codex)`.
 - End of session: update STATE.md (status + Next) and add one line to docs/LOG.md. Push. Then from the studio root:
-  `git add afterlight-web && git commit -m "afterlight-web: <what>" && git push` (moves the umbrella pointer).
+  `git add afterlight-web-MAX && git commit -m "afterlight-web-MAX: <what>" && git push` (moves the umbrella pointer).
 - Never commit renders, videos, .blend/.glb or reference images: they stay on disk (see .gitignore).
 - Quality floor: equal to or better than the approved sheets and the current lab. Never a downgrade.
 - Hand-offs between agents go in STATE.md, not only in chat.

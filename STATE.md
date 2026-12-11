@@ -1,4 +1,4 @@
-# afterlight-web · STATE
+# afterlight-web-MAX · STATE
 
 Updated: 2026-12-11 (Claude, Duet)
 Working now: nobody

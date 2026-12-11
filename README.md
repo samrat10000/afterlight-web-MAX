@@ -1,4 +1,4 @@
-# afterlight-web
+# afterlight-web-MAX
 
 Browser build of AFTERLIGHT (Sam's original animated series): model lab and UI kit, next the railway town,
 then Episode 1 as playable 9:16 reels to screen-record.
