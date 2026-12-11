@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AFTERLIGHT UI kit and model lab</title>
+<meta name="claude:search" content="AFTERLIGHT model lab and UI kit: Kagari, Mina, Haru, Kade, Nia, Sugi, crowd kit, the Collector, hatchback REDLINE, last train, rift carriage, laundromat, Halcyon garage, school roof, Lantern Crossing, skyline rift, ledger and props, turnarounds, 3D print view, exploded view, in-show screens">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cinzel:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Spline+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* AFTERLIGHT lab: one WebGL canvas. Library (left), stage, file card (right), view bar (bottom). Night glass over ink; amber is the book, violet is the rift. */
+:root{
+  --ink:#0c0b10; --ink2:#15131b; --glass:rgba(22,20,29,.78); --glass2:rgba(34,31,44,.86); --line:rgba(236,226,210,.12); --line2:rgba(236,226,210,.22);
+  --cream:#ece2d2; --cream2:rgba(236,226,210,.72); --cream3:rgba(236,226,210,.46);
+  --amber:#f3b665; --amber2:#ffcf8a; --violet:#b05aff; --violet2:#d9b8ff; --red:#d8452f; --ok:#8fd0a0;
+  --sans:"Spline Sans","Avenir Next","Segoe UI",system-ui,sans-serif; --title:"Cinzel","Trajan Pro",Georgia,serif; --hand:"Caveat","Bradley Hand",cursive; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --r:14px; color-scheme:dark;
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--cream);font:400 15px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#ov{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px;border-radius:8px}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.seg{display:flex;gap:2px;padding:3px;border-radius:999px}
+.seg button{min-height:38px;padding:0 13px;border-radius:999px;font-size:13.5px;color:var(--cream2);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--cream);color:var(--ink);font-weight:500}
+
+/* top bar */
+#bar{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;gap:8px;align-items:center;z-index:6;pointer-events:none}
+#bar > *{pointer-events:auto}
+#brand{display:flex;align-items:center;gap:10px;padding:0 16px;height:44px;border-radius:999px}
+#brand b{font:700 17px/1 var(--title);letter-spacing:.22em;color:var(--cream)}
+#brand span{font:500 10.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+#bar .grow{flex:1}
+#modes button,#lights button{min-height:38px}
+#glowbtn{height:44px;padding:0 14px;border-radius:999px;font-size:13px;color:var(--cream2)}
+#glowbtn[aria-pressed="true"]{color:var(--amber)}
+#mob{display:none;gap:6px}
+#mob button{height:44px;padding:0 14px;border-radius:999px;font-size:13.5px}
+#mob button[aria-pressed="true"]{background:var(--cream);color:var(--ink)}
+
+/* library */
+#lab{position:fixed;inset:0;pointer-events:none;z-index:4}
+#lab > *{pointer-events:auto}
+#lib{position:absolute;left:12px;top:calc(66px + env(safe-area-inset-top,0px));bottom:12px;width:276px;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;border-radius:var(--r);padding:14px 10px 8px}
+#lib h2{margin:0;padding:0 6px;display:flex;justify-content:space-between;align-items:baseline;font:500 17px/1.1 var(--title);letter-spacing:.08em}
+#lib h2 small{font:500 11px/1 var(--mono);color:var(--cream3)}
+#q{width:100%;height:44px;border:1px solid var(--line2);background:rgba(0,0,0,.25);border-radius:999px;padding:0 16px;font-size:14.5px;color:var(--cream)}
+#q::placeholder{color:var(--cream3)}
+#list{overflow:auto;margin:0 -4px;padding:0 4px 8px;scrollbar-width:thin;scrollbar-color:rgba(236,226,210,.2) transparent}
+#list h3{margin:14px 8px 4px;font:600 10.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--amber);display:flex;justify-content:space-between}
+#list h3 span{color:var(--cream3);font-family:var(--mono)}
+#list button{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:46px;text-align:left;padding:5px 8px;border-radius:10px}
+#list button:hover{background:rgba(236,226,210,.06)}
+#list button[aria-current="true"]{background:var(--cream);color:var(--ink)}
+#list .sw{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+#list .nm{font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .nm small{display:block;font-size:11.5px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .no{font:400 10.5px/1 var(--mono);opacity:.55}
+#list .pr{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-left:6px;vertical-align:middle}
+
+/* file card */
+#card{position:absolute;right:12px;top:calc(66px + env(safe-area-inset-top,0px));bottom:12px;width:318px;overflow:auto;border-radius:var(--r);scrollbar-width:thin;scrollbar-color:rgba(236,226,210,.2) transparent}
+#card .stamp{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px dashed var(--line2);font:500 11px/1 var(--mono);color:var(--cream3)}
+.badge{font:600 10px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;padding:5px 8px;border-radius:6px;border:1px solid currentColor}
+.badge.art{color:var(--ok)} .badge.bible{color:var(--amber)}
+#card .who{padding:14px 16px 6px;display:grid;gap:4px}
+#c-group{font:600 10.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--violet2)}
+#c-name{font:500 23px/1.15 var(--title);letter-spacing:.03em;margin:0;text-wrap:balance}
+#c-role{margin:0;color:var(--cream2);font-size:14px}
+#card dl{margin:10px 0 0;padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;font-size:13.5px;border-top:1px solid var(--line)}
+#card dt{color:var(--cream3);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;padding-top:2px}
+#card dd{margin:0;font-variant-numeric:tabular-nums}
+#c-pal{display:flex;gap:6px;flex-wrap:wrap}
+#c-pal i{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.sect{padding:12px 16px 14px;border-top:1px solid var(--line);display:grid;gap:9px}
+.sect h4{margin:0;font:600 10.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--cream3);display:flex;justify-content:space-between;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--line2);font-size:13px;background:rgba(0,0,0,.18)}
+.chips button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:#1b1207;font-weight:500}
+.chips.v button[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:#fff}
+#resins{display:flex;gap:8px;align-items:center}
+#resins button{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+#resins button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink),0 0 0 2px var(--amber)}
+.act{min-height:44px;padding:0 16px;border-radius:999px;background:var(--cream);color:var(--ink);font-weight:500;font-size:14px}
+.act.ghost{background:transparent;border:1px solid var(--line2);color:var(--cream)}
+input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:transparent}
+#c-parts{margin:0;padding-left:18px;font-size:13.5px;color:var(--cream2);display:grid;gap:3px}
+#c-notes{margin:0;font-size:14px;color:var(--cream2)}
+#c-src{font-size:12.5px;color:var(--cream3)}
+
+/* view bar */
+#views{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:2px;padding:3px;border-radius:999px;max-width:calc(100% - 640px);overflow-x:auto;scrollbar-width:none}
+#views::-webkit-scrollbar{display:none}
+#views button{min-height:40px;padding:0 13px;border-radius:999px;font-size:13.5px;color:var(--cream2);white-space:nowrap}
+#views button[aria-pressed="true"]{background:var(--cream);color:var(--ink);font-weight:500}
+#views .sep{flex:0 0 1px;background:var(--line2);margin:8px 3px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom,0px));font-size:12.5px;color:var(--cream3);text-shadow:0 1px 8px #000;white-space:nowrap;pointer-events:none}
+#printbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top,0px));padding:8px 16px;border-radius:999px;font:500 12.5px/1 var(--mono);color:var(--amber);pointer-events:none}
+
+/* toast */
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);opacity:0;padding:9px 16px;border-radius:999px;font-size:13.5px;z-index:9;pointer-events:none;transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0);animation:tout 2.4s forwards}
+@keyframes tout{0%,80%{opacity:1}100%{opacity:0}}
+
+/* title card */
+#title{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,rgba(12,11,16,.15),rgba(12,11,16,.88) 70%);transition:opacity .6s,visibility .6s}
+#title.off{opacity:0;visibility:hidden}
+#title .in{text-align:center;padding:24px;display:grid;gap:14px;justify-items:center}
+#title .eyebrow{font:500 11px/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;color:var(--amber)}
+#title h1{margin:0;font:700 clamp(40px,9vw,86px)/1 var(--title);letter-spacing:.2em;color:var(--cream);text-shadow:0 0 40px rgba(243,182,101,.35)}
+#title .sub{margin:0;font:500 clamp(22px,4.4vw,34px)/1.1 var(--hand);color:var(--amber2)}
+#title p.load{margin:0;color:var(--cream2);font-size:14px;max-width:34em}
+#title .go{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+#title .go button{min-height:48px;padding:0 22px;border-radius:999px;font-size:15px}
+#title .go .p{background:var(--amber);color:#1b1207;font-weight:600}
+#title .go .s{border:1px solid var(--line2)}
+
+/* screens gallery */
+#screens{position:fixed;inset:0;z-index:5;overflow:auto;padding:calc(70px + env(safe-area-inset-top,0px)) 16px 40px;background:radial-gradient(ellipse at 50% 0%,#1c1726,#0c0b10 60%)}
+#screens .head{max-width:1200px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+#screens .head h2{margin:0;font:500 22px/1.1 var(--title);letter-spacing:.08em}
+#screens .head p{margin:4px 0 0;color:var(--cream3);font-size:13.5px}
+#sgrid{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.scr{display:grid;gap:10px}
+.scr .frame{position:relative;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#07060a;border:1px solid var(--line);container-type:inline-size}
+.scr .meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scr .meta b{font-size:14px;font-weight:500}
+.scr .meta small{display:block;color:var(--cream3);font-size:12px}
+.scr .meta .btns{display:flex;gap:6px}
+.scr .meta button{min-width:44px;height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);font-size:12.5px}
+
+@media (max-width:860px){
+  #mob{display:flex}
+  #brand span{display:none}
+  #lights{display:none}
+  #lib,#card{left:8px;right:8px;width:auto;top:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));max-height:58vh;z-index:2}
+  #lib{grid-template-rows:auto auto minmax(0,1fr);height:58vh}
+  #views{max-width:calc(100% - 16px);bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #hint{display:none}
+}
+@media (max-width:600px){
+  #bar{left:8px;right:8px;gap:6px}
+  #brand{padding:0 12px} #brand b{font-size:14px;letter-spacing:.16em}
+  #modes button{padding:0 10px;font-size:13px}
+  #glowbtn{display:none}
+  #sgrid{grid-template-columns:1fr 1fr;gap:12px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation-duration:.01ms!important;transition-duration:.01ms!important} }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D model stage"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+
+<header id="bar">
+  <div id="brand" class="glass"><b>AFTERLIGHT</b><span>UI kit · model lab</span></div>
+  <div id="modes" class="seg glass" role="group" aria-label="Mode"><button id="m-lab" aria-pressed="true">Models</button><button id="m-scr" aria-pressed="false">Screens</button></div>
+  <div class="grow"></div>
+  <div id="lights" class="seg glass" role="group" aria-label="Lighting">
+    <button data-l="studio" aria-pressed="true">Studio</button><button data-l="rain" aria-pressed="false">Night rain</button><button data-l="rift" aria-pressed="false">Rift</button><button data-l="garage" aria-pressed="false">Garage</button><button data-l="dusk" aria-pressed="false">Roof dusk</button>
+  </div>
+  <button id="glowbtn" class="glass" aria-pressed="true" title="Bloom glow on emissive parts">Glow</button>
+  <div id="mob"><button id="b-lib" class="glass" aria-pressed="false">Library</button><button id="b-card" class="glass" aria-pressed="false">Details</button></div>
+</header>
+
+<main id="lab" hidden>
+  <aside id="lib" class="glass" aria-label="Library">
+    <h2>Library <small id="count"></small></h2>
+    <input id="q" type="search" placeholder="Search cast, sets, props…" aria-label="Search models" autocomplete="off">
+    <nav id="list"></nav>
+  </aside>
+  <section id="card" class="glass" aria-label="File card">
+    <div class="stamp"><span id="c-file">FILE</span><span id="c-status" class="badge art">From art</span></div>
+    <div class="who"><span id="c-group"></span><h3 id="c-name"></h3><p id="c-role"></p></div>
+    <dl><dt>Size</dt><dd id="c-size"></dd><dt>Mesh</dt><dd id="c-tris"></dd><dt>Palette</dt><dd id="c-pal"></dd></dl>
+    <div class="sect"><h4>Finish</h4><div class="chips" id="finish"><button data-f="colour" aria-pressed="true">Colour</button><button data-f="print" aria-pressed="false">3D print</button><button data-f="clay" aria-pressed="false">Clay</button><button data-f="wire" aria-pressed="false">Wire</button></div>
+      <div id="printopts" hidden><div id="resins" role="group" aria-label="Resin colour"><button data-r="#a9a8ad" style="background:#a9a8ad" aria-label="Grey resin" aria-pressed="true"></button><button data-r="#e8e0cc" style="background:#e8e0cc" aria-label="Ivory resin" aria-pressed="false"></button><button data-r="#f3b665" style="background:#f3b665" aria-label="Amber resin" aria-pressed="false"></button><button data-r="#3a3842" style="background:#3a3842" aria-label="Ink resin" aria-pressed="false"></button><span class="grow"></span><button id="printgo" class="act" style="width:auto;border-radius:999px;box-shadow:none;padding:0 16px;background:var(--amber);color:#1b1207">Print it</button></div></div>
+    </div>
+    <div class="sect" id="s-explode"><h4>Exploded view <span id="ex-v">0%</span></h4><input id="explode" type="range" min="0" max="100" value="0" aria-label="Explode parts"></div>
+    <div class="sect" id="s-states" hidden><h4>States</h4><div class="chips v" id="states"></div></div>
+    <div class="sect" id="s-expr" hidden><h4>Expressions <button id="ex-auto" class="act ghost" style="min-height:32px;padding:0 10px;font-size:12px">Auto</button></h4><div class="chips" id="exprs"></div></div>
+    <div class="sect" id="s-acts" hidden><h4>Actions</h4><div class="chips" id="acts"></div></div>
+    <div class="sect"><h4>Parts</h4><ol id="c-parts"></ol></div>
+    <div class="sect"><h4>Notes</h4><p id="c-notes"></p><span id="c-src"></span><button id="copyspec" class="act ghost">Copy spec</button></div>
+  </section>
+  <nav id="views" class="glass" aria-label="Views">
+    <button data-v="34" aria-pressed="true">3/4</button><button data-v="front" aria-pressed="false">Front</button><button data-v="side" aria-pressed="false">Side</button><button data-v="back" aria-pressed="false">Back</button><button data-v="top" aria-pressed="false">Top</button>
+    <span class="sep"></span><button data-v="turn" aria-pressed="false">Turnaround</button><button data-v="blueprint" aria-pressed="false">Blueprint</button><button data-v="lineup" aria-pressed="false">Line-up</button>
+    <span class="sep"></span><button data-v="scale" aria-pressed="false">Scale</button><button data-v="spin" aria-pressed="true">Spin</button>
+  </nav>
+  <div id="hint">Drag to turn · pinch or scroll to zoom · arrow keys for next file</div>
+  <div id="printbar" class="glass" hidden></div>
+</main>
+
+<section id="screens" hidden aria-label="In-show screens">
+  <div class="head"><div><h2>In-show screens</h2><p>The system plates, phones, news and cards from Episode 1, framed 9:16 as they sit in a reel. Tap a frame to replay it.</p></div></div>
+  <div id="sgrid"></div>
+</section>
+
+<div id="title"><div class="in">
+  <span class="eyebrow">Episode 1 · The Last Train</span>
+  <h1>AFTERLIGHT</h1>
+  <p class="sub">UI kit and model lab</p>
+  <p class="load" id="load"></p>
+  <div class="go"><button class="p" id="go-lab">Open the lab</button><button class="s" id="go-scr">In-show screens</button></div>
+</div></div>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" onerror="void 0"></script>
+<script src="js/kit.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/props.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/creatures.js"></script>
+<script src="js/world.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

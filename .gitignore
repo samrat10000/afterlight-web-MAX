@@ -1,0 +1,14 @@
+# big binaries stay on disk, not in git
+*.mp4
+*.mov
+*.wav
+*.blend
+*.blend1
+*.glb
+renders/
+_wip/
+node_modules/
+.DS_Store
+Thumbs.db
+# reference art lives in github.com/samrat10000/Hinterland- (afterlight/)
+refs/

@@ -1,0 +1,9 @@
+# afterlight-web
+
+Browser build of AFTERLIGHT (Sam's original animated series): model lab and UI kit, next the railway town,
+then Episode 1 as playable 9:16 reels to screen-record.
+
+- **See it:** open `lab/index.html` in Chrome, or the published page in `docs/ARTIFACTS.md`.
+- **Where it stands:** `STATE.md`.
+- **For any AI working here:** `AGENTS.md` (Claude reads it through `CLAUDE.md`, Gemini through `GEMINI.md`, Codex directly).
+- **Story:** `docs/STORY-BIBLE.md` · **Plan:** `docs/BUILD-PLAN.md` · **Rules:** `docs/DECISIONS.md`
