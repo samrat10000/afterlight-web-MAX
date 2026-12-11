@@ -2,7 +2,7 @@
 
 Browser (three.js r128) build of AFTERLIGHT, Sam's original animated series: model lab + UI kit now, then the
 railway town, then Episode 1 played part by part as 9:16 reels. Separate from `../afterlight/` (the Blender series repo).
-Lives in the studio umbrella at `studio/afterlight-web-MAX/` (git submodule). Private repo: github.com/samrat10000/afterlight-web-MAX
+Lives in the studio umbrella at `studio/afterlight-web-MAX/` (git submodule). Public repo (Sam chose public, 12-11): github.com/samrat10000/afterlight-web-MAX
 
 ## Read order (stop when you have enough)
 1. `STATE.md`: where it stands, the Next task, who is working on what. Always.
