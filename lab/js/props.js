@@ -125,7 +125,7 @@ PROP.newsTex = (o = {}) => TK.canvas(512, 384, (x, w, h) => { x.fillStyle = "#16
   const g = x.createLinearGradient(0, 0, 0, h*.7); g.addColorStop(0, "#2b3d52"); g.addColorStop(1, "#0f1620"); x.fillStyle = g; x.fillRect(0, 0, w, h*.72);
   x.fillStyle = "#6a3a7a"; x.globalAlpha = .45; for (let i = 0; i < 5; i++){ x.beginPath(); x.ellipse(120 + i*70, 210 - (i % 2)*20, 40, 70, 0, 0, PI*2); x.fill(); } x.globalAlpha = 1;
   x.fillStyle = "#c62828"; x.fillRect(0, h*.62, w, 46); x.fillStyle = "#fff"; x.font = `800 30px ${TK.FONT}`; x.fillText("BREAKING ///", 16, h*.62 + 33);
-  x.fillStyle = "#f4efe6"; x.fillRect(0, h*.62 + 46, w, 64); x.fillStyle = "#151515"; x.font = `800 34px ${TK.FONT}`; x.fillText(o.line || "204 DEAD · LANTERN CROSSING", 16, h*.62 + 92);
+  x.fillStyle = "#f4efe6"; x.fillRect(0, h*.62 + 46, w, 64); x.fillStyle = "#151515"; x.font = `800 34px ${TK.FONT}`; x.fillText(o.line || "204 DEAD AT LANTERN CROSSING", 16, h*.62 + 92);
   x.fillStyle = "#0e0e10"; x.fillRect(0, h - 36, w, 36); x.fillStyle = "#f3b665"; x.font = `600 20px ${TK.FONT}`; x.fillText(o.name || "MISSING: HARU ISHIDA", 16, h - 11);
   x.fillStyle = "rgba(0,0,0,.18)"; for (let y = 0; y < h; y += 3) x.fillRect(0, y, w, 1); });
 PROP.crt = () => { const g = new THREE.Group(), W = .58, H = .46, D = .46;
@@ -141,4 +141,4 @@ PROP.washer = (n = 0) => { const g = new THREE.Group(), W = .6, H = .85, D = .62
   g.add(TK.model(p)); return g; };
 PROP.plaque = () => { const g = new THREE.Group(); g.add(TK.model([[TK.at(TK.blk(.9, .5, .04, .08), [0, .25, 0]), "#1d1c20", "s"], [TK.at(TK.blk(.86, .46, .01, .08), [0, .25, .022]), "#26252a", "s"]]));
   const c = PROP.crest(.24); c.position.set(-.26, .25, .04); g.add(c); const d = TK.decal(TK.label("HALCYON", { size: 70, col: "#e8c86e", spacing: 10, font: "'Cinzel', serif" }), .5, .12); d.position.set(.13, .29, .028); g.add(d);
-  const d2 = TK.decal(TK.label("GUILD · SOUTH GARAGE", { size: 34, col: "#b9ad93", spacing: 6 }), .5, .07); d2.position.set(.13, .19, .028); g.add(d2); return g; };
+  const d2 = TK.decal(TK.label("GUILD SOUTH GARAGE", { size: 34, col: "#b9ad93", spacing: 6 }), .5, .07); d2.position.set(.13, .19, .028); g.add(d2); return g; };

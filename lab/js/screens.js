@@ -114,53 +114,53 @@ const SCREENS = (() => {
     <text x="28" y="98" fill="#ff8f6a" font-size="10" font-family="Spline Sans" font-weight="700">E</text><text x="126" y="98" fill="#ece2d2" font-size="10" font-family="Spline Sans" font-weight="700">F</text>
     <g class="needle"><line x1="80" y1="84" x2="80" y2="34" stroke="#ff7a3a" stroke-width="2.4" stroke-linecap="round" style="filter:drop-shadow(0 0 3px #ff7a3a)"/></g><circle cx="80" cy="84" r="5" fill="#3a3238" stroke="#ece2d2" stroke-width=".8"/></svg>`;
   const LIST = [
-    { id: "chosen", name: "AFTERLIGHT has chosen you.", sub: "System plate · first contact", text: "AFTERLIGHT has chosen you.",
+    { id: "chosen", name: "AFTERLIGHT has chosen you.", sub: "The first thing the system ever says to Kagari", text: "AFTERLIGHT has chosen you.",
       html: () => plate("night", "System", `<div class="hand s" style="--d:2s">AFTERLIGHT has<br>chosen you.</div>`) },
-    { id: "survive", name: "QUEST: Survive.", sub: "System plate · 3:00, then the jump to 0:03", text: "QUEST: Survive.\n3:00",
+    { id: "survive", name: "QUEST: Survive.", sub: "Counts from 3:00, then cuts straight to 0:03", text: "QUEST: Survive.\n3:00",
       html: () => plate("rift up", "New quest", `<div class="hand">QUEST:<br>Survive.</div><div class="timer" data-count="180">3:00</div>`) },
-    { id: "complete", name: "QUEST COMPLETE", sub: "System plate", text: "QUEST COMPLETE",
+    { id: "complete", name: "QUEST COMPLETE", sub: "When the train finally stops", text: "QUEST COMPLETE",
       html: () => plate("night", "", `<div class="hand xs" style="--d:.9s">QUEST</div><div class="hand pulse" style="--w:1s;--d:1.2s">COMPLETE</div>`) },
-    { id: "redline", name: "REWARD: REDLINE", sub: "System plate · Kagari's power", text: "REWARD: REDLINE",
+    { id: "redline", name: "REWARD: REDLINE", sub: "Kagari gets a power, and it's a car one", text: "REWARD: REDLINE",
       html: () => plate("garage", "Reward", `<div class="hand xs">REWARD:</div><div class="hand xl pulse" style="--w:1.1s;--d:1s;color:#ff9a5a;text-shadow:0 0 4cqw #ff6a2a,0 0 10cqw #d8452f">REDLINE</div>`) },
-    { id: "level", name: "LEVEL 1 → 2", sub: "System plate · level-up bar", text: "LEVEL 1 → 2",
+    { id: "level", name: "LEVEL 1 → 2", sub: "The bar fills once, slowly", text: "LEVEL 1 → 2",
       html: () => plate("night", "Level up", `<div class="hand">LEVEL 1 → 2</div><div class="bar"><i></i></div>`) },
-    { id: "myturn", name: "My turn.", sub: "Kagari's line as a plate", text: "My turn.",
+    { id: "myturn", name: "My turn.", sub: "Kagari says it out loud, the plate echoes it", text: "My turn.",
       html: () => `<div class="bg garage"></div><div class="glitch" style="place-items:end center;padding-bottom:22cqw"><div class="hand xl" style="--d:1.1s;--w:.4s">My turn.</div></div>` },
-    { id: "boss", name: "QUEST: Kill the boss", sub: "System plate · Episode 2 hook", text: "QUEST: Kill the boss",
+    { id: "boss", name: "QUEST: Kill the boss", sub: "The hook into Episode 2", text: "QUEST: Kill the boss",
       html: () => plate("rift up", "New quest", `<div class="hand">QUEST:</div><div class="hand s" style="--w:1s;--d:1.4s;color:#e0c2ff;text-shadow:0 0 3cqw #b05aff,0 0 9cqw #b05aff">Kill the boss</div>`) },
-    { id: "unknown", name: "REWARD: ???", sub: "System plate", text: "REWARD: ???",
+    { id: "unknown", name: "REWARD: ???", sub: "Nobody knows what this one is yet", text: "REWARD: ???",
       html: () => plate("black", "Reward", `<div class="hand xs">REWARD:</div><div class="hand xl" style="--w:1.1s;--d:.8s">???</div>`) },
-    { id: "kagari", name: "Kagari?", sub: "One-frame glitch flash", text: "Kagari?",
+    { id: "kagari", name: "Kagari?", sub: "Flashes for one frame, so blink and it's gone", text: "Kagari?",
       html: () => `<div class="bg black"></div><div class="glitch"><b>Kagari?</b></div>` },
-    { id: "warn", name: "RIFT: LAST TRAIN · CLASS B", sub: "Phone · every phone in the garage at once", text: "RIFT: LAST TRAIN · CLASS B",
+    { id: "warn", name: "RIFT: LAST TRAIN, CLASS B", sub: "Every phone in the garage lights up at once", text: "RIFT: LAST TRAIN, CLASS B",
       html: () => `<div class="bg black"></div><div class="ph"><div class="scrn"><div class="stat"><span>11:58</span><span>▮▮▮ ◔</span></div><div class="clock">11:58</div><div class="date">p.m.</div>
-        <div class="alert"><div class="ah"><i>!</i></div><h5>RIFT: LAST TRAIN · CLASS B</h5></div></div></div>` },
-    { id: "call", name: "Incoming call · KAGARI", sub: "Phone · call screen", text: "Incoming call\nKAGARI",
+        <div class="alert"><div class="ah"><i>!</i></div><h5>RIFT: LAST TRAIN<br>CLASS B</h5></div></div></div>` },
+    { id: "call", name: "Incoming call from KAGARI", sub: "Mina lets it ring", text: "Incoming call\nKAGARI",
       html: () => `<div class="bg black"></div><div class="ph"><div class="call"><div class="who"><small>Incoming call</small><h4>KAGARI</h4><div class="av"></div></div>
         <div class="row"><span><i class="dec">✕</i>Decline</span><span><i class="acc">✆</i>Accept</span></div></div></div>` },
-    { id: "lock", name: "Lock screen · voicemail", sub: "Phone · after the declined call", text: "1 voicemail",
+    { id: "lock", name: "Lock screen with a voicemail", sub: "Right after the call is declined", text: "1 voicemail",
       html: () => `<div class="bg black"></div><div class="ph"><div class="scrn" style="background:#08080b"><div class="clock" style="margin-top:30cqw;color:rgba(236,226,210,.55)">11:58</div>
         <div style="position:absolute;left:50%;bottom:20cqw;transform:translateX(-50%);display:flex;gap:2cqw;align-items:center;padding:2.4cqw 4cqw;border-radius:9cqw;background:rgba(255,255,255,.07);font-size:3.8cqw;color:rgba(236,226,210,.75);animation:sxFade .6s .6s both;opacity:0"><span style="font-size:5cqw">◌◌</span>1</div></div></div>` },
-    { id: "voicemail", name: "Voicemail · 0:11", sub: "Phone · not played", text: "Voicemail · KAGARI · 0:11",
+    { id: "voicemail", name: "Voicemail, 0:11", sub: "Nobody presses play", text: "Voicemail from KAGARI, 0:11",
       html: () => `<div class="bg black"></div><div class="ph"><div class="scrn vm"><div class="stat" style="padding:0"><span></span><span>▮▮ ◔</span></div><h4>Voicemail</h4>
         <div class="it"><b>KAGARI</b><small>0:11</small><div class="wave">${waveBars(28)}</div><div class="prog"><i style="animation-duration:11s"></i></div></div></div></div>` },
-    { id: "news", name: "BREAKING · 204 DEAD", sub: "CRT news · banner, headline, name strap", text: "BREAKING /// 204 DEAD · LANTERN CROSSING\nMISSING: HARU ISHIDA",
-      html: () => `<div class="bg night"></div><div class="crt"><div class="pic"></div><div class="lt"><div class="brk">BREAKING ///</div><div class="hl">204 DEAD · LANTERN CROSSING</div>
+    { id: "news", name: "BREAKING: 204 DEAD", sub: "The old CRT in the corner of the garage", text: "BREAKING ///\n204 DEAD AT LANTERN CROSSING\nMISSING: HARU ISHIDA",
+      html: () => `<div class="bg night"></div><div class="crt"><div class="pic"></div><div class="lt"><div class="brk">BREAKING ///</div><div class="hl">204 DEAD AT LANTERN CROSSING</div>
         <div class="tick" style="text-align:left;padding-left:3cqw">MISSING: HARU ISHIDA</div></div></div>` },
-    { id: "part", name: "Title card · Part 1", sub: "Episode 1 · The Last Train", text: "AFTERLIGHT\nEpisode 1 · The Last Train\nPart 1",
+    { id: "part", name: "Title card, Part 1", sub: "Episode 1, The Last Train", text: "AFTERLIGHT\nEpisode 1: The Last Train\nPart 1",
       html: () => `<div class="bg rain"></div><div class="tc"><h3>AFTERLIGHT</h3><div class="line"></div><div class="ep">Episode 1</div><div class="nm">The Last Train</div><div class="pt">PART 1</div></div>` },
-    { id: "end", name: "End card · Episode 2", sub: "Next: The Boss", text: "AFTERLIGHT\nEpisode 2 · The Boss",
+    { id: "end", name: "End card for Episode 2", sub: "Next time: The Boss", text: "AFTERLIGHT\nEpisode 2: The Boss",
       html: () => `<div class="bg up"></div><div class="crack"></div><div class="tc"><h3>AFTERLIGHT</h3><div class="line"></div><div class="ep">Episode 2</div><div class="nm">The Boss</div></div>` },
-    { id: "ranks", name: "Bureau rank kiosk", sub: "E D C B A S in six cells", text: "E D C B A S",
+    { id: "ranks", name: "Bureau rank kiosk", sub: "The six ranks, E up to S", text: "E D C B A S",
       html: () => `<div class="bg rain"></div><div class="ranks">${[["E", "#6f6a76"], ["D", "#8fa7c9"], ["C", "#8fd0a0"], ["B", "#f3b665"], ["A", "#ff8f6a"], ["S", "#b05aff"]].map(([r, c], i) =>
         `<div class="rk" style="background:radial-gradient(circle at 50% 35%,${c}44,#0c0b12 75%);box-shadow:inset 0 0 0 1cqw ${c};color:${c};text-shadow:0 0 4cqw ${c};animation-delay:${i*.12}s"><span>${r}</span></div>`).join("")}</div>` },
-    { id: "raid", name: "Live raid chart", sub: "A rank climbing", text: "Live raid chart",
+    { id: "raid", name: "Live raid chart", sub: "Somebody's rank climbing in real time", text: "Live raid chart",
       html: () => `<div class="bg night"></div><div class="crt" style="top:30%;aspect-ratio:1"><div class="pic" style="background:#0d1014"></div>
         <svg viewBox="0 0 100 100" style="position:absolute;inset:8%;width:84%;height:84%"><g stroke="rgba(236,226,210,.12)" stroke-width=".4">${[20, 40, 60, 80].map(y => `<line x1="0" x2="100" y1="${y}" y2="${y}"/>`).join("")}</g>
         <g fill="rgba(236,226,210,.55)" font-size="5" font-family="Spline Sans">${["S", "A", "B", "C", "D", "E"].map((r, i) => `<text x="1" y="${8 + i*17}">${r}</text>`).join("")}</g>
         <polyline points="8,92 20,88 30,90 40,74 52,70 62,52 72,48 82,30 94,22" fill="none" stroke="#f3b665" stroke-width="1.6" stroke-dasharray="160" stroke-dashoffset="160" style="animation:sxDash 3s .4s ease-out forwards;filter:drop-shadow(0 0 1.5px #f3b665)"/></svg></div>
         <style>@keyframes sxDash{to{stroke-dashoffset:0}}</style>` },
-    { id: "gauge", name: "Kagari's fuel gauge", sub: "Old dash gauge · the needle falls toward E", text: "Fuel gauge: E and F only",
+    { id: "gauge", name: "Kagari's fuel gauge", sub: "An old dash gauge, the needle sinking to E", text: "Fuel gauge: E and F only",
       html: () => `<div class="bg garage"></div><div class="gauge">${gaugeSvg}</div><div class="gcap">Kagari's energy readout</div>` },
   ];
   let timers = [], mounted = false;
@@ -176,8 +176,13 @@ const SCREENS = (() => {
   }
   function mount(){
     const g = $("sgrid");
-    if (!mounted){ g.innerHTML = LIST.map((s, i) => `<article class="scr" data-i="${i}"><div class="frame" role="button" tabindex="0" aria-label="Replay ${s.name}"></div>
-      <div class="meta"><div><b>${s.name}</b><small>${s.sub}</small></div><div class="btns"><button data-k="replay" aria-label="Replay">↻</button><button data-k="copy">Copy text</button></div></div></article>`).join("");
+    if (!mounted){ // each print gets its own small tilt, tape and drift, seeded by its place on the wall so it never reshuffles
+      const rnd = k => { const x = Math.sin(k*91.7 + 13.1)*43758.5453; return x - Math.floor(x); };
+      g.innerHTML = LIST.map((s, i) => { const r = (rnd(i) - .5)*4.2, tx = (rnd(i + 40) - .5)*10, ty = rnd(i + 80)*10, tr = (rnd(i + 7) - .5)*14, tape = rnd(i + 3) > .32;
+        return `<article class="scr" data-i="${i}" style="--r:${r.toFixed(2)}deg;--tx:${tx.toFixed(1)}px;--ty:${ty.toFixed(1)}px;--tr:${tr.toFixed(1)}deg">
+        ${tape ? `<i class="tape"></i>` : `<i class="pin"></i>`}<div class="frame" role="button" tabindex="0" aria-label="Replay ${s.name}"></div>
+        <div class="meta"><b>${s.name}</b><small>${s.sub}</small><div class="btns"><button data-k="replay" aria-label="Play ${s.name} again">play it again</button><button data-k="copy">copy the words</button></div></div>
+        <span class="no">${String(i + 1).padStart(2, "0")}</span></article>`; }).join("");
       g.addEventListener("click", e => { const card = e.target.closest(".scr"); if (!card) return; const k = e.target.closest("button") && e.target.closest("button").dataset.k;
         if (k === "copy") return APP.copy(LIST[+card.dataset.i].text); play(card); });
       g.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("frame")){ e.preventDefault(); play(e.target.closest(".scr")); } });

@@ -28,6 +28,8 @@ button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-c
 .glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .seg{display:flex;gap:2px;padding:3px;border-radius:999px}
 .seg button{min-height:38px;padding:0 13px;border-radius:999px;font-size:13.5px;color:var(--cream2);white-space:nowrap}
+.seg a{display:inline-grid;place-items:center;min-height:38px;padding:0 13px;border-radius:999px;font-size:13.5px;color:var(--cream2);white-space:nowrap;text-decoration:none}
+.seg a:hover{color:var(--cream)}
 .seg button[aria-pressed="true"]{background:var(--cream);color:var(--ink);font-weight:500}
 
 /* top bar */
@@ -68,7 +70,7 @@ button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-c
 #card{position:absolute;right:12px;top:calc(66px + env(safe-area-inset-top,0px));bottom:12px;width:318px;overflow:auto;border-radius:var(--r);scrollbar-width:thin;scrollbar-color:rgba(236,226,210,.2) transparent}
 #card .stamp{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px dashed var(--line2);font:500 11px/1 var(--mono);color:var(--cream3)}
 .badge{font:600 10px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;padding:5px 8px;border-radius:6px;border:1px solid currentColor}
-.badge.art{color:var(--ok)} .badge.bible{color:var(--amber)}
+.badge.art{color:var(--ok)} .badge.bible{color:var(--amber)} .badge.town{color:#9ec3d8}
 #card .who{padding:14px 16px 6px;display:grid;gap:4px}
 #c-group{font:600 10.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--violet2)}
 #c-name{font:500 23px/1.15 var(--title);letter-spacing:.03em;margin:0;text-wrap:balance}
@@ -117,23 +119,50 @@ input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:tr
 #title .sub{margin:0;font:500 clamp(22px,4.4vw,34px)/1.1 var(--hand);color:var(--amber2)}
 #title p.load{margin:0;color:var(--cream2);font-size:14px;max-width:34em}
 #title .go{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+#title .go a{display:inline-grid;place-items:center;text-decoration:none;color:var(--cream);min-height:48px;padding:0 22px;border-radius:999px;font-size:15px}
 #title .go button{min-height:48px;padding:0 22px;border-radius:999px;font-size:15px}
 #title .go .p{background:var(--amber);color:#1b1207;font-weight:600}
 #title .go .s{border:1px solid var(--line2)}
 
 /* screens gallery */
-#screens{position:fixed;inset:0;z-index:5;overflow:auto;padding:calc(70px + env(safe-area-inset-top,0px)) 16px 40px;background:radial-gradient(ellipse at 50% 0%,#1c1726,#0c0b10 60%)}
-#screens .head{max-width:1200px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
-#screens .head h2{margin:0;font:500 22px/1.1 var(--title);letter-spacing:.08em}
-#screens .head p{margin:4px 0 0;color:var(--cream3);font-size:13.5px}
-#sgrid{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
-.scr{display:grid;gap:10px}
-.scr .frame{position:relative;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#07060a;border:1px solid var(--line);container-type:inline-size}
-.scr .meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.scr .meta b{font-size:14px;font-weight:500}
-.scr .meta small{display:block;color:var(--cream3);font-size:12px}
-.scr .meta .btns{display:flex;gap:6px}
-.scr .meta button{min-width:44px;height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);font-size:12.5px}
+#screens{position:fixed;inset:0;z-index:5;overflow:auto;padding:calc(76px + env(safe-area-inset-top,0px)) 18px 60px;
+  background:radial-gradient(ellipse 70% 45% at 50% -6%,rgba(255,196,120,.20),transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .3 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(#2a2119,#1d1712 50%,#15110d)}
+#screens::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 120%,rgba(0,0,0,.55),transparent 60%),radial-gradient(ellipse at -10% 50%,rgba(0,0,0,.4),transparent 45%),radial-gradient(ellipse at 110% 50%,rgba(0,0,0,.4),transparent 45%)}
+#screens .head{position:relative;max-width:1180px;margin:0 auto 34px;display:flex}
+#screens .note{position:relative;max-width:560px;padding:18px 26px 20px 30px;transform:rotate(-1.2deg);color:#2b2219;
+  background:linear-gradient(180deg,#f1e8d6,#e6dbc4);box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 14px 26px -12px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.35);
+  clip-path:polygon(0 3%,4% 0,18% 2%,33% 0,51% 1.5%,68% 0,84% 2%,100% 0,99% 30%,100% 62%,98.5% 100%,77% 98%,58% 100%,36% 98.5%,15% 100%,0 98%,1% 60%)}
+#screens .note::before{content:"";position:absolute;left:12px;top:0;bottom:0;width:1px;background:rgba(200,70,60,.35)}
+#screens .head h2{margin:0;font:700 34px/1 var(--hand);letter-spacing:0;color:#2b2219}
+#screens .head p{margin:8px 0 0;font:500 21px/1.15 var(--hand);color:#5a4b3b}
+#screens .head .ul{display:block;width:62%;height:9px;margin-top:2px;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 9' preserveAspectRatio='none'%3E%3Cpath d='M2 6 C40 2 80 7 120 4 S180 3 198 5' fill='none' stroke='%23c4453a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+#sgrid{position:relative;max-width:1180px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:46px 34px}
+.scr{position:relative;padding:12px 12px 14px;background:linear-gradient(170deg,#f4ecdc,#e9dfca);color:#2b2219;
+  transform:translate(var(--tx),var(--ty)) rotate(var(--r));transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 18px 28px -14px rgba(0,0,0,.85),0 3px 6px rgba(0,0,0,.4)}
+.scr:hover,.scr:focus-within{transform:translate(var(--tx),calc(var(--ty) - 6px)) rotate(calc(var(--r)*.35));box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 30px 40px -18px rgba(0,0,0,.9),0 4px 8px rgba(0,0,0,.35);z-index:2}
+.scr::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.5;
+  background:radial-gradient(circle at 82% 88%,rgba(150,110,60,.18) 0 18%,transparent 19%),linear-gradient(115deg,transparent 40%,rgba(120,90,50,.08) 41%,transparent 43%)}
+.scr .tape{position:absolute;left:50%;top:-13px;width:96px;height:26px;transform:translateX(-50%) rotate(var(--tr));z-index:3;
+  background:linear-gradient(90deg,rgba(236,222,180,.78),rgba(224,208,160,.7));box-shadow:0 1px 2px rgba(0,0,0,.25);
+  clip-path:polygon(0 8%,6% 0,12% 10%,19% 2%,100% 0,94% 92%,88% 100%,80% 90%,73% 100%,0 100%,5% 50%)}
+.scr .pin{position:absolute;left:50%;top:-6px;width:15px;height:15px;margin-left:-7px;border-radius:50%;z-index:3;
+  background:radial-gradient(circle at 35% 30%,#ff9d8a,#c4352a 55%,#6e1610);box-shadow:2px 5px 5px rgba(0,0,0,.5)}
+.scr .frame{position:relative;aspect-ratio:9/16;overflow:hidden;background:#07060a;container-type:inline-size;cursor:pointer;
+  box-shadow:0 0 0 1px rgba(40,30,20,.5),inset 0 0 0 1px rgba(255,255,255,.04)}
+.scr .frame::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(160deg,rgba(255,255,255,.07),transparent 35%),radial-gradient(ellipse at 50% 50%,transparent 60%,rgba(0,0,0,.35))}
+.scr .frame:focus-visible{outline:2px dashed #c4453a;outline-offset:4px}
+.scr .meta{padding:10px 2px 0}
+.scr .meta b{display:block;font:700 22px/1.02 var(--hand);color:#231b13}
+.scr .meta small{display:block;margin-top:3px;font:500 17px/1.1 var(--hand);color:#6a5844}
+.scr .meta .btns{display:flex;gap:14px;margin-top:8px}
+.scr .meta button{min-height:36px;padding:0;border:0;background:none;color:#8a3a2a;font:700 18px/1 var(--hand);cursor:pointer;
+  text-decoration:underline wavy rgba(196,69,58,.45) 1px;text-underline-offset:5px}
+.scr .meta button:hover{color:#c4453a}
+.scr .meta button:focus-visible{outline:2px dashed #c4453a;outline-offset:3px}
+.scr .no{position:absolute;right:12px;bottom:10px;font:600 10px/1 var(--mono);letter-spacing:.1em;color:rgba(70,55,40,.45)}
 
 @media (max-width:860px){
   #mob{display:flex}
@@ -149,7 +178,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:tr
   #brand{padding:0 12px} #brand b{font-size:14px;letter-spacing:.16em}
   #modes button{padding:0 10px;font-size:13px}
   #glowbtn{display:none}
-  #sgrid{grid-template-columns:1fr 1fr;gap:12px}
+  #sgrid{grid-template-columns:1fr 1fr;gap:30px 16px} .scr{padding:8px 8px 10px} .scr .meta b{font-size:18px} .scr .meta small{font-size:15px} .scr .meta .btns{flex-wrap:wrap;gap:4px 10px} .scr .meta button{font-size:16px} #screens .head h2{font-size:28px}
 }
 @media (prefers-reduced-motion:reduce){ *{animation-duration:.01ms!important;transition-duration:.01ms!important} }
 </style>
@@ -159,8 +188,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:tr
 <canvas id="ov" aria-hidden="true"></canvas>
 
 <header id="bar">
-  <div id="brand" class="glass"><b>AFTERLIGHT</b><span>UI kit · model lab</span></div>
-  <div id="modes" class="seg glass" role="group" aria-label="Mode"><button id="m-lab" aria-pressed="true">Models</button><button id="m-scr" aria-pressed="false">Screens</button></div>
+  <div id="brand" class="glass"><b>AFTERLIGHT</b><span>model lab</span></div>
+  <div id="modes" class="seg glass" role="group" aria-label="Mode"><button id="m-lab" aria-pressed="true">Models</button><button id="m-scr" aria-pressed="false">Screens</button><a id="m-map" href="https://claude.ai/artifact/Rg2iPDxe4APUfr24kdRzCD" target="_top" rel="noopener">Maps</a></div>
   <div class="grow"></div>
   <div id="lights" class="seg glass" role="group" aria-label="Lighting">
     <button data-l="studio" aria-pressed="true">Studio</button><button data-l="rain" aria-pressed="false">Night rain</button><button data-l="rift" aria-pressed="false">Rift</button><button data-l="garage" aria-pressed="false">Garage</button><button data-l="dusk" aria-pressed="false">Roof dusk</button>
@@ -194,21 +223,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:tr
     <span class="sep"></span><button data-v="turn" aria-pressed="false">Turnaround</button><button data-v="blueprint" aria-pressed="false">Blueprint</button><button data-v="lineup" aria-pressed="false">Line-up</button>
     <span class="sep"></span><button data-v="scale" aria-pressed="false">Scale</button><button data-v="spin" aria-pressed="true">Spin</button>
   </nav>
-  <div id="hint">Drag to turn · pinch or scroll to zoom · arrow keys for next file</div>
+  <div id="hint">Drag to turn, pinch or scroll to zoom, arrow keys for the next file</div>
   <div id="printbar" class="glass" hidden></div>
 </main>
 
 <section id="screens" hidden aria-label="In-show screens">
-  <div class="head"><div><h2>In-show screens</h2><p>The system plates, phones, news and cards from Episode 1, framed 9:16 as they sit in a reel. Tap a frame to replay it.</p></div></div>
+  <div class="head"><div class="note"><h2>Everything that lights up a screen in Episode 1</h2><i class="ul"></i><p>Plates, phones, the garage TV and the title cards, each one cut 9 by 16 the way it sits in a reel. Tap a print and it plays again.</p></div></div>
   <div id="sgrid"></div>
 </section>
 
 <div id="title"><div class="in">
-  <span class="eyebrow">Episode 1 · The Last Train</span>
+  <span class="eyebrow">Episode 1: The Last Train</span>
   <h1>AFTERLIGHT</h1>
-  <p class="sub">UI kit and model lab</p>
+  <p class="sub">the cast, the screens, and the town by the line</p>
   <p class="load" id="load"></p>
-  <div class="go"><button class="p" id="go-lab">Open the lab</button><button class="s" id="go-scr">In-show screens</button></div>
+  <div class="go"><button class="p" id="go-lab">Open the lab</button><button class="s" id="go-scr">In-show screens</button><a class="s" id="go-map" href="https://claude.ai/artifact/Rg2iPDxe4APUfr24kdRzCD" target="_top" rel="noopener">Walk the town</a></div>
 </div></div>
 <div id="toast" class="glass" role="status" aria-live="polite"></div>
 
@@ -220,13 +249,16 @@ input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:tr
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" onerror="void 0"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" onerror="void 0"></script>
 <script src="js/kit.js"></script>
+<script src="js/look.js"></script>
 <script src="js/anim.js"></script>
 <script src="js/props.js"></script>
 <script src="js/cast.js"></script>
 <script src="js/vehicles.js"></script>
 <script src="js/creatures.js"></script>
 <script src="js/world.js"></script>
+<script src="js/town.js"></script>
 <script src="js/catalog.js"></script>
+<script src="js/townmodels.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/app.js"></script>
 </body>

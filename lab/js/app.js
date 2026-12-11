@@ -11,6 +11,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.localClippingEnabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95; renderer.physicallyCorrectLights = false;
+TK.envCache = {};
 const ov = $("ov"), ovx = ov.getContext("2d");
 const narrow = () => innerWidth <= 860;
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.remove("on"); void t.offsetWidth; t.classList.add("on"); }
@@ -32,7 +34,7 @@ function makeSky(){
       void main(){ float h = vP.y; vec3 c = h > 0. ? mix(mid, top, smoothstep(0., .6, h)) : mix(mid, bot, smoothstep(0., -.3, h));
         float s = max(dot(normalize(vP), normalize(glowDir)), 0.); c += glowCol*(pow(s, 6.)*.22);
         vec2 q = vec2(atan(vP.z, vP.x)*60., h*60.); float st = step(.997, h21(floor(q)))*smoothstep(.08, .4, h); c += vec3(st*.55);
-        gl_FragColor = vec4(c, 1.); }` });
+        gl_FragColor = linearToOutputTexel(vec4(c, 1.)); }` });
   m.toneMapped = false;
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), m); s.scale.setScalar(5000); s.frustumCulled = false; s.renderOrder = -10; return s;
 }
@@ -45,15 +47,17 @@ const LIGHTS = {
 };
 function lightRig(scene){
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, .5), key = new THREE.DirectionalLight(0xffffff, .8), rim = new THREE.DirectionalLight(0xffffff, .5);
-  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
+  key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -.0003; key.shadow.normalBias = .015; key.shadow.radius = 3;
   scene.add(hemi, key, key.target, rim, rim.target); const sky = makeSky(); scene.add(sky);
   const L = { hemi, key, rim, sky, kd: new THREE.Vector3(.5, .8, .6).normalize(), rd: new THREE.Vector3(-.6, .5, -.7).normalize() };
   applyLight(scene, L, APP.light, 1); return L;
 }
 function applyLight(scene, L, name, k){ const p = LIGHTS[name], lc = (c, h) => c.lerp(TK.lin(h), k);
   lc(L.key.color, p.key); L.key.intensity += (p.ki - L.key.intensity)*k; lc(L.rim.color, p.rim); L.rim.intensity += (p.ri - L.rim.intensity)*k;
-  lc(L.hemi.color, p.hs); lc(L.hemi.groundColor, p.hg); L.hemi.intensity += (p.hi - L.hemi.intensity)*k;
-  const u = L.sky.material.uniforms; u.top.value.lerp(new THREE.Color(p.top), k); u.mid.value.lerp(new THREE.Color(p.mid), k); u.bot.value.lerp(new THREE.Color(p.bot), k); u.glowCol.value.lerp(new THREE.Color(p.glow), k);
+  lc(L.hemi.color, p.hs); lc(L.hemi.groundColor, p.hg); L.hemi.intensity += (p.hi*.4 - L.hemi.intensity)*k;
+  if (L.envName !== name){ L.envName = name; try { scene.environment = TK.envFor(renderer, p, TK.envCache); } catch (e) { scene.environment = null; } }
+  TK.LOOK.wet.value += ((p.rain > 0 ? 1 : 0) - TK.LOOK.wet.value)*k;
+  const u = L.sky.material.uniforms; u.top.value.lerp(TK.lin(p.top), k); u.mid.value.lerp(TK.lin(p.mid), k); u.bot.value.lerp(TK.lin(p.bot), k); u.glowCol.value.lerp(TK.lin(p.glow), k);
   L.kd.lerp(new THREE.Vector3(...p.kd).normalize(), k).normalize(); L.rd.lerp(new THREE.Vector3(...p.rd).normalize(), k).normalize(); u.glowDir.value.copy(L.rd).multiplyScalar(-1).setY(.25);
   if (scene.fog) scene.fog.color.lerp(TK.lin(p.fog), k); }
 
@@ -61,7 +65,7 @@ function applyLight(scene, L, name, k){ const p = LIGHTS[name], lc = (c, h) => c
 const LAB = (() => {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .05, 20000);
   scene.fog = new THREE.Fog(0x17151d, 30, 200); const L = lightRig(scene);
-  const GROUPS = ["Cast", "Crowd kit", "Creatures", "Vehicles", "Sets", "Props", "Effects"];
+  const GROUPS = ["Cast", "Crowd kit", "Creatures", "Vehicles", "Town cars", "Sets", "Town places", "Town buildings", "Street", "Props", "Effects"];
   // stage: a dark disc with an amber ring, and a 3D printer bed for the print finish
   const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: TK.lin("#141219"), roughness: .95 })); ground.rotation.x = -PI/2; ground.position.y = -.002; ground.receiveShadow = true; scene.add(ground);
   const deck = new THREE.Group(); scene.add(deck);
@@ -70,7 +74,7 @@ const LAB = (() => {
   const ringM = TK.glowMat("#f3b665", 1.4).clone(); const ring = new THREE.Mesh(new THREE.TorusGeometry(1.005, .004, 6, 120), ringM); ring.rotation.x = PI/2; ring.position.y = .002; deck.add(ring);
   for (let i = 0; i < 24; i++){ const a = i/24*PI*2, t = new THREE.Mesh(new THREE.BoxGeometry(.004, .002, i % 6 ? .02 : .05), ringM); t.position.set(sn(a)*.975, .002, cs(a)*.975); t.rotation.y = a; deck.add(t); }
   const bedTex = TK.canvas(512, 512, (x, w, h) => { x.fillStyle = "#26252b"; x.fillRect(0, 0, w, h); x.strokeStyle = "rgba(255,255,255,.08)"; x.lineWidth = 1; for (let i = 0; i <= 32; i++){ x.beginPath(); x.moveTo(i*16, 0); x.lineTo(i*16, h); x.stroke(); x.beginPath(); x.moveTo(0, i*16); x.lineTo(w, i*16); x.stroke(); }
-    x.strokeStyle = "rgba(243,182,101,.35)"; x.lineWidth = 2; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = "rgba(243,182,101,.5)"; x.font = `600 18px ${TK.MONO}`; x.fillText("AFTERLIGHT · RESIN BED", 20, h - 20); });
+    x.strokeStyle = "rgba(243,182,101,.35)"; x.lineWidth = 2; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = "rgba(243,182,101,.5)"; x.font = `600 18px ${TK.MONO}`; x.fillText("AFTERLIGHT RESIN BED", 20, h - 20); });
   const bed = new THREE.Group(); scene.add(bed); bed.visible = false;
   bed.add(new THREE.Mesh(new THREE.BoxGeometry(2, .04, 2), [new THREE.MeshStandardMaterial({ color: TK.lin("#5a5a62"), metalness: .7, roughness: .35 }), new THREE.MeshStandardMaterial({ color: TK.lin("#5a5a62"), metalness: .7, roughness: .35 }), new THREE.MeshStandardMaterial({ map: bedTex, roughness: .6 }), new THREE.MeshStandardMaterial({ color: TK.lin("#3a3a40") }), new THREE.MeshStandardMaterial({ color: TK.lin("#5a5a62"), metalness: .7 }), new THREE.MeshStandardMaterial({ color: TK.lin("#5a5a62"), metalness: .7 })]));
   bed.children[0].position.y = -.021; bed.children[0].receiveShadow = true;
@@ -97,6 +101,10 @@ const LAB = (() => {
     const b = visBox(inst.holder), c = b.getCenter(new THREE.Vector3());
     if (!inst.isRig) inst.group.position.add(new THREE.Vector3(-c.x, -b.min.y, -c.z)); else inst.group.position.x -= c.x;
     inst.bb = visBox(inst.holder); inst.ntris = tris(inst.group);
+    if (TK.bake){ try { TK.bake(inst.group); } catch (e) { console.warn("bake", m.id, e); } }
+    { const sz = inst.bb.getSize(new THREE.Vector3()), ext = Math.max(sz.x, sz.z); if (ext < 7){ // soft contact shadow where it meets the floor
+      const cm = new THREE.MeshBasicMaterial({ map: TK.contactTex(), color: 0x000000, transparent: true, opacity: .55, depthWrite: false }); cm.toneMapped = false; cm.userData.fxOnly = true;
+      const cp = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cm); cp.rotation.x = -PI/2; cp.position.set(0, .004, 0); cp.scale.set(sz.x*1.25 + .25, sz.z*1.25 + .25, 1); cp.renderOrder = 1; cp.userData.contact = true; inst.holder.add(cp); } }
     inst.parts = []; inst.group.traverse(o => { if (o.userData.ex && o !== inst.group){ const e = o.userData.ex; inst.parts.push({ o, p0: o.position.clone(), ex: e.isVector3 ? e.clone() : new THREE.Vector3(...e) }); } });
     if (st.finish !== "colour") TK.applyFinish(inst.group, st.finish);
     return inst; }
@@ -123,11 +131,11 @@ const LAB = (() => {
   const fmt = n => n >= 10 ? n.toFixed(1) : n.toFixed(2);
   function renderCard(m, inst){
     $("c-file").textContent = "FILE " + (m.num || "—");
-    const sb = $("c-status"); sb.className = "badge " + (m.status === "bible" ? "bible" : "art"); sb.textContent = m.status === "bible" ? "Proposal" : "From art";
-    sb.title = m.status === "bible" ? "Built from the bible text only. Check it before it's locked." : "Built from your approved art in the repo.";
+    const sb = $("c-status"); sb.className = "badge " + (m.status === "bible" ? "bible" : m.status === "town" ? "town" : "art"); sb.textContent = m.status === "bible" ? "Proposal" : m.status === "town" ? "From the town" : "From art";
+    sb.title = m.status === "bible" ? "Built from the bible text only. Check it before it's locked." : m.status === "town" ? "Made by the same code that builds the town set, so it matches the street exactly." : "Built from your approved art in the repo.";
     $("c-group").textContent = groupOf(m); $("c-name").textContent = m.name || m.id; $("c-role").textContent = m.role || "";
-    const s = st.size; $("c-size").textContent = inst.isRig ? `${(m.height || s.y).toFixed(2)} m tall · ${((m.height || s.y)/1.6*100).toFixed(0)}% of Kagari` : `${fmt(s.x)} × ${fmt(s.z)} m, ${fmt(s.y)} m high`;
-    $("c-tris").textContent = inst.ntris.toLocaleString("en") + " triangles" + (inst.parts.length ? ` · ${inst.parts.length} parts` : "");
+    const s = st.size; $("c-size").textContent = inst.isRig ? `${(m.height || s.y).toFixed(2)} m tall, ${((m.height || s.y)/1.6*100).toFixed(0)}% of Kagari's height` : `${fmt(s.x)} × ${fmt(s.z)} m, ${fmt(s.y)} m high`;
+    $("c-tris").textContent = inst.ntris.toLocaleString("en") + " triangles" + (inst.parts.length ? ` in ${inst.parts.length} parts` : "");
     $("c-pal").innerHTML = (m.palette || []).map(h => `<i style="background:${h}" title="${h}"></i>`).join("");
     $("c-parts").innerHTML = (m.parts || []).map(p => `<li>${p}</li>`).join("");
     $("c-notes").textContent = m.notes || ""; $("c-src").textContent = "Source: " + (m.src || "—");
@@ -144,7 +152,7 @@ const LAB = (() => {
       $("acts").innerHTML = Object.keys(ACT_INFO).map(a => `<button data-a="${a}" aria-pressed="${a === st.act}">${ACT_INFO[a].label}</button>`).join(""); }
   }
   function spec(){ const m = st.inst.meta, s = st.size;
-    return [`AFTERLIGHT · ${m.num || ""} · ${m.name}`, `${groupOf(m)} · ${m.role || ""}`, `Status: ${m.status === "bible" ? "proposal from the bible text" : "built from approved art"}`, `Source: ${m.src || "—"}`,
+    return [`AFTERLIGHT ${m.num || ""}: ${m.name}`, `${groupOf(m)}: ${m.role || ""}`, `Status: ${m.status === "bible" ? "proposal from the bible text" : m.status === "town" ? "piece of the town set" : "built from approved art"}`, `Source: ${m.src || "—"}`,
       `Size: ${st.inst.isRig ? (m.height || s.y).toFixed(2) + " m tall" : fmt(s.x) + " x " + fmt(s.z) + " m, " + fmt(s.y) + " m high"}`, `Mesh: ${st.inst.ntris} triangles`, `Palette: ${(m.palette || []).join(" ")}`,
       `Parts: ${(m.parts || []).join("; ")}`, m.notes ? `Notes: ${m.notes}` : ""].filter(Boolean).join("\n"); }
   $("copyspec").onclick = () => st.inst && copyText(spec());
@@ -206,7 +214,7 @@ const LAB = (() => {
     if (VIEWS[v]){ st.tYaw = VIEWS[v][0]; st.tPitch = VIEWS[v][1]; if (v !== "34"){ st.spin = false; syncSpin(); } }
     if (v === "lineup") buildLineup(); else if (prev === "lineup"){ clearLineup(); select(st.idx, true); }
     if (VIEWS[v] && st.inst){ const s = st.size, big = Math.max(s.x, s.y*1.25, s.z); st.tDist = big*(st.inst.isRig ? 2.3 : 1.75) + .5; if (v === "top") st.tDist = big*1.7; }
-    $("hint").textContent = v === "turn" ? "Turnaround: front, three-quarter, side, three-quarter back, back" : v === "blueprint" ? "Blueprint: orthographic front, side, back and top, with a real-scale grid" : v === "lineup" ? "Everything in this group, side by side at true scale" : "Drag to turn · pinch or scroll to zoom · arrow keys for next file";
+    $("hint").textContent = v === "turn" ? "Turnaround: front, three-quarter, side, three-quarter back, back" : v === "blueprint" ? "Blueprint: orthographic front, side, back and top, with a real-scale grid" : v === "lineup" ? "Everything in this group, side by side at true scale" : "Drag to turn, pinch or scroll to zoom, arrow keys for the next file";
   }
   $("views").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
   function clearLineup(){ for (const it of st.inst2) dispose(it); st.inst2 = []; if (st.inst) st.inst.holder.visible = true; }
@@ -267,7 +275,7 @@ const LAB = (() => {
         ovx.save(); ovx.translate(x0 - 8, (yb + yt)/2); ovx.rotate(-PI/2); ovx.textAlign = "center"; ovx.fillText(s.y.toFixed(2) + " m", 0, 0); ovx.restore(); }
       ovx.restore(); }
     ovx.fillStyle = txt; ovx.font = `500 ${narrow() ? 15 : 19}px Cinzel, serif`; ovx.textAlign = "left";
-    ovx.fillText(`${m.name}  ·  ${m.num || ""}  ·  ${opts.title}`, A.x + 14, A.y + A.h + (narrow() ? -10 : 34));
+    ovx.fillText(`${m.name}     ${m.num || ""}     ${opts.title}`, A.x + 14, A.y + A.h + (narrow() ? -10 : 34));
   }
   const TURN = [["front", 0], ["3/4 front", PI/4], ["side", PI/2], ["3/4 back", PI*3/4], ["back", PI]];
   const BP = [["front", 0], ["side", PI/2], ["back", PI], ["top", 0]];
@@ -279,6 +287,7 @@ const LAB = (() => {
     renderList,
     frame(dt){
       st.t += dt; applyLight(scene, L, APP.light, 1 - Math.exp(-dt*2.5));
+      if (window.TOWN && TOWN.U){ const nt = { studio: 0, dusk: .55, garage: .8, rain: 1, rift: .9 }[APP.light] ?? 0; TOWN.U.uNight.value += (nt - TOWN.U.uNight.value)*(1 - Math.exp(-dt*2.5)); TOWN.U.uTime.value = st.t; } // shop windows and lanterns light up in the night lights
       const p = LIGHTS[APP.light]; rainDown.grp.visible = p.rain > 0 && st.finish === "colour"; rainUp.grp.visible = p.rain < 0 && st.finish === "colour"; if (rainDown.grp.visible) rainDown.tick(APP.t); if (rainUp.grp.visible) rainUp.tick(APP.t);
       ringM.color.copy(TK.lin(p.glow)).multiplyScalar(1.3 + sn(APP.t*1.4)*.15);
       if (st.spin && APP.t - st.lastInput > 1.5) st.tYaw += dt*.32;
@@ -291,7 +300,7 @@ const LAB = (() => {
       if (scaleFig) driveRig(scaleFig.rig, "idle", st.t, dt);
       if (ruler.visible && ruler.userData.lab) ruler.userData.lab.quaternion.copy(cam.quaternion);
       if (st.print){ const P = st.print; P.t += dt; const f = Math.min(1, P.t/P.dur), cut = P.y0 + (P.y1 - P.y0)*TK.sm(0, 1, f)*1.002; TK.U.cut.value = cut; TK.clip.constant = cut; cutLine.position.y = cut; nozzle.position.set(sn(APP.t*9)*st.size.x*.3, cut + .01, cs(APP.t*7)*st.size.z*.3);
-        const layers = Math.round((P.y1 - P.y0)/TK.U.layer.value); $("printbar").textContent = `Printing  ·  layer ${Math.round(f*layers)} of ${layers}  ·  ${Math.round(f*100)}%`;
+        const layers = Math.round((P.y1 - P.y0)/TK.U.layer.value); $("printbar").textContent = `Printing layer ${Math.round(f*layers)} of ${layers}, ${Math.round(f*100)}% done`;
         if (P.t > P.dur + 1.2){ stopPrint(); toast("Print done"); } }
       const w = innerWidth, h = innerHeight;
       if (st.inst && st.view === "turn") sheet(TURN, "#0f0e15", { cols: A => (A.w > A.h*1.25 ? 5 : A.w > A.h*.7 ? 3 : 2), span: "x", line: "rgba(243,182,101,.55)", grid: "rgba(236,226,210,.06)", text: "rgba(236,226,210,.9)", title: "turnaround" });
@@ -303,10 +312,16 @@ const LAB = (() => {
 })();
 
 /* ---------- bloom (optional: needs the three.js examples to load) ---------- */
-const POST = (() => { let comp = null, bloom = null;
-  try { if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass){ comp = new THREE.EffectComposer(renderer); comp.addPass(new THREE.RenderPass(LAB.scene, LAB.cam)); bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .55, .45, .82); comp.addPass(bloom); } } catch (e) { comp = null; }
-  if (!comp){ $("glowbtn").hidden = true; }
-  return { render(scene, cam){ if (comp && APP.glow) comp.render(); else renderer.render(scene, cam); }, resize(w, h){ if (comp){ comp.setSize(w, h); comp.setPixelRatio && comp.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); } } };
+const POST = (() => { let comp = null, bloom = null, grade = null;
+  try { if (THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass){
+    const hf = (renderer.capabilities && renderer.capabilities.isWebGL2 && renderer.extensions && renderer.extensions.has && (renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float")));
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+    comp = new THREE.EffectComposer(renderer, rt); comp.addPass(new THREE.RenderPass(LAB.scene, LAB.cam));
+    if (THREE.UnrealBloomPass){ bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .5, .9); comp.addPass(bloom); }
+    grade = new THREE.ShaderPass(TK.gradeShader); comp.addPass(grade); } } catch (e) { comp = null; }
+  if (!comp || !bloom){ $("glowbtn").hidden = true; }
+  return { render(scene, cam){ if (comp){ if (bloom) bloom.enabled = !!APP.glow; grade.uniforms.uTime.value = APP.t || 0; grade.uniforms.uGrain.value = LAB.st.finish === "colour" ? .03 : 0; grade.uniforms.uVig.value = LAB.st.finish === "colour" ? .32 : 0; comp.render(); } else renderer.render(scene, cam); },
+    resize(w, h){ if (comp){ comp.setSize(w, h); comp.setPixelRatio && comp.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); } } };
 })();
 
 /* ---------- shell: resize, modes, sheets on phones, lights, boot ---------- */
@@ -331,7 +346,7 @@ function loop(now){ const dt = Math.min(.05, (now - last)/1000); last = now; APP
   requestAnimationFrame(loop); }
 function boot(){
   const cnt = g => MODELS.filter(m => m.group === g).length;
-  $("load").textContent = `${cnt("Cast")} cast · ${cnt("Crowd kit")} crowd kit · ${cnt("Creatures")} creatures · ${cnt("Vehicles")} vehicles · ${cnt("Sets")} sets · ${cnt("Props")} props · ${cnt("Effects")} effects · ${SCREENS.count} in-show screens`;
+  $("load").textContent = `${MODELS.length} models on the shelf: ${cnt("Cast")} cast, ${cnt("Crowd kit")} crowd, ${cnt("Town places")} named places in town, ${cnt("Town buildings")} town buildings, ${cnt("Street")} street pieces, ${cnt("Vehicles") + cnt("Town cars")} vehicles and ${cnt("Props")} props, plus ${SCREENS.count} in-show screens`;
   const L0 = store.get("light"); if (L0 && LIGHTS[L0]){ APP.light = L0; for (const o of $("lights").querySelectorAll("button")) o.setAttribute("aria-pressed", o.dataset.l === L0); }
   resize(); LAB.enter(); $("lab").hidden = true; APP.mode = null; APP.titleUp = true;
   const start = m => { $("title").classList.add("off"); APP.titleUp = false; setMode(m); canvas.focus(); };

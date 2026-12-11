@@ -59,11 +59,12 @@ SET.roof = () => { const g = new THREE.Group(), W = 12, D = 9, p = [];
 };
 /* ---- Lantern Crossing (Part 1 / news): tracks, crossing signals, barrier arm, platform, lanterns, hydrangeas ---- */
 SET.crossing = () => { const g = new THREE.Group(), p = [], LEN = 16;
-  p.push([TK.at(TK.blk(LEN, .1, 7, .02), [0, -.05, 0]), (q) => (Math.abs(q.z) < 1.4 ? "#5a524b" : "#3d3a3c")]);
-  for (let x = -LEN/2 + .3; x < LEN/2; x += .6) p.push([TK.at(TK.blk(.22, .1, 2.4, .1), [x, .05, 0]), "#5c4636"]);
-  for (const z of [-.72, .72]) p.push([TK.at(TK.blk(LEN, .12, .07, .3), [0, .16, z]), "#8d8a84", "m"]);
+  p.push([TK.at(TK.blk(LEN, .1, 7, .02), [0, -.05, 0]), (q) => (Math.abs(q.z) < 1.4 ? "#5a524b" : "#3d3a3c"), "", "asphalt"]);
+  p.push([TK.at(TK.blk(LEN, .16, 3.2, .05, { taper: .82, taperZ: .8 }), [0, .02, 0]), (q) => ["#6d6862", "#5d5852", "#7a756e", "#55514c"][Math.floor(TK.hash(Math.round(q.x*14), 1, Math.round(q.z*14))*4)], "", "concrete"]); // ballast
+  for (let x = -LEN/2 + .3; x < LEN/2; x += .6) p.push([TK.at(TK.blk(.24, .12, 2.4, .08), [x, .1, 0]), "#8a857c", "", "concrete"], [TK.at(TK.blk(.1, .03, .1, .3), [x, .17, .72]), "#3b3735", "m"], [TK.at(TK.blk(.1, .03, .1, .3), [x, .17, -.72]), "#3b3735", "m"]); // sleepers and rail clips
+  for (const z of [-.72, .72]) p.push([TK.at(TK.blk(LEN, .03, .14, .2), [0, .175, z]), "#4a4542", "m"], [TK.at(TK.blk(LEN, .1, .03, .2), [0, .23, z]), "#5a5450", "m"], [TK.at(TK.blk(LEN, .04, .07, .3), [0, .29, z]), (q, n) => (n.y > .7 ? "#c9c6c0" : "#6a625c"), "m"]); // rails: foot, web, polished head
   p.push([TK.at(TK.blk(2.2, .04, 7, .02), [3.5, .01, 0]), (q) => (Math.floor((q.z + 10)*1.2) % 2 ? "#e9e2cf" : "#3d3a3c")]); // road crossing paint
-  p.push([TK.at(TK.blk(7, .9, 1.9, .03), [-4.2, .45, -2.55]), "#8f8a80"], [TK.at(TK.blk(7, .02, .18, .1), [-4.2, .91, -1.72]), "#e8c23a"]); // platform with yellow edge
+  p.push([TK.at(TK.blk(7, .9, 1.9, .03), [-4.2, .45, -2.55]), "#8f8a80", "", "concrete"], [TK.at(TK.blk(7, .02, .18, .1), [-4.2, .91, -1.72]), "#e8c23a"]); // platform with yellow edge
   for (const z of [1.9, -1.9]) { const x = 3.5 + (z > 0 ? 1.4 : -1.4);
     p.push([TK.at(TK.blk(.14, 3.0, .14, .2), [x, 1.5, z]), (q) => (Math.floor(q.y*3) % 2 ? "#1d1d1f" : "#e9e2cf")]);
     p.push([TK.at(TK.blk(1.3, .16, .04, .2), [x, 2.75, z + (z > 0 ? .1 : -.1)], [0, 0, .7]), "#e9e2cf"], [TK.at(TK.blk(1.3, .16, .04, .2), [x, 2.75, z + (z > 0 ? .1 : -.1)], [0, 0, -.7]), "#e9e2cf"]); // crossbuck
