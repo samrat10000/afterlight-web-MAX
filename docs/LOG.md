@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · 30-second town film (showcase/): 8 shots, lightning, fire, storm, rift, title; research notes; film mode in play.js; published
 - 2026-12-12 · Claude (Duet) · Kagari's room made cosy as Sam asked: open to the roof, big roof window over the futon, glass wall to the garden, andon, blankets, books; eave slab over the ground floor cut to a ring; home test page updated; headless sky check added
 - 2026-12-12 · Claude (Duet) · Kagari and Mina's home: walk-in two-storey Japanese house (genkan, living room, Kagari's room, kitchen, stair, Mina's room with skylight and balcony), on the map, 3 lab models (124); test page published, main pages not yet
 - 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished

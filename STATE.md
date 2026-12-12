@@ -66,8 +66,18 @@ Working now: (nobody)
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
+- Showcase film (12-12, `showcase/`, research in `docs/RESEARCH-SHOWCASE.md`): a 30-second film of the town that plays itself on
+  load, for Sam's first post. 8 shots: a bolt hits the pagoda in a storm (hook at 0.14 s), dawn mist on the river, the train at
+  golden hour, the lamps come on (camera rises up the main street), rain on a low car shot with Kagari driving, a warehouse fire
+  in the yards, lightning overhead from the plaza, Kagari on the north hill as the rift opens, then the title. New effects in
+  `showcase/js/film.js`: branching lightning with return strokes and a flash that lights sky, fog, water and town; sheet lightning;
+  fire (flame cards, embers, smoke, firelight); thunder shake. 9:16 reel and 16:9 switch, replay, pause, hide controls. No sound
+  (voice comes later, from Sam). play.js gets a film mode (G.mode "film") and a sky flash uniform; town page unchanged in use.
+  `tools/pack-showcase.sh` builds the publish copy. Headless: all 8 shots play, 0 errors, cameras clear of buildings; town page
+  test still 0 errors. NOT seen in a browser yet.
+
 ## Next
-awaiting Sam: walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
+awaiting Sam: watch the 30-second town film (link in docs/ARTIFACTS.md) in Chrome, phone and desktop, and say which shots to change before the voice goes on. Also walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.
