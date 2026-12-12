@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · TREX_HILL analysed; its Hill Kit page published as is; all 11 cars + caravan in the lab as V-05 to V-16 (hillkit.js + overland.js), renamed, clear glass, interiors, lamps; headless 0 errors
 - 2026-12-12 · Claude (Duet) · Kagari's room made cosy as Sam asked: open to the roof, big roof window over the futon, glass wall to the garden, andon, blankets, books; eave slab over the ground floor cut to a ring; home test page updated; headless sky check added
 - 2026-12-12 · Claude (Duet) · Kagari and Mina's home: walk-in two-storey Japanese house (genkan, living room, Kagari's room, kitchen, stair, Mina's room with skylight and balcony), on the map, 3 lab models (124); test page published, main pages not yet
 - 2026-12-12 · Claude (Duet) · P1_S06 restaged as two shots that read (worker changes the channel in full view, Kagari takes the keys); Part 1 59.5 s; page republished

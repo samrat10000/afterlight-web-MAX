@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: (nobody)
+Working now: Claude (Duet), TREX_HILL cars in the lab (lab/js/hillkit.js, overland.js, catalog), then the hill country beyond the mountains (city)
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
@@ -33,6 +33,11 @@ Working now: (nobody)
   ones arrive after it leaves. Street life: about 37 parked scooters, 10 utility cabinets, 40 netted rubbish points (own random stream).
   `tools/headless.js city|lab <three pkg>` runs the pages in Node with real three geometry (no GPU): 0 errors, paths through both rooms open,
   11 of 12 waiters board. Shaders are NOT compiled here and nothing is seen yet: first job is a real browser look.
+- Overland cars (12-12, this branch claude/project-thread-dxhled, which also merges claude/project-thread-7j0jmd): Sam's TREX_HILL Hill Kit
+  copied in as `lab/js/hillkit.js` (as it is; r147 code that runs on r128), and `lab/js/overland.js` turns 11 cars + the caravan into AFTERLIGHT
+  models V-05 to V-16 (new names, car space nose +z, AFTERLIGHT colours and look layer, clear glass, interiors with RHD dash and seats,
+  lamps off/lit, wheels as own groups). Badge "From TREX HILL". Kit page published as its own artifact (docs/ARTIFACTS.md).
+  Headless: 136 models, 0 errors, all 12 build, head lamps in front. NOT seen in a real browser.
 - Episode 1 player (`episode/`, 12-12, branch claude/project-thread-7j0jmd): 9:16 frame, part shelf, play, pause, scrub, shot chips,
   captions, sound cue marks (no audio, per DECISIONS), clean frame for screen recording. Part 1, "The Butcher of Lantern Crossing",
   is built: 55 s, shots P1_S01 to P1_S08 from `episode/data/shots.json`, bible text and names (Kagari, 204 DEAD). New sets in
@@ -90,13 +95,16 @@ Working now: (nobody)
   `git submodule update --init assets` = with the art.
 
 ## Next
+awaiting Sam: look at the overland cars test lab (docs/ARTIFACTS.md) and say what to change. Then (Sam said yes): the TREX_HILL hill country joined
+beyond the town's mountains, built only as the player nears it, with its own seasons, buildings and weather.
+
 awaiting Sam: walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes).
 
 Episode, awaiting Sam: look at the polished Part 1 (window street, focus, grade, handheld) and say what still looks wrong, then sound notes; Parts 2 to 7 held until then (each part is one
 `episode/js/partN.js` registering `EP.PARTS[N]`; Parts 2 to 7 need the school roof, the guild office, the station tracks and the
 train interior as episode sets, the Collector, and the missing keyframes for P5 to P7).
 
-awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). Version 7, after that look:
+Version 7, after Sam's look at the V6 speed pages:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.

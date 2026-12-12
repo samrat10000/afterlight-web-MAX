@@ -131,8 +131,8 @@ const LAB = (() => {
   const fmt = n => n >= 10 ? n.toFixed(1) : n.toFixed(2);
   function renderCard(m, inst){
     $("c-file").textContent = "FILE " + (m.num || "—");
-    const sb = $("c-status"); sb.className = "badge " + (m.status === "bible" ? "bible" : m.status === "town" ? "town" : "art"); sb.textContent = m.status === "bible" ? "Proposal" : m.status === "town" ? "From the town" : "From art";
-    sb.title = m.status === "bible" ? "Built from the bible text only. Check it before it's locked." : m.status === "town" ? "Made by the same code that builds the town set, so it matches the street exactly." : "Built from your approved art in the repo.";
+    const sb = $("c-status"); sb.className = "badge " + (m.status === "bible" ? "bible" : m.status === "town" ? "town" : m.status === "kit" ? "kit" : "art"); sb.textContent = m.status === "bible" ? "Proposal" : m.status === "town" ? "From the town" : m.status === "kit" ? "From TREX HILL" : "From art";
+    sb.title = m.status === "bible" ? "Built from the bible text only. Check it before it's locked." : m.status === "kit" ? "Sam's TREX_HILL car, brought into AFTERLIGHT with clear glass, an interior and the AFTERLIGHT look. Check it before it's locked." : m.status === "town" ? "Made by the same code that builds the town set, so it matches the street exactly." : "Built from your approved art in the repo.";
     $("c-group").textContent = groupOf(m); $("c-name").textContent = m.name || m.id; $("c-role").textContent = m.role || "";
     const s = st.size; $("c-size").textContent = inst.isRig ? `${(m.height || s.y).toFixed(2)} m tall, ${((m.height || s.y)/1.6*100).toFixed(0)}% of Kagari's height` : `${fmt(s.x)} × ${fmt(s.z)} m, ${fmt(s.y)} m high`;
     $("c-tris").textContent = inst.ntris.toLocaleString("en") + " triangles" + (inst.parts.length ? ` in ${inst.parts.length} parts` : "");
@@ -152,7 +152,7 @@ const LAB = (() => {
       $("acts").innerHTML = Object.keys(ACT_INFO).map(a => `<button data-a="${a}" aria-pressed="${a === st.act}">${ACT_INFO[a].label}</button>`).join(""); }
   }
   function spec(){ const m = st.inst.meta, s = st.size;
-    return [`AFTERLIGHT ${m.num || ""}: ${m.name}`, `${groupOf(m)}: ${m.role || ""}`, `Status: ${m.status === "bible" ? "proposal from the bible text" : m.status === "town" ? "piece of the town set" : "built from approved art"}`, `Source: ${m.src || "—"}`,
+    return [`AFTERLIGHT ${m.num || ""}: ${m.name}`, `${groupOf(m)}: ${m.role || ""}`, `Status: ${m.status === "bible" ? "proposal from the bible text" : m.status === "kit" ? "from Sam's TREX_HILL kit" : m.status === "town" ? "piece of the town set" : "built from approved art"}`, `Source: ${m.src || "—"}`,
       `Size: ${st.inst.isRig ? (m.height || s.y).toFixed(2) + " m tall" : fmt(s.x) + " x " + fmt(s.z) + " m, " + fmt(s.y) + " m high"}`, `Mesh: ${st.inst.ntris} triangles`, `Palette: ${(m.palette || []).join(" ")}`,
       `Parts: ${(m.parts || []).join("; ")}`, m.notes ? `Notes: ${m.notes}` : ""].filter(Boolean).join("\n"); }
   $("copyspec").onclick = () => st.inst && copyText(spec());
