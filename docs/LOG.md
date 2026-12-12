@@ -1,5 +1,7 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude · trailer round 9 fixes: drone bed carried to the title (second copy, new `o` file offset), Lantern Crossing bell and phone buzz made in the page (`gen/` sounds, EP.GEN), Save as video (frame-exact 1080x1920 H.264+AAC MP4 via WebCodecs + mp4-muxer, overlays drawn in, sound mixed offline), trailer-dist stops on missing score files, export dry run in episode-check (EXPORT=1); not yet seen in a real browser
+
 - 2026-12-12 · Claude · trailer audit (docs/TRAILER-AUDIT.md): headless check clean, but drone cuts at 30.8 s, score files only on ASSESTS-MAX branch yynlj1, crossing has no barriers/lamps/bell, phone buzz is the headlamp sound, time warp slows Mina's throw 1.46x; ranked visual issues and an 11-step fix order (sound, export mode, lenses, town life first); no real frames seen
 
 - 2026-12-12 · Claude · reindeer rebuilt organic (lofted body, ribs, skull with real jaw, ragged hide; creature viewer trailer/deer.html); docs/NEW-CLAUDE.md (start page for any new Claude: repos, checks, publish, Chrome) and docs/VOICES.md (locked ElevenLabs settings); published

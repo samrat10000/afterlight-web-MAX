@@ -13,6 +13,14 @@ no narration). This trailer replaces it as the first thing Sam posts. Published:
   lookout x -12000, crossing x 2000), 10 shots, captions, sounds, title card, lightning.
 - `tools/trailer-dist.sh <dir>`: builds the publish folder (paths rewritten, sfx WAV to MP3, `audio/tr/*.mp3`).
 
+## Round 9 fixes (12-12, after docs/TRAILER-AUDIT.md): sound and Save as video
+- **Drone:** the file fades out by itself at 28-29.7 s, so a second copy (`o: 4.5`, i.e. starting 4.5 s into the file, in step with its pulse) takes over from 26.5 s and fades under the title boom. Both copies are in real seconds (`real: true`).
+- **Sounds made in the page:** a sound whose src is `gen/<name>` is built by `EP.GEN[name](audioContext)` in `episode/js/player.js`, no file needed. `gen/xbell` is the Lantern Crossing bell (struck bell twice a second, loops without a seam), used over the hook and drive and faintly behind the reindeer, about 11 dB under the narration. `gen/buzz` is the phone vibrating (two pulses), replacing the headlamp motor sound in T6a. Player sounds also take `o` (seconds into the file to start from).
+- **Save as video** (button under the stage, or E): poses every frame at exactly t = i/fps, renders at 1080×1920 (Extra sharp = 2160×3840 scaled down), draws the caption, title card and fade on top, mixes the whole sound list offline, and writes an H.264 + AAC MP4 with WebCodecs and mp4-muxer (jsdelivr, pinned 5.2.2). Captions follow the Captions button. Inside claude.ai the file is saved through the page's `downloads` capability (declare `{downloads: true}` after publishing a new page); elsewhere it is a plain download. Needs desktop Chrome or Edge; slower than real time.
+- **Checks:** `EXPORT=1 ROOT=trailer node tools/episode-check.js <three> 1` adds a dry run of the export with stand-in encoders (all frames, sound mixed, size and time put back). `tools/trailer-dist.sh` now stops if any `tr/` file the trailer names is missing.
+- **Still open (audit order):** score files onto ASSESTS-MAX main, barriers and lamps at the crossing, lens pass, town life, the 204 beat, ending, retime, close-ups, set polish. Not yet seen in a real browser.
+- hillkit's dangling-charm sway now follows the film clock instead of the wall clock, so it matches in the export.
+
 ## Round 7-8 (12-12): what changed, read first
 - Length 36 s real. Shots are designed on a 30 s clock and stretched by piecewise-linear knots `KN` at the end of trailer.js
   (`W(t)` real -> design) so each shot holds under its narration line. Edit shot times in design seconds; VO times are real seconds.

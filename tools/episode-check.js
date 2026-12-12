@@ -34,7 +34,8 @@ g.AUDIO_BASE = AUD; g.AUDIO_SFX = ".wav";
 g.fetch = url => Promise.resolve(fs.existsSync(url) ? { ok: true, arrayBuffer: () => Promise.resolve({ url, size: fs.statSync(url).size }) } : { ok: false, status: 404 });
 const node = () => ({ gain: { value: 1, setTargetAtTime(){} }, frequency: { value: 0 }, connect: noop, disconnect: noop });
 g.AudioContext = class { constructor(){ this.state = "running"; this.destination = node(); } get currentTime(){ return now/1000; } resume(){ this.state = "running"; return Promise.resolve(); }
-  createGain(){ return node(); } createBiquadFilter(){ return node(); }
+  createGain(){ return node(); } createBiquadFilter(){ return node(); } get sampleRate(){ return 8000; }
+  createBuffer(ch, len, sr){ const d = [...Array(ch)].map(() => new Float32Array(len)); return { url: path.join(AUD, "gen"), duration: len/sr, length: len, sampleRate: sr, numberOfChannels: ch, getChannelData: i => d[i] }; }
   decodeAudioData(b, ok){ ok({ url: b.url, duration: /\.wav$/.test(b.url) ? (b.size - 44)/96000 : 3 }); }
   createBufferSource(){ const n = node(); n.start = (w, off) => { started.push({ src: path.relative(AUD, n.buffer.url), off: +off.toFixed(2) }); }; n.stop = noop; return n; } };
 g.window = g; g.self = g; g.globalThis = g; vm.createContext(g);
@@ -91,6 +92,21 @@ for (const s of srcs){ let file;
   P.seek(0); P.play(true); for (let i = 0; i < Math.ceil(part.dur*30) + 20; i++) await frame(1/30);
   out.sounds = { listed: (part.sounds || []).length, started: started.length, first: started.slice(0, 40).map(x => x.src + "@" + x.off) };
   out.playedTo = +P.G.t.toFixed(2); out.ended = P.G.ended; out.ms = Date.now() - t0;
+  // EXPORT=1: a dry run of "Save as video" with stand-in WebCodecs, offline audio and muxer: every frame posed and encoded once, the
+  // sound list mixed, and the player's size and time put back afterwards. Nothing is drawn or written; it checks the control flow
+  if (process.env.EXPORT){ const X = { frames: 0, keys: 0, audio: 0, mixed: 0, ts: [] }, fakeBuf = (ch, len) => { const d = [...Array(ch)].map(() => new Float32Array(len)); return { length: len, numberOfChannels: ch, sampleRate: 48000, duration: len/48000, getChannelData: i => d[i] }; };
+    Object.assign(g, { VideoFrame: class { constructor(src, o){ this.t = o.timestamp; } close(){} }, AudioData: class { constructor(o){ this.n = o.numberOfFrames; } close(){} },
+      VideoEncoder: class { static isConfigSupported(c){ return Promise.resolve({ supported: c.codec === "avc1.640033" }); } constructor(o){ this.o = o; this.encodeQueueSize = 0; } configure(c){ X.vcfg = c.codec; } encode(f, k){ X.frames++; X.ts.push(f.t); if (k && k.keyFrame) X.keys++; this.o.output({ v: 1 }, {}); } flush(){ return Promise.resolve(); } close(){} },
+      AudioEncoder: class { static isConfigSupported(c){ return Promise.resolve({ supported: c.codec === "mp4a.40.2" }); } constructor(o){ this.o = o; } configure(){} encode(d){ X.audio += d.n; this.o.output({ a: 1 }, {}); } flush(){ return Promise.resolve(); } close(){} },
+      OfflineAudioContext: class { constructor(ch, len){ this.len = len; this.destination = {}; } createGain(){ return { gain: { value: 1, setValueCurveAtTime(){} }, connect(){} }; } createBiquadFilter(){ return { frequency: { value: 0 }, connect(){} }; }
+        createBufferSource(){ return { connect(){}, start(){ X.mixed++; }, stop(){} }; } startRendering(){ return Promise.resolve(fakeBuf(2, this.len)); } },
+      Mp4Muxer: { ArrayBufferTarget: class { constructor(){ this.buffer = new ArrayBuffer(8); } }, Muxer: class { constructor(o){ this.target = o.target; X.muxAudio = o.audio && o.audio.codec; } addVideoChunk(){ X.vChunks = (X.vChunks || 0) + 1; } addAudioChunk(){ X.aChunks = (X.aChunks || 0) + 1; } finalize(){ X.final = true; } } } });
+    P.layout(); const pr0 = P.ctx.renderer.getPixelRatio(), size0 = [P.ctx.renderer.w, P.ctx.renderer.h]; P.seek(12.3); // the page's own ratio and size, which the export must put back
+    let r = null; try { r = await P.exportVideo({ fps: 30, ss: 2 }); } catch (e) { errors.push("export: " + (e.stack || e)); }
+    const N = Math.round(part.dur*30), mono = X.ts.every((v, i) => !i || v > X.ts[i - 1]);
+    out.export = { ok: !!r, name: r && r.name, frames: X.frames, want: N, keyframes: X.keys, monotonic: mono, lastFrameS: +(X.ts[X.ts.length - 1]/1e6).toFixed(3), codec: X.vcfg, audioCodec: X.muxAudio, audioSeconds: +(X.audio/48000).toFixed(2),
+      soundsMixed: X.mixed, missing: r && r.missing, finalized: !!X.final, pixelRatioAfter: P.ctx.renderer.getPixelRatio(), sizeAfter: [P.ctx.renderer.w, P.ctx.renderer.h], tAfter: +P.G.t.toFixed(2) };
+    if (!r || X.frames !== N || !mono || !X.final || P.ctx.renderer.getPixelRatio() !== pr0 || P.ctx.renderer.w !== size0[0] || P.ctx.renderer.h !== size0[1] || Math.abs(P.G.t - 12.3) > .01) errors.push("export dry run failed"); }
   let meshes = 0, tris = 0; P.ctx.scene.traverse(o => { if (o.isMesh){ meshes++; const q = o.geometry; tris += (q.index ? q.index.count : (q.attributes.position ? q.attributes.position.count : 0))/3; } });
   Object.assign(out, { meshes, triangles: Math.round(tris) });
   console.log(JSON.stringify(out, null, 1)); process.exit(errors.length ? 1 : 0);

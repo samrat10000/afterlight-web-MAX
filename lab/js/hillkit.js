@@ -69,7 +69,7 @@ function Whip(len,segs,m,tip){const root=new T.Group(),nodes=[];let p=root;for(l
  const st={ox:0,oz:0,vx:0,vz:0,p0:new T.Vector3(),p1:new T.Vector3(),p2:new T.Vector3(),n:0},wp=new T.Vector3(),q=new T.Quaternion(),inv=new T.Quaternion(),acc=new T.Vector3();
  function update(dt,wind){if(dt<=0)return;root.getWorldPosition(wp);st.p2.copy(st.p1);st.p1.copy(st.p0);st.p0.copy(wp);if(st.n++<3)return;
   acc.copy(st.p0).addScaledVector(st.p1,-2).add(st.p2).divideScalar(dt*dt);acc.clampLength(0,60);root.parent.getWorldQuaternion(q);inv.copy(q).invert();acc.applyQuaternion(inv);
-  const k=60,c=3.2,g=.012;st.vx+=(-k*st.ox-c*st.vx-acc.x*g+wind*.02*Math.sin(performance.now()*.003))*dt;st.vz+=(-k*st.oz-c*st.vz-acc.z*g)*dt;st.ox+=st.vx*dt;st.oz+=st.vz*dt;
+  const k=60,c=3.2,g=.012;st.vx+=(-k*st.ox-c*st.vx-acc.x*g+wind*.02*Math.sin((st.ck=(st.ck||0)+dt)*3))*dt;st.vz+=(-k*st.oz-c*st.vz-acc.z*g)*dt;st.ox+=st.vx*dt;st.oz+=st.vz*dt;
   st.ox=T.MathUtils.clamp(st.ox,-.6,.6);st.oz=T.MathUtils.clamp(st.oz,-.6,.6);for(const n of nodes){n.rotation.z=-st.ox*.5;n.rotation.x=st.oz*.5}}
  return{root,top,update}}
 

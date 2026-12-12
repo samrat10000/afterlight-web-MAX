@@ -237,7 +237,12 @@ EP.PARTS[1] = (ctx) => {
   const captions = VO.map(([t0, d, line]) => ({ t0, t1: t0 + d - .1, who: "NARRATOR", line }));
   const fade = (a, b, c, d) => t => sm(a, b, t)*(1 - sm(c, d, t));
   const sounds = [
-    { src: "tr/drone.mp3", t0: 0, t1: 27.6, vol: t => 1.6*fade(0, 2, 26.8, 27.6)(t) },
+    // the drone file fades to nothing at 28-29.7 s (it is 30 s long), so a second copy picks up from 5 s into it, in step with its pulse, and carries the bed to the title boom (real seconds)
+    { src: "tr/drone.mp3", t0: 0, t1: 28.1, real: true, vol: t => 1.6*fade(0, 2, 27.0, 28.0)(t) },
+    { src: "tr/drone.mp3", t0: 26.5, t1: 33.5, o: 4.5, real: true, vol: t => 1.6*fade(26.5, 28.0, 32.6, 33.4)(t) },
+    // the Lantern Crossing bell (made in the page): rings through the hook and the drive into the light, softer under the narration; again, far off, behind the reindeer
+    { src: "gen/xbell", t0: 0, t1: 7.6, loop: true, lp: 6500, vol: t => (.3 - .12*sm(2.4, 2.9, t))*fade(0, .12, 6.9, 7.55)(t) },
+    { src: "gen/xbell", t0: 22.95, t1: 24.8, loop: true, lp: 3200, vol: t => .17*fade(22.95, 23.2, 24.3, 24.8)(t) },
     { src: "sfx/rain", t0: 0, t1: 7.6, loop: true, lp: 3000, vol: t => .3*fade(0, .2, 7.3, 7.6)(t) },
     { src: "sfx/rain", t0: 23.0, t1: 24.8, loop: true, lp: 3000, vol: .3 },
     { src: "tr/thunder.mp3", t0: .12, vol: .9 }, { src: "tr/thunder.mp3", t0: 1.3, vol: .55, lp: 1200 }, { src: "tr/thunder.mp3", t0: 2.2, vol: 1 },
@@ -248,7 +253,7 @@ EP.PARTS[1] = (ctx) => {
     { src: "sfx/static", t0: 17.2, vol: .12, lp: 4000 },
     { src: "sfx/engine", t0: 18.6, t1: 21.8, loop: true, vol: t => .4*fade(18.6, 19, 21.4, 21.8)(t) },
     { src: "sfx/popup", t0: 20.95, vol: .7 },
-    { src: "sfx/popup", t0: 21.95, vol: .7 }, { src: "sfx/popup", t0: 22.2, vol: .5, lp: 2600 },
+    { src: "gen/buzz", t0: 21.92, vol: .38, lp: 5000 }, // the phone vibrating (made in the page; it used to be the headlamp motor sound)
     { src: "tr/thunder.mp3", t0: 23.15, vol: .9 }, { src: "tr/thunder.mp3", t0: 24.1, vol: .7 },
     { src: "tr/riser.mp3", t0: 23.9, vol: .55 },
     { src: "sfx/rain", t0: 24.8, t1: 30, loop: true, lp: 2000, vol: t => .12*fade(24.8, 25.2, 29, 30)(t) },
