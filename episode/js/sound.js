@@ -305,4 +305,54 @@ G.p5score = async c => { const sr = c.sampleRate, D = 55, B = bus(sr, D);
   for (let j = 0; j < B.n; j++){ const f = 1 - sm(53.6, 55, j/sr); B.L[j] *= f; B.R[j] *= f; }
   bassHarm(B, .5, 4); return out(c, B, .6, .14); };
 
+
+/* ============================ PART 6 · Chosen ============================ */
+
+/* the book going into his hand: a warm low hum swelling under thousands of tiny glass glints, a liquid shimmer that climbs */
+G.melt = c => { const sr = c.sampleRate, D = 9.5, B = bus(sr, D), r = rng(1601);
+  for (let j = 0; j < B.n; j++){ const u = j/sr, e = sm(0, 2.5, u)*(1 - sm(D - 2, D, u)); let v = 0; for (const [f, g] of [[73.4, 1], [110, .6], [146.8, .35], [220, .2]]) v += sin(TAU*f*u*(1 + .002*sin(TAU*.3*u)))*g; pan(B, j, v*e*.12, 0); }
+  for (let k = 0; k < 900; k++){ const t0 = Math.pow(r()*.5 + .5, .8)*(D - 1.5), a0 = Math.round(t0*sr), f = 1800 + (t0/D)*5000 + (r()*.5 + .5)*2200, g = .02 + .05*(r()*.5 + .5)*sm(0, 3, t0), p = r()*.8;
+    for (let j = 0; j < Math.round(.12*sr) && a0 + j < B.n; j++){ const u = j/sr; pan(B, a0 + j, sin(TAU*f*u + 2*sin(TAU*f*.5*u)*exp(-u/.02))*exp(-u/.025)*g, p); } }
+  mixIn(B, hall(B, { room: .9, damp: .25, pre: .03 }), 1.2); return out(c, B, .65, .22); };
+
+/* Haru's pen writing on paper: a nib's dry scratch in strokes, a lift between words */
+G.pen = c => { const sr = c.sampleRate, D = 2.6, B = bus(sr, D), r = rng(1611), bp = biq("bp", 4200, 1.2, sr), bp2 = biq("bp", 2200, 2, sr);
+  let t = .05; while (t < D - .4){ const L = .07 + (r()*.5 + .5)*.18, a0 = Math.round(t*sr), n = Math.round(L*sr), sp = 6 + (r()*.5 + .5)*10;
+    for (let j = 0; j < n && a0 + j < B.n; j++){ const u = j/n, e = sin(Math.PI*u)**.7*(.6 + .4*sin(TAU*sp*j/sr)), x = r(); pan(B, a0 + j, (run(bp, x)*.9 + run(bp2, x)*.4)*e*.55, .1); }
+    t += L + (r() > .7 ? .14 : .02); }
+  mixIn(B, hall(B, { room: .5, damp: .4 }), .25); return out(c, B, .55, .16); };
+
+/* the timer: a pen tapping on a wooden desk, once */
+G.tick = c => { const sr = c.sampleRate, B = bus(sr, .6), r = rng(1621), bp = biq("bp", 1250, 5, sr), bp2 = biq("bp", 2700, 6, sr), lo = biq("bp", 420, 4, sr);
+  for (let j = 0; j < Math.round(.25*sr); j++){ const u = j/sr, x = r()*exp(-u/.0015); pan(B, j, (run(bp, x)*3 + run(bp2, x)*2 + run(lo, x)*2.2 + sin(TAU*1250*u)*exp(-u/.02)*.15), 0); }
+  mixIn(B, hall(B, { room: .55, damp: .45 }), .3); return out(c, B, .6, .2); };
+
+/* the Collector rearing: plates grinding, a groan from deep in it (low formants), the lanterns flaring with a rush of air */
+G.groan = c => { const sr = c.sampleRate, D = 7, B = bus(sr, D), r = rng(1631), bl = brown(rng(1632)), fm = [[180, 6], [420, 8], [720, 10]].map(([f, q]) => biq("bp", f, q, sr)); let ph = 0;
+  for (let j = 0; j < B.n; j++){ const u = j/sr, e = sm(0, 1.2, u)*(1 - sm(D - 2.2, D, u)), f0 = 38 + 10*sm(.5, 3, u) - 6*sm(4, 6.5, u) + 2*sin(TAU*3.1*u); ph += f0/sr;
+    const src = ((ph % 1) - .5)*2 + bl()*.6; let v = 0; fm.forEach((b, i) => { v += run(b, src)*(1.4 - i*.35); }); v = tanh(v*1.4)*e;
+    const air = run(fm[2], r())*.3*sm(2, 3, u)*(1 - sm(3.5, 5, u)); B.L[j] += v*.5 + air; B.R[j] += v*.46 + air*.8; }
+  mixIn(B, hall(B, { room: .96, damp: .3, pre: .05, lo: 50 }), 1.4); bassHarm(B, .9, 5); return out(c, B, .8, .3); };
+
+/* "Kagari?": the pen's scratch run backwards for four frames, a faint warm tone, cut dead */
+G.penrev = c => { const sr = c.sampleRate, D = .45, B = bus(sr, D), r = rng(1641), bp = biq("bp", 3800, 1.3, sr), n = Math.round(.17*sr);
+  for (let j = 0; j < n; j++){ const u = j/n, e = pow(u, 2.2)*(.7 + .3*sin(TAU*14*j/sr)); pan(B, j, run(bp, r())*e*.9, -.05); }
+  for (let j = 0; j < Math.round(.1*sr); j++){ const u = j/sr, e = sm(0, .01, u)*(1 - sm(.08, .1, u)); pan(B, n + j, (sin(TAU*293.7*u) + .4*sin(TAU*587.3*u))*e*.18, 0); }
+  return out(c, B, .5, .14); };
+
+/* Part 6's score. 0-6: nothing (the script's total silence). 6-15.5: a deep warm swell, D major building from the bottom.
+   15.5-28: it settles into a held chord the pop-ups write over; the motif's first three notes as the book's words appear.
+   28.45-29: gone. 29-40: low clustered dread as it rears. 40-50: nothing; only the ticks */
+G.p6score = async c => { const sr = c.sampleRate, D = 50, B = bus(sr, D);
+  strings(B, [[6.2, 15.8, 38, .42, 0, 3.2, 1.4], [6.6, 15.8, 45, .32, -.2, 3.2, 1.4], [7.4, 15.8, 50, .26, .2, 3.0, 1.4], [9.0, 15.8, 54, .22, -.3, 2.6, 1.4], [11.0, 15.8, 57, .18, .3, 2.4, 1.4], [12.6, 15.8, 62, .15, 0, 2.2, 1.4], [13.8, 15.8, 69, .08, .2, 2.0, 1.4]], { bright: .9 }); await tick();
+  strings(B, [[15.3, 28.3, 50, .16, -.2, 1.6, .1], [15.3, 28.3, 57, .13, .2, 1.6, .1], [15.3, 28.3, 62, .1, 0, 1.6, .1], [15.3, 28.3, 38, .2, 0, 1.6, .1]], { bright: .7 }); await tick();
+  sub(B, 6.2, 16, 26, .5); sub(B, 15.3, 28.4, 26, .25);
+  bell(B, 15.7, 74, .18, -.3, 1.6); bell(B, 16.1, 81, .16, .3, 1.6); bell(B, 16.5, 77, .16, 0, 2.2); bell(B, 22.6, 69, .12, 0, 2.4);
+  strings(B, [[29.2, 40.2, 25, .42, -.2, 2.6, .05], [29.4, 40.2, 26, .38, .2, 2.6, .05], [31.0, 40.2, 31, .3, 0, 2.6, .05], [33.0, 40.2, 32, .26, .3, 2.2, .05], [35.4, 40.2, 86, .05, -.3, 2, .05]], { bright: .6 }); await tick();
+  sub(B, 29.2, 40.3, 25, .5);
+  await tick(); for (let j = 0; j < B.n; j++){ const u = j/sr; if (u > 28.4 && u < 29.15){ const cut = u < 28.45 ? 1 - (u - 28.4)/.05 : 0; B.L[j] *= cut; B.R[j] *= cut; } if (u > 40.2){ const cut = u < 40.26 ? 1 - (u - 40.2)/.06 : 0; B.L[j] *= cut; B.R[j] *= cut; } }
+  mixIn(B, hall(B, { room: .93, damp: .3, pre: .035, lo: 100 }), 1.4);
+  for (let j = 0; j < B.n; j++){ const u = j/sr; if (u > 28.4 && u < 29.1){ B.L[j] *= .0; B.R[j] *= .0; } if (u > 40.4){ const f = exp(-(u - 40.4)/.6); B.L[j] *= f; B.R[j] *= f; } }
+  bassHarm(B, .5, 4); return out(c, B, .6, .14); };
+
 })();

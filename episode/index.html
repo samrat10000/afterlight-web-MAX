@@ -169,6 +169,7 @@ body.clean #stage{border-radius:0;box-shadow:none}
 <script src="js/sets4.js"></script>
 <script src="js/part4.js"></script>
 <script src="js/part5.js"></script>
+<script src="js/part6.js"></script>
 <script>
 // start after the fonts land (the canvas textures draw text), but never wait more than 2.5 s
 (function(){ let go = false; const run = () => { if (go) return; go = true; setTimeout(() => { try { PLAYER.start(); } catch (e) { console.error(e); document.getElementById("loading").textContent = "The episode could not start here: " + e.message; } }, 30); };

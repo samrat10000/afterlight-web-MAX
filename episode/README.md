@@ -1,6 +1,6 @@
 # episode/ · the Episode 1 player
 
-Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 5 are built; Parts 6 and 7 show on the shelf as next. `#part5` in the address opens on Part 5.
+Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 6 are built; Part 7 shows on the shelf as next. `#part6` in the address opens on Part 6.
 Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the CDN, then the shared kit from `../lab/js/`).
 
 ## Files
@@ -17,6 +17,7 @@ Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the 
 | `js/sets4.js` | `EP.trackNight` (the crossing at 11:58 pm in the rain: track, wires, four cars going violet, the open door, the tear in the air, the city), `EP.riftCarriage` (the carriage that goes on forever, upside down: seats on the ceiling, broken windows onto violet nothing, rain falling up, three gangway doors) |
 | `js/part4.js` | Part 4, "The last train", 55 s, 13 shots (the script's beats P4_S01 to S07 plus S02b, S03b, S05b, S06b, S06c, S07b) |
 | `js/part5.js` | Part 5, "Bait", 55 s, shots P5_S01 to P5_S07 as in the shot pack (uses `EP.riftCarriage` from sets4.js) |
+| `js/part6.js` | Part 6, "Chosen", 50 s, shots P6_S01 to P6_S07; Haru's handwriting drawn into the picture with `EP.hud` (kit3.js) |
 | `data/shots.json`, `data/SHOTS.md` | Sam's shot pack (from the Hinterland- repo, `afterlight/01-EP1-Keyframes-P1-P4/.../`), copied as is. Keyframe images stay out of this repo |
 | `data/shots.js` | `window.SHOTS`, made from shots.json by `tools/shots2js.py` (keyframe paths dropped) |
 
@@ -67,3 +68,11 @@ The bible wins on text and names (DECISIONS).
 - From 38 s everything runs slow; the glovebox drops open (38.95-40.5 s) on the amber book with the "For Kagari." tag. His left hand (the glovebox is on his left) comes off his lap toward it and doesn't touch it.
 - P5_S07 is shot at 65 mm, not the pack's 75 mm, so the book and the hand both fit the 9:16 frame.
 - The narrator's line (N06) is a caption; its file slot is `vo/N06_v2.mp3`, not recorded yet.
+
+## Part 6 against the script (Claude, 12-12)
+- Picks up where Part 5 ends. His hand can't reach the glovebox from the driver's seat, so the book comes to him: it lifts off the dropped lid and drifts to his fingertip in total silence (0-2.4 s). That is a staging choice of mine; say if the book should stay put.
+- 6-15 s: the book goes to amber light and runs into his fingertip as drops of light; three amber vein lines climb his arm to his eyes; his eyes open amber behind the red glasses at 13.9 s.
+- The pop-ups are drawn into the picture in Haru's hand (EP.hud), so they are in the MP4: "AFTERLIGHT has chosen you." (15.8 s), "QUEST: Survive." over "3:00" in a quest frame (23 s), "Kagari?" for a quarter of a second (28.38 s), then the timer from 2:59 counting down once a second with a pen tap. The captions track carries the same words.
+- The Collector rears back over the wreck on a pivot under its middle (29.4-35.2 s), lanterns flaring, then its head comes down to look at him. P6_S06 is from just in front of his face, looking up through the broken windscreen.
+- P6_S07 is shot from in front of the bonnet, under his eyeline and a little to the passenger side, so the steering wheel doesn't cover his face.
+- No dialogue or narration in Part 6. All sound is made in the page.
