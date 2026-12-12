@@ -602,7 +602,7 @@ const CONES = (() => { const U = { uNight: { value: 0 }, uWet: { value: 0 }, uTi
 /* ---------- places: what the map and the title cards call each part of town ---------- */
 const PLACES = [
   ["station", "The station", 0, -22], ["hall", "Inside the station", null], ["crossing-150", "Lantern Crossing", -156, 7], ["crossing190", "The east crossing", 184, 7], ["crossingW", "The west crossing", -438, 7], ["crossingE", "The far crossing", 426, 7], ["westq", "The west houses", -505, -110], ["yards", "The yards", 505, -110], ["stair", "The long stair", null], ["shrine", "The shrine on the hill", null],
-  ["school", "The school", null], ["konbini", "The corner shop", null], ["storeDoor", "Inside the corner shop", null], ["laundry", "The laundromat", null], ["garage", "Halcyon's garage", null], ["garageIn", "Inside the garage", null], ["bath", "The bathhouse", null], ["bathIn", "Inside the bathhouse", null],
+  ["school", "The school", null], ["konbini", "The corner shop", null], ["storeDoor", "Inside the corner shop", null], ["laundry", "The laundromat", null], ["garage", "Halcyon's garage", null], ["garageIn", "Inside the garage", null], ["bath", "The bathhouse", null], ["bathIn", "Inside the bathhouse", null], ["home", "Kagari's home", null], ["homeIn", "Inside Kagari's home", null],
   ["pagoda", "The pagoda", null], ["river", "The river", null], ["paddies", "The rice fields", null], ["viaduct", "Under the viaduct", null]];
 function placeList(){ return PLACES.map(([k, name, x, z]) => { const p = TOWN.poi[k]; return { k, name, x: x ?? (p && p.x), z: z ?? (p && p.z) }; }).filter(p => p.x !== undefined && p.x !== null); }
 function placeAt(x, z){ let best = null, bd = 1e9; for (const p of placeList()){ const d = Math.hypot(p.x - x, p.z - z); if (d < bd){ bd = d; best = p; } }
@@ -679,7 +679,8 @@ function mapClick(e){ const cv = $("mapc"), r = cv.getBoundingClientRect(), px =
   let best = null, bd = 40; for (const p of placeList()){ const [qx, qy] = MAP.toPx(p.x, p.z), d = Math.hypot(qx - px, qy - py); if (d < bd){ bd = d; best = p; } }
   for (const c of CROWD){ if (!c.castId || c.castId === PL.id) continue; const [qx, qy] = MAP.toPx(c.p.x, c.p.z), d = Math.hypot(qx - px, qy - py); if (d < bd){ bd = d; best = { x: c.p.x + Math.sin(c.yaw)*4, z: c.p.z + Math.cos(c.yaw)*4 }; } }
   const [wx, wz] = best ? [best.x, best.z] : MAP.toW(px, py); teleport(wx, wz); toggleMap(false); }
-function teleport(x, z){ SHADOW.dirty = true; const p = new V3(x, 0, z); COL.push(p, .4, 0, 30); if (PL.inCar){ CAR.p.set(p.x, 0, p.z); CAR.v = 0; CAR.y = TOWN.groundAt(p.x, p.z, 200); } else { PL.p.copy(p); PL.y = TOWN.groundAt(p.x, p.z, 200); PL.v.set(0, 0, 0); }
+// teleport pushes out of what stands at head height only, so a ceiling overhead (a walk-in room) does not push the player out of the room
+function teleport(x, z){ SHADOW.dirty = true; const p = new V3(x, 0, z), gy = TOWN.groundAt(x, z, 200); COL.push(p, .4, gy + .2, gy + 1.8); if (PL.inCar){ CAR.p.set(p.x, 0, p.z); CAR.v = 0; CAR.y = TOWN.groundAt(p.x, p.z, 200); } else { PL.p.copy(p); PL.y = TOWN.groundAt(p.x, p.z, 200); PL.v.set(0, 0, 0); }
   CAMR.pos.set(p.x - Math.sin(CAMR.yaw)*5, PL.y + 3, p.z - Math.cos(CAMR.yaw)*5); CAMR.tgt.set(p.x, PL.y + 1.4, p.z); GRASS.reset(); for (const c of CROWD) spawnWalker(c, true); placeNow = ""; cam.position.copy(CAMR.pos); tileStep(); forestStep(); }
 
 /* ---------- who are we following: a contact sheet of the cast, each shot under the same light ---------- */
