@@ -323,7 +323,21 @@ function buildCrowd(n){ for (const k of ["suit", "halcyonA", "worker", "varsity"
   for (const st of (TOWN.staff || [])){ const t = TEMPL[st.kind]; if (!t) continue; const r = cloneRig(t); r.group.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(r.group);
     STAFF.push({ rig: r, x: st.x, z: st.z, ry: st.ry, y: TOWN.groundAt(st.x, st.z, 3), ta: st.x*.37, act0: st.act || "idle", act: st.act || "idle", talk: !!st.talk, role: st.role }); } }
 const STAFF = [];
-function staffStep(dt){ const cp = cam.position; for (const s of STAFF){ const d = Math.hypot(s.x - cp.x, s.z - cp.z); s.rig.group.visible = d < 120; if (!s.rig.group.visible) continue;
+// people waiting on a platform: when their train stands at the station they walk to the nearest door and step aboard; new ones turn up once it has gone
+function boardStep(s, dt, cp){ if (!TRAINS.length) return false; if (!s.T){ s.T = TRAINS.reduce((a, b) => Math.abs(b.tz - s.z) < Math.abs(a.tz - s.z) ? b : a); s.x0 = s.x; s.z0 = s.z; s.st = "wait"; s.bt = 0; }
+  const T = s.T, stopped = T.v === 0 && Math.abs(T.x) < 100;
+  if (s.st === "wait"){ if (!stopped){ s.bt = 0; return false; } s.bt += dt; if (s.bt < 2.5 + (Math.abs(s.x0*7.3) % 6)) return false;
+    let bx = 0, bd = 1e9; for (let i = 0; i < 4; i++){ const cx = T.x - i*20.6*T.dir; for (const o of [-5.8, 5.8]){ const dx = Math.abs(cx + o - s.x); if (dx < bd){ bd = dx; bx = cx + o; } } }
+    s.tx = bx + ((s.x0*13) % 1 - .5)*.5; s.tz = T.tz + Math.sign(s.z0 - T.tz)*1.45; s.st = "board"; }
+  if (s.st === "board"){ if (!stopped && T.v > 1.5){ s.st = "gone"; s.rig.group.visible = false; return true; }
+    const dx = s.tx - s.x, dz = s.tz - s.z, L = Math.hypot(dx, dz); if (L < .25){ s.st = "gone"; s.rig.group.visible = false; return true; }
+    const sp = Math.min(1.3, L*2), k = sp*dt/Math.max(L, 1e-3); s.x += dx*k; s.z += dz*k; s.ta += dt*sp/1.45;
+    const want = Math.atan2(dx, dz); let dd = Math.atan2(Math.sin(want - s.yaw0), Math.cos(want - s.yaw0)); s.yaw0 += dd*(1 - Math.exp(-dt*6));
+    s.rig.group.visible = Math.hypot(s.x - cp.x, s.z - cp.z) < 120; placeRig(s.rig, s.x, s.y, s.z, s.yaw0); driveRig(s.rig, "walk", s.ta, dt); return true; }
+  if (s.st === "gone"){ s.rig.group.visible = false; if (Math.abs(T.x) > 300 && Math.hypot(s.x0 - cp.x, s.z0 - cp.z) > 25){ s.x = s.x0; s.z = s.z0; s.yaw0 = s.ry; s.st = "wait"; s.bt = 0; return false; } return true; }
+  return false; }
+function staffStep(dt){ const cp = cam.position; for (const s of STAFF){ if (s.role === "waiting" && s.yaw0 !== undefined && boardStep(s, dt, cp)) continue;
+  const d = Math.hypot(s.x - cp.x, s.z - cp.z); s.rig.group.visible = d < 120; if (!s.rig.group.visible) continue;
   s.ta += dt; const near = s.talk && Math.hypot(s.x - PL.p.x, s.z - PL.p.z) < 3.2 && !PL.inCar; s.act = near ? "talk" : s.act0; let want = s.ry; if (near) want = Math.atan2(PL.p.x - s.x, PL.p.z - s.z);
   let dd = want - s.yaw0; if (s.yaw0 === undefined){ s.yaw0 = s.ry; dd = 0; } dd = Math.atan2(Math.sin(dd), Math.cos(dd)); s.yaw0 += dd*(1 - Math.exp(-dt*3));
   placeRig(s.rig, s.x, s.y, s.z, s.yaw0); driveRig(s.rig, s.act, s.ta, dt); } }
@@ -493,7 +507,7 @@ const CONES = (() => { const U = { uNight: { value: 0 }, uWet: { value: 0 }, uTi
 /* ---------- places: what the map and the title cards call each part of town ---------- */
 const PLACES = [
   ["station", "The station", 0, -22], ["hall", "Inside the station", null], ["crossing-150", "Lantern Crossing", -156, 7], ["crossing190", "The east crossing", 184, 7], ["crossingW", "The west crossing", -438, 7], ["crossingE", "The far crossing", 426, 7], ["westq", "The west houses", -505, -110], ["yards", "The yards", 505, -110], ["stair", "The long stair", null], ["shrine", "The shrine on the hill", null],
-  ["school", "The school", null], ["konbini", "The corner shop", null], ["storeDoor", "Inside the corner shop", null], ["laundry", "The laundromat", null], ["garage", "Halcyon's garage", null], ["bath", "The bathhouse", null],
+  ["school", "The school", null], ["konbini", "The corner shop", null], ["storeDoor", "Inside the corner shop", null], ["laundry", "The laundromat", null], ["garage", "Halcyon's garage", null], ["garageIn", "Inside the garage", null], ["bath", "The bathhouse", null], ["bathIn", "Inside the bathhouse", null],
   ["pagoda", "The pagoda", null], ["river", "The river", null], ["paddies", "The rice fields", null], ["viaduct", "Under the viaduct", null]];
 function placeList(){ return PLACES.map(([k, name, x, z]) => { const p = TOWN.poi[k]; return { k, name, x: x ?? (p && p.x), z: z ?? (p && p.z) }; }).filter(p => p.x !== undefined && p.x !== null); }
 function placeAt(x, z){ let best = null, bd = 1e9; for (const p of placeList()){ const d = Math.hypot(p.x - x, p.z - z); if (d < bd){ bd = d; best = p; } }

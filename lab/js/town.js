@@ -513,7 +513,12 @@ const footing = (c, x, z, len, alongX = true, h = .28) => alongX ? c.geo(U1, STO
 // the plain walls of a box body (sides and back), with a few side windows, a pipe, an AC, a meter
 function body(c, w, d, h0, h1, o = {}){ const up = o.upper || pick(PLAS), lo = o.lower || pick(WOOD), H = h0 + h1, sides = o.sides ?? true;
   // lower storey in boards, upper in plaster with exposed posts at the corners and the floor line
-  c.geo(U1, lo, "", o.lowerSurf ?? S.boards, mat(0, h0/2, -d/2, 0, 0, 0, w, h0, d - .02));
+  if (o.door){ const [da, db, dt] = o.door, T2 = .2, ls = o.lowerSurf ?? S.boards;
+    // a lower storey you can walk into: four walls with a doorway in the front, the caller fits the inside and the colliders
+    c.geo(U1, lo, "", ls, mat(0, h0/2, -d + T2/2 + .01, 0, 0, 0, w, h0, T2)); for (const sx of [-1, 1]) c.geo(U1, lo, "", ls, mat(sx*(w/2 - T2/2), h0/2, -d/2, 0, 0, 0, T2, h0, d - .02));
+    for (const [a, b] of [[-w/2, da], [db, w/2]]) c.geo(U1, lo, "", ls, mat((a + b)/2, h0/2, -T2/2 - .01, 0, 0, 0, b - a, h0, T2));
+    c.geo(U1, lo, "", ls, mat((da + db)/2, (h0 + dt)/2, -T2/2 - .01, 0, 0, 0, db - da, h0 - dt, T2)); for (const x of [da, db]) c.geo(U1, WOOD[2], "", S.wood, mat(x, dt/2, -.05, 0, 0, 0, .12, dt, .26)); }
+  else c.geo(U1, lo, "", o.lowerSurf ?? S.boards, mat(0, h0/2, -d/2, 0, 0, 0, w, h0, d - .02));
   c.geo(U1, up, "", o.upperSurf ?? S.plaster, mat(0, h0 + h1/2, -d/2, 0, 0, 0, w - .02, h1, d - .04));
   for (const sx of [-1, 1]) for (const sz of [0, -d]) c.geo(U1, WOOD[2], "", S.wood, mat(sx*(w/2 - .06), H/2, sz + (sz ? .06 : -.06), 0, 0, 0, .16, H, .16));
   c.geo(U1, WOOD[2], "", S.wood, mat(0, h0 + .02, -d/2, 0, 0, 0, w + .06, .16, d + .06));
@@ -522,7 +527,7 @@ function body(c, w, d, h0, h1, o = {}){ const up = o.upper || pick(PLAS), lo = o
   const xs = rnd() < .5 ? -1 : 1; c.pipe(xs*(w/2 - .2), .15, H - .1); c.pipe(-xs*(w/2 - .2), -d - .15, H - .1);
   const back = c.sub(mat(0, 0, -d, Math.PI)); if (rnd() < .7) back.ac(xs*(w/2 - .9), h0 + .7, 0); if (rnd() < .5) back.window(-xs*w*.2, h0 + 1.3, 0, 1.0, .9, {}); if (rnd() < .5) back.window(xs*w*.2, 1.5, 0, .8, .8, { lattice: true });
   if (rnd() < .8) c.side(-xs, w, -d*.3).meter(0, 1.4, 0);
-  c.coll(-w/2, -d, w/2, 0);
+  if (!o.door) c.coll(-w/2, -d, w/2, 0);
 }
 // a context on a side wall (facing +x or -x) at depth z, or any sub frame
 Ctx.prototype.sub = function(L){ const c = Object.create(Ctx.prototype); c.M = this.W(L); c.tile = this.tile; c.gy = this.gy; c.x = this.x; c.z = this.z; c.ry = this.ry; return c; };
@@ -1129,30 +1134,148 @@ PLACE.laundry = () => {
     c.tileRoof(w, d, h + 2.6, {}); T.lamps.push({ x: c.pt(0, 2.2, 1.0), col: "#e6f2ff", r: 9 }); T.poi.laundry = { x: 0, z: -128 }; }
 };
 PLACE.garage = () => {
-  // Halcyon: the garage on the east road. Two bays, a lift, tyres, drums, the board over the door
+  // Halcyon: the garage on the east road. Two bays you can walk into: the lift on the left, the work bay and the office on the right
   { const c = new Ctx(196, -101, -Math.PI/2, .05), w = 18, d = 15, h = 5.2; reserve(196, -110, 212, -92);
+    const box = (col, fin, surf, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => c.geo(U1, col, fin, surf, mat(x, y, z, ry, rx, rz, sx, sy, sz));
     c.geo(U1, "#9a9c96", "", S.concrete, mat(0, h/2, -d + .2, 0, 0, 0, w, h, .4)); for (const sx of [-1, 1]) c.geo(U1, "#8a8c86", "", S.concrete, mat(sx*(w/2 - .2), h/2, -d/2, 0, 0, 0, .4, h, d));
     c.geo(U1, "#8a8c86", "", S.concrete, mat(0, h - .7, 0, 0, 0, 0, w, 1.4, .4)); c.geo(U1, "#8a8c86", "", S.concrete, mat(0, (h - 1.4)/2, 0, 0, 0, 0, .8, h - 1.4, .4));
+    c.coll(-w/2, -d, w/2, -d + .4); for (const sx of [-1, 1]) c.coll(sx < 0 ? -w/2 : w/2 - .4, -d, sx < 0 ? -w/2 + .4 : w/2, 0); c.coll(-.4, -.2, .4, .2);
     for (const sx of [-1, 1]){ c.geo(U1, "#7d8a84", "s", S.metal, mat(sx*w/4, h - 1.6, .05, 0, 0, 0, w/2 - 1.2, 1.1, .1)); for (let y = h - 2.1; y < h - 1.1; y += .1) c.geo(U1, "#6d7a74", "s", S.metal, mat(sx*w/4, y, .11, 0, 0, 0, w/2 - 1.2, .02, .02)); }
     c.geo(U1, "#3a3836", "", S.concrete, mat(0, .03, -d/2, 0, 0, 0, w - .8, .06, d - .6)); c.metalRoof(w + .4, d, h + .1, h - .5, "#7a7a72");
     c.geo(U1, "#1f2a36", "s", S.paint, mat(0, h - .7, .26, 0, 0, 0, w*.7, 1.2, .1)); c.sign("halcyon", 0, h - .7, .32, w*.66, 1.05);
-    for (const sx of [-1, 1]){ c.geo(U1, "#c8352a", "s", S.paint, mat(-w/4 + sx*1.6, 1.3, -8, 0, 0, 0, .25, 2.6, .25)); c.geo(U1, "#3a3a3a", "m", S.metal, mat(-w/4 + sx*1.6, .9, -6.8, 0, 0, 0, .14, .08, 2.2)); }
-    for (let k = 0; k < 4; k++) c.geo(gK("TorusGeometry", .32, .12, 8, 16), "#1c1c1c", "", S.rubber, mat(w/2 - 1.4, .12 + k*.24, -3, 0, Math.PI/2));
-    for (let k = 0; k < 3; k++) c.geo(gCyl(.29, .29, .88, 14), pick(["#2a4a7a", "#7a2a2a", "#3a5a3a"]), "s", S.paint, mat(w/2 - 1.2 - (k % 2)*.7, .44, -d + 1.2 + k*.7));
-    c.geo(U1, "#4a4a48", "s", S.metal, mat(-w/2 + 1.2, .5, -d + 1.0, 0, 0, 0, 1.8, 1.0, .6)); c.geo(U1, "#b5b0a2", "", S.plastic, mat(-w/2 + 1.2, 2.2, -d + .45, 0, 0, 0, 1.6, 1.0, .05));
+    // the floor: painted bay lines, old oil stains, a drain grate, the inside face of the walls painted pale to waist height
+    for (const x of [-w/2 + .9, -.9, .9, w/2 - .9]) box("#d8b830", "s", S.paint, x, .065, -d/2 + .6, .12, .006, d - 2.6);
+    for (const [x, z, r] of [[-4.6, -6.4, 1.1], [-4.1, -8.6, .7], [3.6, -5.2, .8], [5.2, -7.4, .5], [-6.2, -4.2, .45]]) c.geo(gCyl(r, r, .004, 18), "#1a1a1a", "s", S.paint, mat(x, .064, z, 0, 0, 0, 1, 1, .7 + (x % 1)*.2));
+    box("#4a4c4a", "m", S.metal, 0, .066, -7, .5, .01, 5); for (let z = -9.3; z < -4.7; z += .18) box("#1e1e1e", "", S.metal, 0, .07, z, .42, .006, .05);
+    box("#c9c6b8", "", S.paint, 0, .6, -d + .42, w - 1, 1.2, .02); for (const sx of [-1, 1]) box("#c9c6b8", "", S.paint, sx*(w/2 - .42), .6, -d/2, .02, 1.2, d - 1);
+    // bay 1: the two-post lift, its arms swung out, the control box, a creeper and a trolley jack on the floor
+    for (const sx of [-1, 1]){ box("#c8352a", "s", S.paint, -w/4 + sx*1.6, 1.6, -8, .32, 3.2, .32); box("#3a3a3a", "m", S.metal, -w/4 + sx*1.6, .9, -6.8, .14, .08, 2.2); box("#3a3a3a", "m", S.metal, -w/4 + sx*1.6, .9, -9.2, .14, .08, 2.2, sx*.5);
+      box("#5a5a58", "m", S.metal, -w/4 + sx*1.6, .03, -8, .7, .06, .7); c.coll(-w/4 + sx*1.6 - .2, -8.2, -w/4 + sx*1.6 + .2, -7.8); }
+    box("#c8352a", "s", S.paint, -w/4, 3.25, -8, 3.5, .14, .2); box("#2a2a2c", "s", S.plastic, -w/4 - 1.95, 1.3, -8.25, .3, .4, .18); c.lampG(U1, mat(-w/4 - 1.95, 1.38, -8.15, 0, 0, 0, .06, .06, .02), "#7aff8a");
+    box("#2a2a2c", "s", S.plastic, -w/4 + .6, .12, -5.2, .5, .06, 1.2, .3); for (const dz of [-.45, .45]) for (const dx of [-.2, .2]) c.geo(gCyl(.05, .05, .04, 8), "#111", "", S.rubber, mat(-w/4 + .6 + dx, .05, -5.2 + dz, .3, 0, Math.PI/2));
+    box("#c8352a", "s", S.paint, -w/4 - 2.6, .16, -4.6, .5, .18, 1.0); box("#3a3a3a", "m", S.metal, -w/4 - 2.6, .55, -3.8, .05, .8, .05, 0, .6); c.geo(gCyl(.12, .12, .06, 12), "#3a3a3a", "m", S.metal, mat(-w/4 - 2.6, .28, -5.05));
+    // the left wall: steel racking full of boxed parts, the air compressor, a hose reel
+    for (const z0 of [-13.8, -11.6]){ for (const sx of [-1, 1]) for (const sz of [-1, 1]) box("#2f5a8a", "s", S.paint, -w/2 + .5 + sx*.38, 1.2, z0 + sz*.95, .05, 2.4, .05);
+      for (let r = 0; r < 4; r++){ const y = .2 + r*.62; box("#b8b6ae", "m", S.metal, -w/2 + .5, y, z0, .82, .03, 1.96);
+        for (let n = 0; n < 4; n++){ const tall = .22 + ((n + r) % 3)*.08; box(["#c9a86a", "#b08a50", "#2a5a9a", "#c8352a", "#d8d2c0"][(n*2 + r) % 5], "s", S.paint, -w/2 + .5, y + tall/2 + .015, z0 - .7 + n*.46, .6, tall, .4); } } }
+    c.coll(-w/2 + .4, -14.8, -w/2 + .95, -10.6);
+    c.geo(gCyl(.32, .32, 1.3, 16), "#c8352a", "s", S.paint, mat(-w/2 + .9, .45, -9.4, 0, Math.PI/2)); box("#2a2a2c", "m", S.metal, -w/2 + .9, .95, -9.4, .35, .3, .5); c.geo(gCyl(.12, .12, .12, 12), "#c8c8c8", "m", S.metal, mat(-w/2 + .9, 1.16, -9.1)); c.coll(-w/2 + .4, -10.1, -w/2 + 1.25, -8.7);
+    c.geo(gCyl(.32, .32, .14, 18), "#e0b020", "s", S.paint, mat(-w/2 + .36, 2.2, -7.2, 0, 0, Math.PI/2)); c.geo(gK("TorusGeometry", .26, .04, 6, 18), "#1c1c1c", "", S.rubber, mat(-w/2 + .44, 2.2, -7.2, Math.PI/2));
+    // the back wall: the old bench under a pegboard of spanners, the extinguisher, a calendar
+    box("#4a4a48", "s", S.metal, -w/2 + 2.7, .5, -d + 1.0, 3.2, 1.0, .7); box("#6a4a30", "", S.wood, -w/2 + 2.7, 1.03, -d + 1.0, 3.3, .06, .78); box("#3a3a3c", "m", S.metal, -w/2 + 1.7, 1.14, -d + .8, .2, .16, .14);
+    box("#b5a888", "", S.boards, -w/2 + 2.7, 2.0, -d + .43, 3.2, 1.4, .03); c.coll(-w/2 + 1.0, -d + .4, -w/2 + 4.4, -d + 1.45);
+    for (let n = 0; n < 11; n++){ const x = -w/2 + 1.3 + n*.28, L = .16 + (n % 4)*.05; box(n % 3 ? "#9aa0a2" : "#c8352a", "m", S.metal, x, 2.25 - L/2, -d + .46, .04, L, .015); if (n % 2) box("#9aa0a2", "m", S.metal, x + .1, 1.65, -d + .46, .1, .1, .015, 0, 0, .7); }
+    for (let n = 0; n < 5; n++) c.geo(gCyl(.035, .035, .3 - n*.03, 8), ["#c8352a", "#e0b020", "#2a5a9a", "#2a2a2c", "#3a9a4a"][n], "s", S.plastic, mat(-w/2 + 3.2 + n*.1, 1.55, -d + .48));
+    c.geo(gCyl(.08, .08, .5, 12), "#c8352a", "s", S.paint, mat(-.9, 1.1, -d + .5)); box("#f2f0ea", "", S.paint, 1.2, 2.2, -d + .43, .5, .7, .01); box("#c8352a", "", S.paint, 1.2, 2.47, -d + .44, .5, .14, .01);
+    // bay 2: the drums and an engine hoist with a block hanging off it
+    for (let k = 0; k < 3; k++) c.geo(gCyl(.29, .29, .88, 14), ["#2a4a7a", "#7a2a2a", "#3a5a3a"][k], "s", S.paint, mat(1.8 + (k % 2)*.7, .44, -d + 1.0 + Math.floor(k/2)*.7));
+    c.coll(1.4, -d + .5, 2.9, -d + 2.1);
+    box("#2a5a9a", "s", S.paint, 3.6, .1, -4.6, .12, .12, 2.0); box("#2a5a9a", "s", S.paint, 3.6, 1.1, -5.4, .14, 2.0, .14); box("#2a5a9a", "s", S.paint, 3.6, 2.1, -4.7, .14, .14, 1.6, 0, -.25);
+    box("#3a3a3a", "m", S.metal, 3.6, 1.6, -4.0, .02, 1.0, .02); box("#5a5c5c", "m", S.metal, 3.6, .9, -4.0, .6, .5, .5); c.geo(gCyl(.16, .16, .1, 12), "#3a3a3a", "m", S.metal, mat(3.9, .9, -4.0, 0, 0, Math.PI/2)); c.coll(3.2, -6.0, 4.0, -3.6);
+    for (let k = 0; k < 4; k++) c.geo(gK("TorusGeometry", .32, .12, 8, 16), "#1c1c1c", "", S.rubber, mat(w/2 - 1.4, .12 + k*.24, -2.4, 0, Math.PI/2)); c.coll(w/2 - 1.9, -2.9, w/2 - .9, -1.9);
+    // the right wall: the long workbench, a vice, the red roll cabinet, pegboard and a shop lamp
+    box("#4a4a48", "s", S.metal, w/2 - .75, .48, -7.6, .8, .96, 3.6); box("#7a5a3a", "", S.wood, w/2 - .78, .99, -7.6, .9, .07, 3.7); box("#3a3a3c", "m", S.metal, w/2 - 1.05, 1.12, -6.2, .22, .2, .16); box("#9aa0a2", "m", S.metal, w/2 - 1.2, 1.15, -6.2, .2, .03, .03);
+    box("#2a2a2c", "s", S.plastic, w/2 - .7, 1.15, -8.4, .3, .22, .5); c.lampG(U1, mat(w/2 - .86, 1.16, -8.4, 0, 0, 0, .01, .1, .3), "#ffb070");
+    box("#b5a888", "", S.boards, w/2 - .43, 1.85, -7.6, .03, 1.4, 3.4); for (let n = 0; n < 12; n++){ const z = -9.0 + n*.26, L = .14 + (n % 3)*.07; box(n % 4 ? "#9aa0a2" : "#e0b020", "m", S.metal, w/2 - .46, 2.1 - L/2, z, .015, L, .04); }
+    box("#c8352a", "s", S.paint, w/2 - .8, .55, -10.4, .75, 1.1, .9); for (let r = 0; r < 6; r++) box("#9aa0a2", "m", S.metal, w/2 - 1.18, .2 + r*.16, -10.4, .01, .03, .5); box("#c8352a", "s", S.paint, w/2 - .8, 1.25, -10.4, .7, .3, .85);
+    c.coll(w/2 - 1.25, -10.9, w/2 - .4, -5.8);
+    c.lampG(U1, mat(w/2 - .9, 2.7, -7.6, 0, 0, 0, .14, .04, 1.4), "#fff4e0"); T.lamps.push({ x: c.pt(w/2 - 1.2, 2.4, -7.6), col: "#fff0d8", r: 6 });
+    // the office in the back right corner: a waist wall with glass above, the desk, a CRT, the filing cabinet, the till drawer
+    { const x0 = 4.2, x1 = w/2 - .4, z0 = -d + .4, z1 = -10.8, DX = 5.0, DW = .95;
+      const gA = DX - DW/2, gB = DX + DW/2;
+      for (const [a, b] of [[x0, gA], [gB, x1]]){ box("#d8d4c6", "", S.plaster, (a + b)/2, .55, z1, b - a, 1.1, .12); box("#cfe0e6", "g", S.plastic, (a + b)/2, 1.8, z1, b - a, 1.4, .03); c.coll(a, z1 - .1, b, z1 + .1); }
+      box("#d8d4c6", "", S.plaster, x0, .55, (z0 + z1)/2, .12, 1.1, z1 - z0); box("#cfe0e6", "g", S.plastic, x0, 1.8, (z0 + z1)/2, .03, 1.4, z1 - z0); c.coll(x0 - .1, z0, x0 + .1, z1);
+      box("#8a8c86", "m", S.metal, (x0 + x1)/2, 2.55, z1, x1 - x0, .1, .14); box("#8a8c86", "m", S.metal, x0, 2.55, (z0 + z1)/2, .14, .1, z1 - z0); box("#d8d4c6", "", S.plaster, (x0 + x1)/2, 2.6, (z0 + z1)/2, x1 - x0, .06, z1 - z0);
+      for (const x of [gA, gB]) box("#6a6c68", "m", S.metal, x, 1.25, z1, .08, 2.5, .14); box("#5a4a3a", "", S.wood, gA + .05, 1.05, z1 - DW/2, .04, 2.1, DW - .05);
+      box("#8a6a48", "", S.wood, 7.4, .76, -12.6, .8, .05, 1.8); for (const dz of [-.8, .8]) box("#5a4a3a", "", S.wood, 7.4, .38, -12.6 + dz, .7, .76, .05); c.coll(6.9, -13.6, 7.9, -11.7);
+      box("#d8d2bc", "s", S.plastic, 7.55, 1.0, -12.3, .38, .34, .4); box("#2a3a34", "g", S.plastic, 7.35, 1.0, -12.3, .01, .26, .32); c.lampG(U1, mat(7.34, 1.0, -12.3, 0, 0, 0, .004, .22, .28), "#8ad0a0");
+      box("#3a3a3c", "s", S.plastic, 6.9, .5, -13.4, .5, .08, .5); box("#3a3a3c", "s", S.plastic, 6.65, .8, -13.4, .06, .6, .45); c.geo(gCyl(.04, .04, .4, 8), "#5a5a5a", "m", S.metal, mat(6.9, .25, -13.4));
+      box("#7a8278", "m", S.metal, 5.0, .7, -d + .75, .55, 1.4, .6); for (let r = 0; r < 3; r++) box("#9aa0a2", "m", S.metal, 5.0, .35 + r*.45, -d + 1.06, .2, .03, .02);
+      for (let n = 0; n < 6; n++) box(["#f2f0ea", "#c9c2b0", "#e0c890"][n % 3], "", S.paint, 7.5 - n*.08, .81 + n*.012, -13.2 + (n % 2)*.05, .21, .012, .3);
+      c.lampG(U1, mat((x0 + x1)/2, 2.54, (z0 + z1)/2, 0, 0, 0, 1.2, .04, .2), "#f4f8ff"); T.lamps.push({ x: c.pt(6.6, 2.2, -12.6), col: "#eef6ff", r: 5 }); c.coll(4.6, -d + .4, 5.4, -d + 1.1); }
     for (let x = -w/2 + 2; x < w/2 - 1; x += 3) c.lampG(U1, mat(x, h - .25, -d/2, 0, 0, 0, 1.2, .05, .14), "#f4f8ff");
-    T.lamps.push({ x: c.pt(0, 3.5, -4), col: "#eef4ff", r: 10 }); T.poi.garage = { x: 190, z: -101 }; T.garage = { x: c.pt(-w/4, 0, -6).x, z: c.pt(-w/4, 0, -6).z, ry: -Math.PI/2 }; }
+    T.lamps.push({ x: c.pt(0, 3.5, -4), col: "#eef4ff", r: 10 }); T.lamps.push({ x: c.pt(-w/4, 3.2, -10), col: "#eef4ff", r: 9 });
+    // the people: a mechanic at the bench, the manager in the office
+    const mk = c.pt(w/2 - 1.6, 0, -7.4), mf = c.pt(w/2 - .7, 0, -7.4); T.staff.push({ kind: "worker", x: mk.x, z: mk.z, ry: Math.atan2(mf.x - mk.x, mf.z - mk.z), act: "idle", talk: true, role: "mechanic" });
+    const ok = c.pt(6.75, 0, -12.6), of = c.pt(7.5, 0, -12.6); T.staff.push({ kind: "halcyonB", x: ok.x, z: ok.z, ry: Math.atan2(of.x - ok.x, of.z - ok.z), act: "read", talk: true, role: "office" });
+    T.poi.garage = { x: 190, z: -101 }; const gin = c.pt(3, 0, -9); T.poi.garageIn = { x: gin.x, z: gin.z }; T.garage = { x: c.pt(-w/4, 0, -6).x, z: c.pt(-w/4, 0, -6).z, ry: -Math.PI/2 }; }
 };
 PLACE.bath = () => {
-  // the bathhouse on the lane: a big gabled roof, a tall chimney, the indigo noren
-  { const c = new Ctx(-72.5, -103, -Math.PI/2, 0), w = 14, d = 14, h0 = 3.4; reserve(-72.5, -110, -58, -96);
-    body(c, w, d, h0, 2.8, { lower: "#4b3627", upper: "#e4d9c3" }); const bi = SHOPS.findIndex(s => s[4] === "bath");
+  // the bathhouse on the lane: a big gabled roof, a tall chimney, the indigo noren. Walk in: shoe lockers, the attendant's counter,
+  // the men's changing room, then the tiled bath hall with its wash stations and the mountain painted over the big tub
+  { const c = new Ctx(-72.5, -103, -Math.PI/2, 0), w = 14, d = 14, h0 = 3.4, DA = -1.1, DB = 1.1; reserve(-72.5, -110, -58, -96);
+    body(c, w, d, h0, 2.8, { lower: "#4b3627", upper: "#e4d9c3", door: [DA, DB, 2.45] }); const bi = SHOPS.findIndex(s => s[4] === "bath");
     c.geo(U1, "#2b241e", "", S.wood, mat(0, h0 + .9, .3, 0, 0, 0, 5.2, 1.1, .1)); c.sign("shop" + bi, 0, h0 + .9, .36, 5, 1.25);
-    c.noren(0, 2.35, .4, 2.2, "noren0"); c.win(0, 1.2, .02, 2.0, 2.2, 0, "#ffd9a0", .1); c.pentRoof(w, h0 + .2, 1.2, "#2f3a48");
+    c.noren(0, 2.35, .4, 2.2, "noren0"); c.pentRoof(w, h0 + .2, 1.2, "#2f3a48");
     c.tileRoof(w, d, h0 + 2.8, { p: .55, oh: 1.0, os: .6, col: "#2f3a48" });
     const ch = c.sub(mat(w/2 - 2, 0, -d + 1.5)); ch.geo(gCyl(.55, .8, 19, 14), "#8a5a44", "", S.stonewall, mat(0, 9.5, 0)); ch.geo(gCyl(.6, .6, .3, 14), "#5a3a2c", "", S.stonewall, mat(0, 19.1, 0));
     for (let k = 1; k < 4; k++) ch.geo(gCyl(.82 - k*.06, .82 - k*.06, .12, 14, true), "#3a3a3a", "m", S.metal, mat(0, k*4.5, 0));
-    T.lamps.push({ x: c.pt(0, 2.2, 1.2), col: "#ffc890", r: 6 }); T.poi.bath = { x: -76, z: -103 }; T.chimneys.push(c.pt(w/2 - 2, 19.3, -d + 1.5)); }
+    const box = (col, fin, surf, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => c.geo(U1, col, fin, surf, mat(x, y, z, ry, rx, rz, sx, sy, sz));
+    const X0 = -w/2 + .2, X1 = w/2 - .2, ZB = -d + .2, ZP = -3.0, ZG = -8.2, H = h0 - .05;
+    c.coll(-w/2, -d, w/2, ZB); c.coll(-w/2, -d, X0, 0); c.coll(X1, -d, w/2, 0); c.coll(-w/2, -.2, DA, .1); c.coll(DB, -.2, w/2, .1);
+    // the glass doors slid open, the lit glass over them, the ceiling
+    for (const sx of [-1, 1]){ box("#ffe2b0", "g", S.plastic, sx*(DB + .5), 1.2, -.24, 1.0, 2.3, .03); box("#5a4030", "", S.wood, sx*(DB + .5), 1.2, -.27, 1.04, 2.36, .02); }
+    box("#e9e2d2", "", S.plaster, 0, H, -d/2, w - .4, .04, d - .4);
+    // the lobby: a stone floor at the door, the raised wooden step, shoe lockers both sides, the milk fridge, a bench
+    box("#8a8a84", "", S.paving, 0, .04, -.9, w - .4, .08, 1.4); box("#7a5a3a", "", S.boards, 0, .1, (ZP - 1.6)/2, w - .4, .2, -ZP - 1.6); box("#5a4030", "", S.wood, 0, .1, -1.6, w - .4, .2, .08);
+    box("#efe6d4", "", S.plaster, 0, H/2, -.24, w - .4, H, .02);
+    for (const [a, b] of [[X0 + .1, DA - .4], [DB + .4, X1 - .1]]){ box("#8a6a48", "", S.wood, (a + b)/2, .8, -.5, b - a, 1.5, .5);
+      for (let x = a + .22; x < b - .1; x += .36) for (let r = 0; r < 4; r++){ box("#9a7a52", "", S.wood, x, .3 + r*.34, -.24, .32, .3, .02); box("#e8dcc0", "", S.paint, x, .38 + r*.34, -.225, .12, .06, .01); } c.coll(a, -.8, b, -.2); }
+    box("#e4e8ea", "s", S.enamel, X1 - .45, .95, -2.2, .7, 1.9, .6); box("#cfe0e6", "g", S.plastic, X1 - .79, 1.05, -2.2, .01, 1.5, .5); c.lampG(U1, mat(X1 - .78, 1.1, -2.2, 0, 0, 0, .005, 1.4, .46), "#eaf4ff");
+    for (let r = 0; r < 3; r++) for (let n = 0; n < 4; n++) c.geo(gCyl(.035, .04, .16, 8), ["#f6f4ee", "#e8c890", "#d8a8b0"][r], "s", S.plastic, mat(X1 - .55, .55 + r*.45, -2.38 + n*.12));
+    c.coll(X1 - .8, -2.5, X1, -1.9);
+    box("#7a5a3a", "", S.wood, -5.7, .42, -2.4, 1.8, .08, .45); for (const dx of [-.75, .75]) box("#5a4030", "", S.wood, -5.7 + dx, .2, -2.4, .08, .4, .4); c.coll(-6.6, -2.65, -4.8, -2.15);
+    // the attendant's counter, raised, facing the door, with the ticket box and a little lamp
+    box("#6a4a30", "", S.wood, .9, .7, -2.3, 2.2, 1.2, .5); box("#8a6a48", "", S.wood, .9, 1.33, -2.25, 2.4, .06, .7); box("#3a3a3c", "s", S.plastic, .4, 1.45, -2.15, .3, .18, .22); c.lampG(gCyl(.07, .1, .12, 8), mat(1.6, 1.5, -2.2), "#ffd6a0");
+    box("#f2ead8", "", S.paint, .9, 2.25, ZP + .03, 1.6, .5, .01); c.coll(-.25, -2.6, 2.05, -2.0);
+    // the partition: the men's way in under indigo, the women's under red, which stays closed
+    const MA = -4.4, MB = -2.9, FA = 3.2, FB = 4.7;
+    for (const [a, b] of [[X0, MA], [MB, FA], [FB, X1]]){ box("#efe6d4", "", S.plaster, (a + b)/2, H/2, ZP, b - a, H, .16); c.coll(a, ZP - .1, b, ZP + .1); }
+    for (const [a, b] of [[MA, MB], [FA, FB]]){ box("#efe6d4", "", S.plaster, (a + b)/2, (H + 2.3)/2, ZP, b - a, H - 2.3, .16); for (const x of [a, b]) box("#5a4030", "", S.wood, x, 1.15, ZP, .08, 2.3, .2); }
+    c.noren((MA + MB)/2, 2.2, ZP + .12, MB - MA - .1, "noren0"); c.noren((FA + FB)/2, 2.2, ZP + .12, FB - FA - .1, "noren1");
+    box("#efe6d4", "", S.plaster, (FA + FB)/2, 1.15, ZP - .5, FB - FA + .2, 2.3, .1); c.coll(FA, ZP - .6, FB, ZP);
+    box("#efe6d4", "", S.plaster, 0, H/2, (ZP + ZB)/2, .16, H, ZB - ZP); c.coll(-.1, ZB, w/2, ZP);
+    // the men's changing room: tatami-brown floor, wooden lockers, wicker baskets, a bench, the scale, a standing fan, mirrors and basins
+    box("#b89a68", "", S.boards, (X0 - .1)/2, .06, (ZP + ZG)/2, -X0 - .1, .12, ZP - ZG);
+    for (let z = ZP - .5; z > ZG + .4; z -= .8){ box("#8a6a48", "", S.wood, X0 + .35, 1.1, z, .6, 2.1, .76);
+      for (let r = 0; r < 3; r++){ box("#9a7a52", "", S.wood, X0 + .66, .45 + r*.62, z, .02, .56, .7); box("#d8c8a0", "", S.paint, X0 + .675, .6 + r*.62, z + .22, .01, .1, .14); c.geo(gCyl(.02, .02, .03, 6), "#c8b060", "m", S.metal, mat(X0 + .68, .45 + r*.62, z - .2, 0, 0, Math.PI/2)); } }
+    c.coll(X0, ZG + .2, X0 + .7, ZP - .1);
+    for (let n = 0; n < 5; n++){ const z = ZP - .7 - n*.95; box("#7a5a3a", "", S.wood, -.55, .55, z, .7, .05, .8); c.geo(gCyl(.3, .24, .26, 14, true), "#c8a868", "", S.knit, mat(-.55, .72, z)); if (n % 2) box(["#e8e8f0", "#3a5a8a"][n % 2 ? 1 : 0], "", S.cloth, -.55, .64, z, .4, .06, .5); }
+    box("#7a5a3a", "", S.wood, -.55, 1.45, (ZP + ZG)/2, .7, .05, ZP - ZG - .4); c.coll(-.95, ZG + .3, -.1, ZP - .2);
+    box("#7a5a3a", "", S.wood, -5.3, .42, -5.6, .45, .08, 2.6); for (const dz of [-1.1, 1.1]) box("#5a4030", "", S.wood, -5.3, .2, -5.6 + dz, .4, .4, .08); c.coll(-5.55, -6.9, -5.05, -4.3);
+    box("#dcdcd6", "s", S.enamel, -2.0, .05, -7.4, .5, .1, .5); box("#dcdcd6", "s", S.enamel, -2.0, .55, -7.65, .3, 1.0, .1); c.geo(gCyl(.16, .16, .04, 16), "#f2f2ea", "s", S.plastic, mat(-2.0, 1.1, -7.62, 0, Math.PI/2));
+    c.geo(gCyl(.03, .03, 1.3, 8), "#c8c8c8", "m", S.metal, mat(-1.6, .65, -3.6)); c.geo(gCyl(.25, .25, .1, 16), "#7ac0c8", "s", S.plastic, mat(-1.6, 1.35, -3.55, 0, Math.PI/2));
+    for (let n = 0; n < 2; n++){ const x = -5.6 + n*1.5; box("#e9e6de", "s", S.enamel, x, .85, ZP - .3, 1.2, .08, .42); box("#9ab0b8", "g", S.plastic, x, 1.7, ZP - .1, 1.0, .9, .02); c.lampG(U1, mat(x, 2.25, ZP - .12, 0, 0, 0, .9, .04, .04), "#fff4e0"); }
+    // the glass wall to the bath hall with its sliding door, the steam-fogged panes
+    const GA = -4.6, GB = -3.2;
+    for (const [a, b] of [[X0, GA], [GB, -.1]]){ box("#d8e8ee", "g", S.plastic, (a + b)/2, 1.25, ZG, b - a, 2.3, .04); box("#6a6c68", "m", S.metal, (a + b)/2, 2.45, ZG, b - a, .1, .1); box("#6a6c68", "m", S.metal, (a + b)/2, .06, ZG, b - a, .12, .1);
+      for (let x = a + .9; x < b - .2; x += .9) box("#6a6c68", "m", S.metal, x, 1.25, ZG, .05, 2.4, .06); c.coll(a, ZG - .08, b, ZG + .08); }
+    box("#efe6d4", "", S.plaster, (X0 - .1)/2, (H + 2.5)/2, ZG, -X0 - .1, H - 2.5, .14); box("#d8e8ee", "g", S.plastic, GA - .6, 1.25, ZG + .06, 1.3, 2.3, .03);
+    // the bath hall: pale blue tiles on floor and walls, wash stations down the side, the big tub and the hot one at the back
+    box("#bcd4d8", "s", S.tiles, (X0 - .1)/2, .04, (ZG + ZB)/2, -X0 - .1, .08, ZG - ZB); box("#cfe2e6", "", S.tiles, X0 + .02, H/2, (ZG + ZB)/2, .02, H, ZG - ZB);
+    box("#cfe2e6", "", S.tiles, -.12, H/2, (ZG + ZB)/2, .02, H, ZG - ZB); box("#9fb8c0", "s", S.tiles, (X0 - .1)/2, .05, (ZG + ZB)/2 + .2, .3, .02, ZG - ZB - 1);
+    for (let n = 0; n < 4; n++){ const z = ZG - .9 - n*1.0;
+      box("#e9e6de", "s", S.enamel, X0 + .2, .7, z, .3, .06, .8); box("#c8ccce", "g", S.plastic, X0 + .05, 1.4, z, .02, .7, .55); c.lampG(U1, mat(X0 + .06, 1.82, z, 0, 0, 0, .02, .03, .5), "#fff4e0");
+      for (const dz of [-.18, .18]) c.geo(gCyl(.04, .04, .1, 8), dz < 0 ? "#c84a3a" : "#3a6ab0", "m", S.metal, mat(X0 + .2, .82, z + dz)); c.geo(gCyl(.015, .015, .5, 6), "#c8c8c8", "m", S.metal, mat(X0 + .08, 1.15, z + .3));
+      c.geo(gCyl(.16, .14, .24, 12), "#f0d020", "s", S.plastic, mat(X0 + .75, .2, z + .2)); c.geo(gCyl(.15, .17, .26, 12), "#e8e4da", "s", S.plastic, mat(X0 + .8, .15, z - .2)); }
+    c.coll(X0, ZG - 4.4, X0 + .5, ZG - .4);
+    const TZ0 = ZB, TZ1 = ZB + 2.4, TX0 = X0 + .6, TX1 = -.2, TM = -2.6;
+    box("#a8c4ca", "s", S.tiles, (TX0 + TX1)/2, .32, TZ1 - .1, TX1 - TX0, .64, .2); box("#a8c4ca", "s", S.tiles, TM, .32, (TZ0 + TZ1)/2, .2, .64, TZ1 - TZ0); box("#a8c4ca", "s", S.tiles, TX0 - .1, .32, (TZ0 + TZ1)/2, .2, .64, TZ1 - TZ0);
+    box("#4aa0b8", "g", S.plastic, (TX0 + TM)/2, .5, (TZ0 + TZ1 - .2)/2, TM - TX0 - .2, .02, TZ1 - TZ0 - .3); box("#3a8a6a", "g", S.plastic, (TM + TX1)/2, .5, (TZ0 + TZ1 - .2)/2, TX1 - TM - .2, .02, TZ1 - TZ0 - .3);
+    c.geo(gCyl(.08, .08, .3, 10), "#d8b040", "m", S.metal, mat(TM + .4, .8, TZ0 + .3)); c.coll(TX0 - .2, TZ0, TX1, TZ1);
+    // the mountain on the back wall: sky, a pale snow-capped peak, sea and a band of pines
+    box("#7ab0d8", "", S.paint, (X0 - .1)/2, 2.2, ZB + .03, -X0 - .3, 2.1, .02); box("#a8d0ea", "", S.paint, (X0 - .1)/2, 2.9, ZB + .04, -X0 - .3, .7, .01);
+    c.geo(gCyl(0, 1.9, 1.5, 4), "#4a6a9a", "", S.paint, mat(-3.4, 2.05, ZB + .06, Math.PI/4, 0, 0, 1, 1, .02)); c.geo(gCyl(0, .62, .5, 4), "#f4f4f6", "", S.paint, mat(-3.4, 2.55, ZB + .08, Math.PI/4, 0, 0, 1, 1, .02));
+    box("#2a6aa0", "", S.paint, (X0 - .1)/2, 1.25, ZB + .07, -X0 - .3, .25, .01); for (let n = 0; n < 9; n++) c.geo(gCyl(0, .16, .4, 5), "#2f5a3a", "", S.paint, mat(X0 + .5 + n*.32, 1.45, ZB + .09, 0, 0, 0, 1, 1, .05));
+    // lights: warm in the lobby, soft white in the changing room, steamy white over the baths
+    for (const [x, z] of [[-3.5, -1.6], [3.5, -1.6]]) c.lampG(gCyl(.25, .25, .06, 14), mat(x, H - .05, z), "#ffe2b8");
+    for (const z of [-4.4, -6.8]) c.lampG(U1, mat(-3.5, H - .05, z, 0, 0, 0, 1.6, .04, .3), "#f6f4ec");
+    for (const z of [-9.4, -11.6]) c.lampG(gCyl(.3, .3, .06, 14), mat(-3.5, H - .05, z), "#f2fbff");
+    T.lamps.push({ x: c.pt(0, 2.2, 1.2), col: "#ffc890", r: 6 }); T.lamps.push({ x: c.pt(0, 2.6, -1.6), col: "#ffd8a8", r: 7 }); T.lamps.push({ x: c.pt(-3.5, 2.6, -5.6), col: "#fff4e6", r: 6 }); T.lamps.push({ x: c.pt(-3.5, 2.6, -10.6), col: "#eef8ff", r: 7 });
+    // the attendant behind the counter, and a regular drying off by the lockers
+    const ak = c.pt(.9, 0, -2.76), af = c.pt(.9, 0, -1.5); T.staff.push({ kind: "elder", x: ak.x, z: ak.z, ry: Math.atan2(af.x - ak.x, af.z - ak.z), act: "read", talk: true, role: "bath" });
+    const rk = c.pt(-2.4, 0, -4.4), rf = c.pt(-1.6, 0, -3.6); T.staff.push({ kind: "laundry", x: rk.x, z: rk.z, ry: Math.atan2(rf.x - rk.x, rf.z - rk.z), act: "phone", talk: false, role: "bather" });
+    T.poi.bath = { x: -76, z: -103 }; const bin = c.pt(-3.6, 0, -1.4); T.poi.bathIn = { x: bin.x, z: bin.z }; T.chimneys.push(c.pt(w/2 - 2, 19.3, -d + 1.5)); }
 };
 PLACE.pagoda = () => {
   // the pagoda on the north hill
