@@ -85,24 +85,25 @@ EP.PARTS[1] = (ctx) => {
     { t0: 3.5, t1: 9.0, who: "NEWS ANCHOR", line: "Ten years ago tonight, Haru Ishida drove into the Lantern Crossing rift." },
     { t0: 10.5, t1: 13.1, who: "NEWS ANCHOR", line: "Two hundred and four people died." },
     { t0: 13.1, t1: 16.6, who: "NEWS ANCHOR", line: "Police still list Ishida as missing." },
-    { t0: 18.4, t1: 20.9, who: "NARRATOR", line: "He got tested at thirteen, same as everybody." },
-    { t0: 21.0, t1: 23.9, who: "NARRATOR", line: "Stood in line behind a girl who set her own sleeve on fire." },
-    { t0: 24.6, t1: 28.2, who: "NARRATOR", line: "The machine gave him a card with nothing on it." },
-    { t0: 28.4, t1: 31.7, who: "NARRATOR", line: "He still keeps it in his wallet." },
+    { t0: 18.0, t1: 21.6, who: "NARRATOR", line: "He got tested at thirteen, same as everybody." },
+    { t0: 22.3, t1: 27.6, who: "NARRATOR", line: "Stood in line behind a girl who set her own sleeve on fire." },
+    { t0: 28.2, t1: 31.4, who: "NARRATOR", line: "The machine gave him a card with nothing on it." },
+    { t0: 31.6, t1: 34.6, who: "NARRATOR", line: "He still keeps it in his wallet." },
     { t0: 55.5, t1: 58.9, who: "NEWS ANCHOR, FROM THE TV INSIDE", line: "…the vehicle was never recovered." }];
   /* the sound (Sam's files, ASSESTS-MAX audio/ep01): the news anchor's three lines from the TV, the laundromat bed (rain on the glass,
      washers, the tube hum), the remote, the static, the keys; outside the rain opens up, the car door, the engine, the motif. The
      narrator's lines are not recorded yet (Sam 12-06), so they stay as captions. lp = a low-pass, for a TV speaker or a closed window */
   const fade = (a, b, c, d) => t => sm(a, b, t)*(1 - sm(c, d, t));
   const sounds = [
-    { src: "sfx/rain", t0: 0, t1: 44.5, loop: true, lp: 1400, vol: t => .55*fade(0, 1.2, 43.9, 44.5)(t) },
-    { src: "sfx/washer", t0: 0, t1: 44.5, loop: true, vol: t => .3*fade(.6, 2.5, 43.9, 44.5)(t) },
-    { src: "sfx/hum", t0: 0, t1: 44.5, loop: true, vol: t => .16*fade(.3, 1.6, 43.9, 44.5)(t) },
+    { src: "sfx/rain", t0: 0, t1: 44.5, loop: true, lp: 1400, vol: t => .2*fade(0, 1.2, 43.9, 44.5)(t) },
+    { src: "sfx/washer", t0: 0, t1: 44.5, loop: true, vol: t => .09*fade(.6, 2.5, 43.9, 44.5)(t) },
+    { src: "sfx/hum", t0: 0, t1: 44.5, loop: true, vol: t => .06*fade(.3, 1.6, 43.9, 44.5)(t) },
     { src: "sfx/static", t0: .2, vol: .22, lp: 5000 },                                   // the CRT warming up
     { src: "vo/A01_v2.mp3", t0: 3.5, vol: 1, lp: 4200 }, { src: "vo/A02_v2.mp3", t0: 10.5, vol: 1, lp: 4200 },
+    { src: "vo/N01_v2.mp3", t0: 18, vol: 1 },                                                  // narrator (Bill, test C): lines 1 and 2; lines 3 and 4 are not recorded yet
     { src: "sfx/click", t0: 35.4, vol: .8 }, { src: "sfx/static", t0: 35.42, vol: .45, lp: 5000 },
     { src: "sfx/keys", t0: 41.45, vol: .85 },
-    { src: "sfx/rain", t0: 44.5, t1: 59.5, loop: true, vol: t => .8*fade(44.5, 44.9, 58.7, 59.5)(t) },
+    { src: "sfx/rain", t0: 44.5, t1: 59.5, loop: true, vol: t => .4*fade(44.5, 44.9, 58.7, 59.5)(t) },
     { src: "sfx/door", t0: 47.0, vol: .7 }, { src: "sfx/door", t0: 49.4, vol: .55, lp: 2500 },
     { src: "sfx/engine", t0: 50.0, t1: 59.5, loop: true, vol: t => .5*fade(50, 50.3, 58.7, 59.5)(t) },
     { src: "sfx/motif", t0: 52.1, vol: .55 },
