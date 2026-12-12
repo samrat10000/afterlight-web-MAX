@@ -1,4 +1,4 @@
-# Hand-off: the 30-second trailer (trailer/)
+# Hand-off: the trailer (trailer/, 36 s)
 
 Sam's ask (12-12): the showcase film looked like plain 3D (toy mountain, bad fireworks, black jitters, fake thunder, no Kagari,
 no narration). This trailer replaces it as the first thing Sam posts. Published: "AFTERLIGHT · trailer" (docs/ARTIFACTS.md).
@@ -13,7 +13,20 @@ no narration). This trailer replaces it as the first thing Sam posts. Published:
   lookout x -12000, crossing x 2000), 10 shots, captions, sounds, title card, lightning.
 - `tools/trailer-dist.sh <dir>`: builds the publish folder (paths rewritten, sfx WAV to MP3, `audio/tr/*.mp3`).
 
-## Shots (s)
+## Round 7-8 (12-12): what changed, read first
+- Length 36 s real. Shots are designed on a 30 s clock and stretched by piecewise-linear knots `KN` at the end of trailer.js
+  (`W(t)` real -> design) so each shot holds under its narration line. Edit shot times in design seconds; VO times are real seconds.
+- Narrator is now **Sarah** (the Part 1 anchor; Eleven v4, stability 50, similarity 75, `[warm, slow]` + "..."), Sam's pick. Bill stays the episode narrator.
+  8 lines naming Haru, Mina and Kagari (array `VO` in trailer.js), files TN1-TN8 in ASSESTS-MAX `audio/ep01/tr/`.
+- New T3b (design 10.6-16.0): Mina (S) at the top of the shrine stair throws ONE starlight bolt from her hand into a small rift
+  (the rig's own hand spear during the wind-up, then the trailer bolt + light trail from her hand; the rig's starburst copy is hidden). Burst, rift collapses, close on her.
+- T6b: the Collector is gone (bible: eyeless). A gaunt **reindeer** (`EP.reindeer()`, terrain.js) stands on the rails far down the
+  crossing, lava eyes + glare sprites, filmed on 85-100 mm. Note: the 3rd arg of `look()` is focal length in mm, not fov.
+- T7: the lookout rift has a **lava eyeball** (`EP.lavaEye`/`EP.riftEye`) that darts left/right (`EP.saccade`); rift scale 38.
+- Lesson: earshot (AudioSet "speech synthesizer" score) is for catching defects only, never for choosing a delivery. Its "most human"
+  picks were flat Multilingual v2 reads and Sam rejected them ("it is just reading the line").
+
+## Shots (s, the original 30 s plan; see round 7-8 above)
 T1 crossing, rift tears 0-3 · T2 car into the rift 3-7.6 · T3 shrine stair 7.6-11.6 · T4a blank card 11.6-13.9 · T4b face 13.9-16.2 ·
 T5a hill road drone 16.2-18.6 · T5b lamps flip up 18.6-20.6 · T6a phone alert 20.6-22.4 · T6b the Collector's eyes 22.4-24.6 ·
 T7 Kagari at the lookout, lights on, title 24.6-30.

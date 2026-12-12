@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude)
-Working now: nobody. 12-12 Claude: TRAILER built (trailer/, 30 s, replaces the showcase as the first post): mist shrine stair, Kagari, hill road at dusk, phone alert, the Collector's eyes, the lookout over the town, real-looking lightning, narrator Bill (6 lines), published "AFTERLIGHT · trailer" (docs/ARTIFACTS.md). How it is made: docs/HANDOFF-TRAILER.md. Next: Sam watches the trailer and says what to change; then Parts 3 to 7. Episode 1 Parts 1-2 voiced (docs/HANDOFF-VOICES.md).
+Working now: nobody. 12-12 Claude: TRAILER round 8 published (36 s, narrator Sarah naming Haru/Mina/Kagari, Mina throws a starlight bolt, reindeer on the rails, lava rift eye). How it is made: docs/HANDOFF-TRAILER.md (read 'Round 7-8' first). Next: Sam watches the trailer and says what to change; then Parts 3 to 7. Episode 1 Parts 1-2 voiced (docs/HANDOFF-VOICES.md).
 
 **Start here: docs/HANDOFF.md (one page, every area).**
 

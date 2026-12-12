@@ -289,8 +289,8 @@ EP.lookout = () => { const g = new THREE.Group(); g.name = "lookout";
   // the real railway town (town.js: streets, shop houses, station, crossing, poles and wires, lit windows) far below, its rift over it
   let town;
   try { TOWN.reseed(1977); for (const st of TOWN.steps()){ st[1](); } const root = TOWN.meshes(); root.position.set(0, -70, -300); g.add(root); TOWN.U.uNight.value = 1;
-    const rift = FXM.rift(); rift.setState("open"); rift.group.scale.setScalar(26); rift.group.position.set(-40, 60, -560); g.add(rift.group);
-    town = { group: root, rift, update(t){ TOWN.U.uTime.value = t; rift.update(t); } };
+    const rift = FXM.rift(); rift.setState("open"); rift.group.scale.setScalar(38); rift.group.position.set(-40, 75, -560); g.add(rift.group);
+    const reye = EP.riftEye(rift); town = { group: root, rift, reye, update(t){ TOWN.U.uTime.value = t; rift.update(t); reye.update(t); } };
   } catch (e) { console.warn("town", e); town = SET.skyline(); town.group.scale.setScalar(9); town.group.position.set(0, -95, -330); g.add(town.group); }
   // stars
   { const n = 1400, P = new Float32Array(n*3); for (let i = 0; i < n; i++){ const a = hash(i, 1)*6.28, e = .08 + hash(i, 2)*.9, r = 2200; P[i*3] = Math.cos(a)*Math.cos(e)*r; P[i*3 + 1] = Math.sin(e)*r; P[i*3 + 2] = Math.sin(a)*Math.cos(e)*r; }
@@ -354,4 +354,105 @@ EP.eyeball = () => {
       ball.rotation.set(Math.sin(t*.7)*.05 + (Math.sin(t*2.3) > .97 ? .08 : 0), Math.sin(t*.5 + 1)*.08, 0); // slow drift + small saccades
       mat.uniforms.uGlow.value = .9 + Math.sin(t*1.7)*.15; light.intensity = o*1.6; } };
 };
+
+/* ===================================================== the lava eye: the rift's eyeball, and the reindeer's eyes =====================================================
+   A ball of molten stripes (black crust, red, orange, white-hot cores) that flow round a vertical slit pupil. The ball does not turn;
+   the look direction rotates the texture (uDir: yaw, pitch), so the eye can also be clipped to the rift's almond (uClip, uOpen). */
+EP.saccade = (t, seed = 0, hold = .42, snap = .06) => { const i = Math.floor(t/hold), u = Math.min(1, (t - i*hold)/snap), e = u*u*(3 - 2*u);
+  const at = k => [(hash(k + seed, 1.7) - .5)*1.3*(hash(k + seed, 9.1) > .25 ? 1 : .2), (hash(k + seed, 3.3) - .5)*.5];
+  const a = at(i - 1), b = at(i); return { yaw: a[0] + (b[0] - a[0])*e, pitch: a[1] + (b[1] - a[1])*e }; };
+EP.lavaEyeMat = (clip = false) => { const m = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uDir: { value: new THREE.Vector2() }, uOpen: { value: 1 }, uClip: { value: clip ? 1 : 0 }, uHeat: { value: 1 }, uPupil: { value: .08 } },
+    vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP = position; vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uTime, uOpen, uClip, uHeat, uPupil; uniform vec2 uDir; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ float s = 0.0, a = .5; for (int i = 0; i < 5; i++){ s += a*n2(p); p *= 2.07; a *= .5; } return s; }
+      void main(){ vec3 n = normalize(vP);
+        if (uClip > .5){ float hw = 1.2, top = .35*uOpen*(1.0 - (vP.x*.62/hw)*(vP.x*.62/hw)); if (abs(vP.y) > top/.62 || vP.z < 0.0) discard; }
+        // look direction: rotate the lookup, not the ball
+        float cy = cos(uDir.x), sy = sin(uDir.x), cp = cos(uDir.y), sp = sin(uDir.y);
+        vec3 q = vec3(cy*n.x - sy*n.z, n.y, sy*n.x + cy*n.z); q = vec3(q.x, cp*q.y - sp*q.z, sp*q.y + cp*q.z);
+        float th = acos(clamp(q.z, -1.0, 1.0)), ph = atan(q.y, q.x);
+        // molten stripes: bands that wind round the pupil and crawl outward, broken by a slow crust
+        float warp = fbm(vec2(ph*2.0, th*3.0 - uTime*.35))*5.0;
+        float band = sin(ph*9.0 + warp + th*14.0 - uTime*2.2)*.5 + .5;
+        float crust = fbm(vec2(ph*4.0 + 7.0, th*6.0 + uTime*.15));
+        float heat = smoothstep(.35, 1.0, band)*(.55 + .6*crust) + smoothstep(.75, .0, th)*.35;                // hotter toward the pupil
+        heat *= uHeat;
+        vec3 c = mix(vec3(.025, .01, .008), vec3(.55, .05, .01), smoothstep(.1, .4, heat));
+        c = mix(c, vec3(1.6, .45, .04), smoothstep(.4, .75, heat)); c = mix(c, vec3(3.0, 2.1, .8), smoothstep(.78, 1.05, heat));
+        // slit pupil with a white-hot rim
+        float w = uPupil, d = (q.x*q.x)/(w*w) + (q.y*q.y)/(.55*.55); float pup = smoothstep(1.05, .9, d) * step(0.0, q.z);
+        float rim = smoothstep(1.6, 1.05, d)*(1.0 - pup)*step(0.0, q.z);
+        c += vec3(2.2, 1.0, .25)*rim*.6; c = mix(c, vec3(.0), pup);
+        vec3 N = normalize(vN); float spc = pow(max(dot(reflect(-normalize(vec3(-.4, .8, .5)), N), vV), 0.0), 120.0);
+        gl_FragColor = vec4(c + vec3(spc)*.8, 1.0); }` }); m.toneMapped = false; return m; };
+EP.lavaEye = (clip = false) => { const mat = EP.lavaEyeMat(clip), ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
+  return { mesh: ball, mat, update(t, seed = 0, hold = .42){ const d = EP.saccade(t, seed, hold); mat.uniforms.uTime.value = t; mat.uniforms.uDir.value.set(d.yaw, d.pitch); } }; };
+// put a lava eye into an FXM.rift: the almond fill becomes a glowing rim, the eyeball sits in the opening and darts round
+EP.riftEye = (rift) => { const g = rift.group; let open = null; g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type === "ShapeGeometry") open = o; });
+  const eye = EP.lavaEye(true); eye.mesh.scale.setScalar(.62); eye.mesh.position.set(0, 1.6, -.05); g.add(eye.mesh);
+  const outer = new THREE.Shape(); outer.moveTo(-1.3, 0); outer.quadraticCurveTo(0, .82, 1.3, 0); outer.quadraticCurveTo(0, -.82, -1.3, 0);
+  const hole = new THREE.Path(); hole.moveTo(-1.2, 0); hole.quadraticCurveTo(0, -.7, 1.2, 0); hole.quadraticCurveTo(0, .7, -1.2, 0); outer.holes.push(hole);
+  const rim = new THREE.Mesh(new THREE.ShapeGeometry(outer, 24), TK.glowMat("#ff8a3a", 2.6)); rim.position.set(0, 1.6, .03); g.add(rim);
+  return { eye, update(t){ if (open){ open.visible = false; eye.mat.uniforms.uOpen.value = open.scale.y; rim.scale.y = open.scale.y; } eye.update(t, 11, .38); } }; };
+
+/* ===================================================== the reindeer: a gaunt antlered thing that stands on the line and stares =====================================================
+   Too-long legs with the hind joints bent the wrong way, a starved ribcage, a long neck, a skull-like head, huge branching antlers, small lava eyes.
+   Faces +z, hooves at y = 0, about 3.4 m to the antler tips. update(t, look) turns the head toward a point with small wrong jerks. */
+EP.reindeer = () => { const g = new THREE.Group(); g.name = "reindeer";
+  const fur = new THREE.MeshStandardMaterial({ color: lin("#191512"), roughness: .82, metalness: 0 }), bone = new THREE.MeshStandardMaterial({ color: lin("#6f6553"), roughness: .7 });
+  const P = []; const E = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => P.push([new THREE.SphereGeometry(1, 14, 10), M4(x, y, z, ry, rx, rz, sx, sy, sz), "#191512"]);
+  const limb = (a, b, r0, r1) => { const d = b.clone().sub(a), L = d.length(), geo = new THREE.CylinderGeometry(r1, r0, L, 8); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
+    P.push([geo, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), q, V(1, 1, 1)), "#191512"]); };
+  // body: a narrow sunken barrel, spine ridge, ribs showing
+  E(0, 2.05, 0, .32, .36, .95); E(0, 2.18, .55, .3, .34, .38); E(0, 2.12, -.62, .3, .32, .34);
+  for (let k = 0; k < 8; k++){ const z = .45 - k*.13, r = new THREE.TorusGeometry(.33, .022, 6, 18, Math.PI*1.15); P.push([r, M4(0, 2.0, z, Math.PI/2, 0, -Math.PI*.07 + Math.PI*.5 + Math.PI, 1, 1.05, 1), "#221c17"]); }
+  for (let k = 0; k < 12; k++) E(0, 2.43 - Math.abs(k - 6)*.008, .7 - k*.13, .035, .05, .05);
+  // legs: front straight and thin, hind with the joint high and bent back; hooves split
+  const leg = (x, z, front) => { const hip = V(x, 2.0, z), knee = front ? V(x, 1.25, z + .06) : V(x, 1.45, z - .32), ank = front ? V(x, .42, z + .02) : V(x, .5, z + .1), hoof = V(x, .04, z + .06);
+    limb(hip, knee, .1, .06); limb(knee, ank, .055, .04); limb(ank, hoof, .04, .035); E(knee.x, knee.y, knee.z, .07, .08, .07); E(ank.x, ank.y, ank.z, .05, .05, .05);
+    P.push([new THREE.ConeGeometry(.05, .1, 6), M4(x - .02, .05, z + .09), "#0d0b0a"], [new THREE.ConeGeometry(.05, .1, 6), M4(x + .02, .05, z + .09), "#0d0b0a"]); };
+  leg(-.17, .62, true); leg(.17, .62, true); leg(-.16, -.66, false); leg(.16, -.66, false);
+  // neck: long, rising and leaning forward
+  const neck = new THREE.Group(); neck.position.set(0, 2.25, .8); g.add(neck); const head = new THREE.Group(); head.position.set(0, .85, .38); neck.add(head);
+  const NP = []; const NE = (x, y, z, sx, sy, sz, rx = 0) => NP.push([new THREE.SphereGeometry(1, 12, 9), M4(x, y, z, 0, rx, 0, sx, sy, sz), "#191512"]);
+  for (let k = 0; k <= 6; k++){ const u = k/6; NE(0, u*.85, u*.38, .15 - u*.04, .16, .15 - u*.03); }
+  neck.add(merged(NP, fur.clone()));
+  // head: long skull, hollow cheeks, a muzzle with the lips pulled back; ears laid flat
+  const HP = []; const HE = (x, y, z, sx, sy, sz, c = "#191512") => HP.push([new THREE.SphereGeometry(1, 14, 10), M4(x, y, z, 0, 0, 0, sx, sy, sz), c]);
+  HE(0, .02, .05, .15, .16, .22); HE(0, -.05, .3, .09, .1, .2); HE(0, -.1, .46, .07, .07, .08, "#100d0b"); HE(0, -.16, .32, .07, .04, .16, "#0e0c0a");
+  for (const s of [-1, 1]){ HE(s*.11, .03, .14, .05, .06, .07, "#0c0a09"); HP.push([new THREE.ConeGeometry(.05, .2, 6), M4(s*.15, .1, -.05, 0, 0, s*1.9), "#191512"]);
+    for (let k = 0; k < 4; k++) HP.push([new THREE.ConeGeometry(.008, .05, 4), M4(s*.025 + k*s*.012, -.19, .43 - k*.03, 0, Math.PI), "#cfc4a8"]); }
+  head.add(merged(HP, fur.clone()));
+  // eyes: small lava balls deep in the sockets, with a faint light
+  const eyes = [-1, 1].map(s => { const e = EP.lavaEye(false); e.mesh.scale.setScalar(.034); e.mesh.position.set(s*.115, .035, .175); e.mat.uniforms.uPupil.value = .12; head.add(e.mesh); return e; });
+  const eyeL = new THREE.PointLight(lin("#ff6a1a"), 2.4, 3.5, 2); eyeL.position.set(0, .05, .35); head.add(eyeL);
+  // the glare: two hot sprites that read from 25 m away (the lava balls alone are a few pixels there)
+  const gTex = (typeof FX !== "undefined" && FX.glowTex) ? FX.glowTex() : null;
+  const glare = [-1, 1].map(s => { const m = new THREE.SpriteMaterial({ map: gTex, color: new THREE.Color(1.0, .42, .08), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const sp = new THREE.Sprite(m); sp.position.set(s*.115, .035, .2); sp.scale.setScalar(.3); sp.renderOrder = 5; head.add(sp);
+    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: gTex, color: new THREE.Color(1.0, .85, .5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    core.position.copy(sp.position); core.scale.setScalar(.09); core.renderOrder = 6; head.add(core); return [sp, core]; });
+  // antlers: recursive branching tines, wide and tall, a little asymmetric
+  const AP = []; const branch = (p, dir, len, r, depth, seed) => { const pts = [p.clone()]; let d = dir.clone(); let q = p.clone();
+      for (let k = 1; k <= 5; k++){ d.add(V((hash(seed, k) - .5)*.35, .12, (hash(seed, k + 9) - .5)*.25)).normalize(); q = q.clone().addScaledVector(d, len/5); pts.push(q); }
+      AP.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, r, 6, false), new THREE.Matrix4(), "#6f6553"]); AP.push([new THREE.SphereGeometry(r, 6, 5), M4(q.x, q.y, q.z), "#6f6553"]);
+      if (depth > 0){ const kids = depth > 1 ? 3 : 2; for (let c = 0; c < kids; c++){ const at = pts[2 + c % 3], nd = d.clone().add(V((hash(seed, c + 20) - .5)*1.4, .6 + hash(seed, c + 30)*.6, (hash(seed, c + 40) - .2)*.8)).normalize();
+        branch(at, nd, len*(.5 + hash(seed, c + 50)*.2), r*.62, depth - 1, seed*3 + c + 1); } } };
+  for (const s of [-1, 1]) branch(V(s*.08, .14, -.02), V(s*.75, .7, -.15).normalize(), .95, .028, 3, s > 0 ? 7 : 13);
+  const ant = merged(AP, bone); head.add(ant);
+  const body = merged(P, fur); g.add(body);
+  g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  const tmp = new THREE.Vector3();
+  return { group: g, head, neck, eyes,
+    update(t, look){ // breathing, the head turned toward a point, a wrong small jerk now and then
+      body.scale.y = 1 + Math.sin(t*1.3)*.008;
+      let yaw = 0, pitch = 0; if (look){ g.worldToLocal(tmp.copy(look)); const dx = tmp.x - neck.position.x, dz = tmp.z - neck.position.z; yaw = Math.atan2(dx, dz); pitch = -Math.atan2(tmp.y - 3.0, Math.hypot(dx, dz))*.6; }
+      const jerk = Math.floor(t*1.7), j = hash(jerk, 4.4) > .65 ? (hash(jerk, 5.5) - .5)*.5 : 0;
+      neck.rotation.set(-.15 + pitch*.5, yaw*.55, 0); head.rotation.set(pitch*.5 + .1, yaw*.45, j);
+      eyes.forEach((e, i) => e.update(t, 30 + i*0, .3));
+      const fl = .85 + Math.sin(t*7.3)*.08 + Math.sin(t*19.1)*.05; glare.forEach(([sp, core]) => { sp.scale.setScalar(.34*fl); sp.material.opacity = .8*fl; core.scale.setScalar(.1*fl); }); } };
+};
+
 })();
