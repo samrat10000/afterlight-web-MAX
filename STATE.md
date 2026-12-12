@@ -39,6 +39,15 @@ Working now: nobody
   `episode/js/sets.js`: the laundromat inside, the street outside it, the CRT news screen, the archive crossing footage. Departures from
   the shot pack are listed in `episode/README.md`. `node tools/episode-check.js <three pkg>`: 0 errors, every shot's subject in frame,
   plays through to the end. Published as "AFTERLIGHT Episode 1" (docs/ARTIFACTS.md). NOT seen in a real browser yet.
+- Hatchback Version 7 (12-12, Sam's Part 1 notes; lab/js/vehicles.js = city/js/vehicles.js, drive action in anim.js): the body is
+  curved sheet panels with thickness (hood, fenders with real wheel arches and wheelhouses, sill, rear quarters, roof with headliner),
+  panel gaps, hinged doors with handles, mirrors and window frames, a hollow cabin behind clear glass, full interior (bucket seats,
+  rear bench, dash, binnacle and fuel gauge, steering wheel on its column, console, pedals, rear-view mirror, glovebox and ledger).
+  Pop-ups have a reflector, chrome ring and lens; beams, a ground pool and lit tail lights. API adds seatRig(rig), door(side, k),
+  lightsOn(on), lampWorld(s), cabin (light anchor), dims. Measured headless: Kagari seated head top 1.487 under a 1.525 headliner,
+  hands on the rim, feet in the footwell; Mina, Haru, Kade fit too (long legs straighten at the knee). All six states run clean.
+  Town seats the player with seatRig; glass casts no shadow. Episode Part 1: Kagari opens the driver door and sits in, dome light.
+  NOT seen in a real browser yet.
 - Version 6 speed pass (12-12): the far view, resolution and look are unchanged. Town page (city/js/play.js): the sun's shadow map
   keeps the town drawn in it and redraws the town only when the light moves (more than about 0.09 degree), the shadow box
   re-centres (12 m), or hour/weather/detail change; people, cars and trains are redrawn over it each frame (SHADOW module).
@@ -55,11 +64,11 @@ Working now: nobody
   `git submodule update --init assets` = with the art.
 
 ## Next
-Episode, awaiting Sam: watch Part 1 of "AFTERLIGHT Episode 1" and say what to change before Parts 2 to 7 (each part is one
+Episode, awaiting Sam: look at the new hatchback in Part 1 (and the lab and town) and say what still looks wrong, then sound notes; Parts 2 to 7 held until then (each part is one
 `episode/js/partN.js` registering `EP.PARTS[N]`; Parts 2 to 7 need the school roof, the guild office, the station tracks and the
 train interior as episode sets, the Collector, and the missing keyframes for P5 to P7).
 
-awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
+awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.
