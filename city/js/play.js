@@ -462,6 +462,60 @@ function tileStep(){ if (!TILES || !TILES.length){ TILES = []; scene.traverse(o 
 function forestStep(){ const cp = cam.position; for (const im of FOREST){ const c = im.userData.chunk, d = Math.hypot(c.x - cp.x, c.z - cp.z); im.visible = d < (c.lod ? 3400 : (G.quality === "low" ? 500 : 900)); im.castShadow = !c.lod && d < 260 && G.quality !== "low"; } }
 const FOREST = [];
 
+/* ---------- shadows (Version 6 speed pass): the town's shadow is drawn once and kept. Each frame only the people, cars, trains and
+   barriers are drawn into it, after the patches they covered last frame are put back from the kept copy. The town's shadow is drawn
+   again when the sun has turned a hair (0.09 degrees, too small to see a step, so a running clock stays smooth), when you have gone
+   12 m, or when the hour, weather or detail changes. Needs WebGL2 or EXT_frag_depth, else shadows work as before. ---------- */
+const SHADOW = (() => {
+  const S = { on: false, dirty: true, dir: new V3(0, 1, 0), at: new V3(1e9, 0, 0), rects: [], town: null, rt: null, captures: 0, dynMeshes: 0, quads: 0 };
+  S.ok = !!(renderer.capabilities.isWebGL2 || (renderer.extensions && renderer.extensions.get("EXT_frag_depth")));
+  const qv = "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const restoreM = new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, uSize: { value: new THREE.Vector2(1, 1) } }, vertexShader: qv,
+    fragmentShader: "#include <packing>\nuniform sampler2D tS; uniform vec2 uSize;\nvoid main(){ vec4 c = texture2D(tS, gl_FragCoord.xy/uSize); gl_FragColor = c; gl_FragDepthEXT = unpackRGBAToDepth(c); }",
+    depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, blending: THREE.NoBlending, toneMapped: false });
+  restoreM.extensions = { fragDepth: true };
+  const copyM = new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, uSize: { value: new THREE.Vector2(1, 1) } }, vertexShader: qv,
+    fragmentShader: "uniform sampler2D tS; uniform vec2 uSize;\nvoid main(){ gl_FragColor = texture2D(tS, gl_FragCoord.xy/uSize); }", depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
+  const QN = 700, qPos = new Float32Array(QN*18), qGeo = new THREE.BufferGeometry(); qGeo.setAttribute("position", new THREE.BufferAttribute(qPos, 3));
+  const qMesh = new THREE.Mesh(qGeo, restoreM), qScene = new THREE.Scene(), qCam = new THREE.Camera(); qMesh.frustumCulled = false; qScene.add(qMesh);
+  const fGeo = new THREE.BufferGeometry(); fGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  const fMesh = new THREE.Mesh(fGeo, copyM), fScene = new THREE.Scene(); fMesh.frustumCulled = false; fScene.add(fMesh);
+  const _s = new THREE.Sphere(), _vp = new THREE.Matrix4(), _c = new V3(), noop = () => {};
+  const quadsTo = (target, scn) => { const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(target); renderer.render(scn, qCam); renderer.autoClear = ac; };
+  // where in the shadow map the moving things drew this frame (pixel boxes, padded)
+  function gather(){ const out = [], size = sun.shadow.mapSize.x, half = (SC.right - SC.left)/2, k = size/2/half; _vp.multiplyMatrices(SC.projectionMatrix, SC.matrixWorldInverse); let n = 0;
+    const box = (o) => { const gg = o.geometry; if (!gg.boundingSphere) gg.computeBoundingSphere(); _s.copy(gg.boundingSphere).applyMatrix4(o.matrixWorld); n++;
+      const r = (_s.radius*(o.isSkinnedMesh ? 1.6 : 1.05) + .35)*k + 3; _c.copy(_s.center).applyMatrix4(_vp); const x = (_c.x + 1)/2*size, y = (_c.y + 1)/2*size;
+      return [x - r, y - r, x + r, y + r]; };
+    for (const root of scene.children){ if (root === S.town || !root.visible) continue; const list = [];
+      root.traverseVisible(o => { if (o.isMesh && o.castShadow && o.geometry && !o.isInstancedMesh) list.push(box(o)); }); if (!list.length) continue;
+      let u = [1e9, 1e9, -1e9, -1e9]; for (const b of list){ u[0] = Math.min(u[0], b[0]); u[1] = Math.min(u[1], b[1]); u[2] = Math.max(u[2], b[2]); u[3] = Math.max(u[3], b[3]); }
+      for (const b of ((u[2] - u[0])*(u[3] - u[1]) > 220*220 ? list : [u])) if (b[2] > 0 && b[3] > 0 && b[0] < size && b[1] < size) out.push([Math.max(0, b[0]), Math.max(0, b[1]), Math.min(size, b[2]), Math.min(size, b[3])]); }
+    S.dynMeshes = n; return out; }
+  function restore(){ const rs = S.rects, size = sun.shadow.mapSize.x; if (!rs.length) return; let n = 0;
+    if (rs.length > QN){ qPos.set([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]); n = 1; }
+    else for (const b of rs){ const x0 = b[0]/size*2 - 1, y0 = b[1]/size*2 - 1, x1 = b[2]/size*2 - 1, y1 = b[3]/size*2 - 1;
+      qPos.set([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y0, 0, x1, y1, 0, x0, y1, 0], n*18); n++; }
+    qGeo.attributes.position.needsUpdate = true; qGeo.setDrawRange(0, n*6); restoreM.uniforms.tS.value = S.rt.texture; restoreM.uniforms.uSize.value.set(size, size);
+    quadsTo(sun.shadow.map, qScene); S.quads = n; }
+  function drawMoving(){ const sm = renderer.shadowMap, cl = renderer.clear; S.town.visible = false; renderer.clear = noop; sm.needsUpdate = true;
+    try { sm.render([sun], scene, cam); } finally { renderer.clear = cl; S.town.visible = true; } }
+  function capture(L, f){ const size = sun.shadow.mapSize.x, tx = 180/size, sm = renderer.shadowMap; S.captures++;
+    sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx); sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
+    S.at.copy(f); S.dir.copy(L); S.dirty = false;
+    const hid = []; for (const c of scene.children) if (c !== S.town && c.visible){ c.visible = false; hid.push(c); }
+    sm.needsUpdate = true; try { sm.render([sun], scene, cam); } finally { for (const c of hid) c.visible = true; }
+    if (!S.rt || S.rt.width !== size){ if (S.rt) S.rt.dispose(); S.rt = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false }); }
+    copyM.uniforms.tS.value = sun.shadow.map.texture; copyM.uniforms.uSize.value.set(size, size); quadsTo(S.rt, fScene); S.rects = []; }
+  S.init = () => { S.town = scene.getObjectByName("town"); if (!S.ok || !S.town) return; renderer.shadowMap.autoUpdate = false; S.on = true; S.dirty = true; };
+  S.update = () => { if (!S.on) return; const L = sunDir.y > .02 ? sunDir : moonDir, f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, size = sun.shadow.mapSize.x;
+    scene.updateMatrixWorld();
+    try {
+      if (S.dirty || !sun.shadow.map || !S.rt || S.rt.width !== size || Math.hypot(f.x - S.at.x, f.z - S.at.z) > 12 || L.dot(S.dir) < .9999989) capture(L, f); else restore();
+      drawMoving(); S.rects = gather(); renderer.setRenderTarget(null);
+    } catch (e) { console.warn("shadow cache off:", e); S.on = false; renderer.shadowMap.autoUpdate = true; } };
+  return S; })();
+
 /* ---------- post (Version 6): MSAA or FXAA, bloom, the lens (halation, shafts, wet streaks, drops, rain sheet), the grade ---------- */
 const POST = (() => { const P = TK.post(renderer, scene, cam, { quality: G.quality }); P.scene = scene; return P; })();
 const _sunScr = new V3(), _sheet = new THREE.Color();
@@ -558,10 +612,10 @@ function toggleCar(){ if (PL.inCar){ if (Math.abs(CAR.v) > 2) return; PL.inCar =
 
 /* ---------- the notebook: time, weather, camera, quality ---------- */
 const HOURS = { Morning: 7.2, Noon: 12.5, "Golden hour": 17.4, Dusk: 18.75, Night: 22.3 };
-function setHour(h){ G.clockTarget = h; G.clockFrom = G.clock; G.clockT = 0; mark("hour", Object.keys(HOURS).find(k => Math.abs(HOURS[k] - h) < .01)); store.set("hour", h); }
-function setWeather(w){ G.weather = w; mark("weather", w); store.set("weather", w); }
+function setHour(h){ SHADOW.dirty = true; G.clockTarget = h; G.clockFrom = G.clock; G.clockT = 0; mark("hour", Object.keys(HOURS).find(k => Math.abs(HOURS[k] - h) < .01)); store.set("hour", h); }
+function setWeather(w){ SHADOW.dirty = true; G.weather = w; mark("weather", w); store.set("weather", w); }
 function setCam(c){ G.cam = c; if (c === "still") CAMR.still = cam.position.clone(); mark("cam", c); }
-function setQuality(q){ G.quality = q; renderer.setPixelRatio(q === "low" ? 1 : Math.min(devicePixelRatio || 1, 1.75)); sun.shadow.mapSize.set(q === "low" ? 2048 : 4096, q === "low" ? 2048 : 4096); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
+function setQuality(q){ SHADOW.dirty = true; G.quality = q; renderer.setPixelRatio(q === "low" ? 1 : Math.min(devicePixelRatio || 1, 1.75)); sun.shadow.mapSize.set(q === "low" ? 2048 : 4096, q === "low" ? 2048 : 4096); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
   if (POST.quality !== q) POST.setQuality(q); ENV.update(true); GRASS.reset(); resize(); mark("quality", q); store.set("quality", q); }
 function mark(group, val){ document.querySelectorAll(`[data-${group}]`).forEach(b => b.classList.toggle("on", b.dataset[group] === String(val))); }
 function toggleUI(force){ G.ui = force ?? !G.ui; document.body.classList.toggle("clean", !G.ui); }
@@ -584,7 +638,7 @@ function mapClick(e){ const cv = $("mapc"), r = cv.getBoundingClientRect(), px =
   let best = null, bd = 40; for (const p of placeList()){ const [qx, qy] = MAP.toPx(p.x, p.z), d = Math.hypot(qx - px, qy - py); if (d < bd){ bd = d; best = p; } }
   for (const c of CROWD){ if (!c.castId || c.castId === PL.id) continue; const [qx, qy] = MAP.toPx(c.p.x, c.p.z), d = Math.hypot(qx - px, qy - py); if (d < bd){ bd = d; best = { x: c.p.x + Math.sin(c.yaw)*4, z: c.p.z + Math.cos(c.yaw)*4 }; } }
   const [wx, wz] = best ? [best.x, best.z] : MAP.toW(px, py); teleport(wx, wz); toggleMap(false); }
-function teleport(x, z){ const p = new V3(x, 0, z); COL.push(p, .4, 0, 30); if (PL.inCar){ CAR.p.set(p.x, 0, p.z); CAR.v = 0; CAR.y = TOWN.groundAt(p.x, p.z, 200); } else { PL.p.copy(p); PL.y = TOWN.groundAt(p.x, p.z, 200); PL.v.set(0, 0, 0); }
+function teleport(x, z){ SHADOW.dirty = true; const p = new V3(x, 0, z); COL.push(p, .4, 0, 30); if (PL.inCar){ CAR.p.set(p.x, 0, p.z); CAR.v = 0; CAR.y = TOWN.groundAt(p.x, p.z, 200); } else { PL.p.copy(p); PL.y = TOWN.groundAt(p.x, p.z, 200); PL.v.set(0, 0, 0); }
   CAMR.pos.set(p.x - Math.sin(CAMR.yaw)*5, PL.y + 3, p.z - Math.cos(CAMR.yaw)*5); CAMR.tgt.set(p.x, PL.y + 1.4, p.z); GRASS.reset(); for (const c of CROWD) spawnWalker(c, true); placeNow = ""; cam.position.copy(CAMR.pos); tileStep(); forestStep(); }
 
 /* ---------- who are we following: a contact sheet of the cast, each shot under the same light ---------- */
@@ -607,7 +661,7 @@ function startPlay(){ $("choose").hidden = true; const first = !PL.rig; const de
 async function boot(){ const list = $("steps"), add = (t) => { const li = document.createElement("li"); li.textContent = t; list.appendChild(li); return li; }, tick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
   try {
     for (const [name, fn] of TOWN.steps()){ const li = add(name); await tick(); fn(); li.classList.add("done"); }
-    let li = add("Putting it all on the set"); await tick(); const town = TOWN.meshes(); scene.add(town); town.traverse(o => { if (o.isInstancedMesh && o.name === "forest") FOREST.push(o); }); COL.build(TOWN.coll); li.classList.add("done");
+    let li = add("Putting it all on the set"); await tick(); const town = TOWN.meshes(); scene.add(town); SHADOW.init(); town.traverse(o => { if (o.isInstancedMesh && o.name === "forest") FOREST.push(o); }); COL.build(TOWN.coll); li.classList.add("done");
     li = add("The water, the lamps and the sky"); await tick(); WATER.build(TOWN.water); POOLS.build(TOWN.lamps); CONES.build(TOWN.lamps); SMOKE = makeSmoke(); CLOCK = makeClock(); li.classList.add("done");
     li = add("The hatchback and the town's cars"); await tick(); buildHero(); buildLoops(); buildTraffic(G.quality === "low" ? 12 : 20); li.classList.add("done");
     li = add("Trains and the crossings"); await tick(); buildTrains(); buildXings(); li.classList.add("done");
@@ -637,9 +691,9 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   if ((G.frameN = (G.frameN || 0) + 1) % 20 === 0){ lampStep(); forestStep(); tileStep(); }
   if (G.mode === "play") cameraStep(dt); else { const a = G.t*.04; cam.position.set(Math.sin(a)*60, 24, -40 + Math.cos(a)*60); cam.lookAt(0, 4, 0); }
   // the sun's shadow box follows the camera, snapped to its texels so edges don't crawl
-  const f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, tx = 180/sun.shadow.mapSize.x; sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx);
-  const L = sunDir.y > .02 ? sunDir : moonDir; sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); moon.position.copy(sunSnap).addScaledVector(moonDir, 400); moon.target.position.copy(sunSnap);
-  CONES.step(); postStep(dt); POST.render(); }
+  const f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, tx = 180/sun.shadow.mapSize.x; if (!SHADOW.on) sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx);
+  const L = sunDir.y > .02 ? sunDir : moonDir; if (!SHADOW.on){ sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); } moon.position.copy(sunSnap).addScaledVector(moonDir, 400); moon.target.position.copy(sunSnap);
+  CONES.step(); postStep(dt); SHADOW.update(); POST.render(); }
 
 /* ---------- wire the page ---------- */
 function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick = () => setHour(HOURS[b.dataset.hour]));
@@ -654,5 +708,5 @@ function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick
   $("unhide").onclick = () => toggleUI(true); }
 wire(); resize(); requestAnimationFrame(frame); boot();
 // a handle for tests and for the console
-window.TOWNPLAY = { G, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
+window.TOWNPLAY = { G, sun, SHADOW, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
 })();
