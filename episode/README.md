@@ -1,6 +1,6 @@
 # episode/ · the Episode 1 player
 
-Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1, 2 and 3 are built; Parts 4 to 7 show on the shelf as next. `#part3` in the address opens on Part 3.
+Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 4 are built; Parts 5 to 7 show on the shelf as next. `#part4` in the address opens on Part 4.
 Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the CDN, then the shared kit from `../lab/js/`).
 
 ## Files
@@ -11,9 +11,11 @@ Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the 
 | `js/sets.js` | episode sets built from the shared kit: laundromat (inside), the street outside it, the CRT screen shader, the news overlay, the archive crossing, Haru's archive photo |
 | `js/part1.js` | Part 1, "The Butcher of Lantern Crossing", 59.5 s, shots P1_S01 to P1_S08 (S06 in two) |
 | `js/kit3.js` | shared by Parts 3-7: `EP.K3` (camera, handheld, gate weave, focus, film-look grade, lens with rain and light shafts, poses, walks), `EP.hud` (Haru's amber handwriting drawn in 3D so it reaches the MP4), `EP.skyDome` (clouds that can open, a night glow, the violet eye), `EP.cityRing` (the city in the haze, day or night) |
-| `js/sound.js` | the music and effects of Parts 3-7, made in the page with the trailer's toolkit (`../trailer/js/score.js`, `EP.SND`): Part 3's score, roof wind, starfall, decline tone, voicemail chime |
+| `js/sound.js` | the music and effects of Parts 3-7, made in the page with the trailer's toolkit (`../trailer/js/score.js`, `EP.SND`): Part 3's score, roof wind, starfall, decline tone, voicemail chime; Part 4's score, the winding-down crossing bell, the train's hum dying, door, footsteps, the tear, the car going through, rain falling backwards, the scrape, breathing, flashlight clicks |
 | `js/sets3.js` | `EP.roofDay` (the school roof on a grey afternoon: SET.roof, the school below, the city, the sky's light, the spear, shaft and crystals, the stair door, rain), Mina's phone screens |
 | `js/part3.js` | Part 3, "Starlight", 54 s, shots P3_S01 to P3_S06 plus added S02b, S03b, S04a, S04b, S06b (every shot reads on its own) |
+| `js/sets4.js` | `EP.trackNight` (the crossing at 11:58 pm in the rain: track, wires, four cars going violet, the open door, the tear in the air, the city), `EP.riftCarriage` (the carriage that goes on forever, upside down: seats on the ceiling, broken windows onto violet nothing, rain falling up, three gangway doors) |
+| `js/part4.js` | Part 4, "The last train", 55 s, 13 shots (the script's beats P4_S01 to S07 plus S02b, S03b, S05b, S06b, S06c, S07b) |
 | `data/shots.json`, `data/SHOTS.md` | Sam's shot pack (from the Hinterland- repo, `afterlight/01-EP1-Keyframes-P1-P4/.../`), copied as is. Keyframe images stay out of this repo |
 | `data/shots.js` | `window.SHOTS`, made from shots.json by `tools/shots2js.py` (keyframe paths dropped) |
 
@@ -49,3 +51,10 @@ The bible wins on text and names (DECISIONS).
 - The light: the cloud opens over the roof (5-8.6 s), the spear falls in 0.7 s and hits at 10.3 s, crystals grow round the target's foot; the cloud closes and the rain starts at 33 s; the light left in her hand flickers out by 39 s.
 - Voices: Sugi S01_v2 at 15.6 s, Kagari's voicemail G02_v2 at 40.6 s through a phone-speaker filter (hp 420, lp 3600). The narrator's line (N04, "She kept that message. Eleven seconds. Most of it rain.") has no take yet: caption on screen, slot `vo/N04_v2.mp3` wired at 49.8 s.
 - Everything else you hear is made in the page (js/sound.js), so the published copy plays it with no sound files.
+
+## Part 4 against the script (Claude, 12-12)
+- Outside (0-12.2 s): the train's windows go violet one car at a time, the bell slows and stops, the power dies; the team walks the platform into the open door; the air in front of the cab tears like an eye and Kagari drives the car off the road, along the rails, into it.
+- Inside (12.2-55 s): the carriage is upside down (you walk on the ceiling panels, the seats hang overhead), its windows open onto violet nothing and the rain falls up. Kade's briefing (K04_v2) at 13.6 s; Nia at the window; four flashlights; Nia's beam finds the Collector far down the car at 30.2 s, its lanterns wake and it crawls toward the light; the lights go off one by one (35.2-36.2 s); everyone crouches behind the car; it stops and waits; Kade whispers (K05_v2) at 45.4 s and looks at Kagari's car.
+- Added shots so each reads alone: S02b (the car into the tear), S03b (Kade's briefing), S05b (the beam finds it), S06c (Nia in the dark), S06b (all of them behind the car, it waits), S07b (Kade looks at the car, focus racks to Kagari).
+- The narrator's line (N05, "Nobody counts how many runners go in. Somebody should.") is a caption; its file slot is `vo/N05_v2.mp3`, not recorded yet.
+- Everything else you hear is made in the page.
