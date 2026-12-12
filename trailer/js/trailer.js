@@ -80,7 +80,7 @@ EP.PARTS[1] = (ctx) => {
   /* ---------- lightning: midpoint-displaced channels with branches, drawn as a hard core and a wide glow, 3 to 5 return strokes;
      the flash lights the whole set for a few frames (a cool directional light, the sky, the exposure) ---------- */
   class Poly extends THREE.Curve { constructor(p){ super(); this.p = p; } getPoint(t, o = new THREE.Vector3()){ const n = this.p.length - 1, f = t*n, i = Math.min(n - 1, Math.floor(f)); return o.copy(this.p[i]).lerp(this.p[i + 1], f - i); } }
-  const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 4.2, 5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); coreM.toneMapped = false;
+  const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.4, 3.0), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); coreM.toneMapped = false;
   const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, .62, 1.3), transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); glowM.toneMapped = false;
   const glowM2 = glowM.clone(); glowM2.opacity = .035; glowM2.toneMapped = false;
   function channel(a, b, seed, rough = .3, depth = 8){ let pts = [a.clone(), b.clone()]; let amp = a.distanceTo(b)*rough; let s = seed;
@@ -110,7 +110,7 @@ EP.PARTS[1] = (ctx) => {
   const pose = (rig, name, t, bones, face, snap, dt) => { rig.exprLock = face || null; driveRig(rig, name, t, snap ? 1 : Math.max(dt, 1/60));
     if (bones) for (const n in bones){ const b = rig.bones[n]; if (!b) continue; const v = bones[n]; b.rotation.set(v[0], v[1], v[2]); } };
   const place = (rig, parent, x, y, z, yaw) => { if (rig.group.parent !== parent) parent.add(rig.group); rig.group.position.set(x, y, z); rig.group.rotation.set(0, yaw, 0); rig.group.visible = true; };
-  const lens = (o) => { const P = PLAYER.post; if (!P || !P.lens) return; const L = P.lens.uniforms; L.uWet.value = o.wet || 0; L.uSheet.value = o.sheet || 0; L.uDrops.value = o.drops || 0; L.uStreak.value = o.streak ?? .3; if (L.uHal) L.uHal.value = o.hal ?? .35; };
+  let BOLT = false; const lens = (o) => { const P = PLAYER.post; if (!P || !P.lens) return; const L = P.lens.uniforms; L.uWet.value = o.wet || 0; L.uSheet.value = o.sheet || 0; L.uDrops.value = o.drops || 0; L.uStreak.value = o.streak ?? .3; if (L.uHal) L.uHal.value = BOLT ? 0 : (o.hal ?? .35); if (BOLT) L.uStreak.value = 0; };
   const fogs = { cr: new THREE.FogExp2(TK.lin("#0b0f1a"), .03), la: null, hrn: new THREE.FogExp2(TK.lin("#0a0c16"), .0035), ey: new THREE.FogExp2(TK.lin("#06070c"), .05) };
   const sets = [LA, MT, HR, CR, LK], FOGUP = V(0, 1, 0), FOGC = new THREE.Color(0, 0, 0);
   const setLoc = (S, fog, bg) => { sets.forEach(s => { s.group.visible = s === S; }); scene.fog = fog || null; scene.background = TK.lin(bg || "#05060a");
@@ -122,14 +122,14 @@ EP.PARTS[1] = (ctx) => {
   /* ---------- the shots ---------- */
   const crossNight = (t, dt, snap, k) => { setLoc(CR, fogs.cr, "#070a12"); far(400); CR.cross.update(t); CR.rift.update(t); CR.rain.tick(t);
     CR.sig.intensity = (sn(t*PI*2*1.1) > 0 ? 3 : .2); CR.col.group.visible = false; lens({ wet: .6, drops: .45, sheet: .2, streak: .4 }); };
-  const apply = (t, dt, snap) => { T = t; const fl = flashAt(t); STRIKES.forEach(s => { s.g.visible = boltOn(s, t); });
+  const apply = (t, dt, snap) => { T = t; const fl = flashAt(t); BOLT = false; STRIKES.forEach(s => { s.g.visible = boltOn(s, t); if (s.g.visible) BOLT = true; });
     flashL.intensity = fl*9; renderer.toneMappingExposure = 1.05 + fl*.6; kag.group.visible = false; card.visible = false; phone.visible = false; phoneLight.intensity = 0;
     for (const c of [CR.car, heroCar, driveCar]) c.group.visible = false;
     /* 1 · 0-3: the hook. Low on the wet road; three strikes, the bells, the rift tears open on the third */
     if (t < 3.0){ const k = t/3.0; crossNight(t, dt, snap, k);
-      CR.rift.setState(t < 2.25 ? "hairline" : t < 2.6 ? "spreading" : "web"); const open = sm(2.2, 2.8, t); CR.tear.visible = open > .02; CR.tear.scale.set(.2 + open*1.2 + sn(t*11)*.06, open, 1); CR.tear.material.opacity = open*(.75 + sn(t*13)*.15);
+      CR.rift.setState(t < 2.25 ? "hairline" : t < 2.6 ? "spreading" : "web"); const open = sm(2.2, 2.8, t); CR.tear.visible = open > .02; CR.tear.scale.set(.25 + open*1.6 + sn(t*11)*.08, open*1.3, 1); CR.tear.material.opacity = open*(.75 + sn(t*13)*.15);
       CR.rl.intensity = open*16 + fl*4; CR.hl.intensity = 0;
-      const O = CR.group.position; look(V(5.6 - k*.4, .55 + k*.15, 9.5 - k*1.6).add(O), V(3.4, 2.4 + k*.6, -7).add(O), 24, -.02, .0018); grade({ con: .1, warm: -.6, sat: .9, vig: .2 });
+      const O = CR.group.position; look(V(1.0 - k*.3, .55 + k*.15, 9.5 - k*1.6).add(O), V(3.3, 2.5 + k*.6, -7).add(O), 24, -.02, .0018); grade({ con: .1, warm: -.6, sat: .9, vig: .2 });
       focus(V(2003.5, 1.5, -2), .0016, .006); return; }
     /* 2 · 3-7.6: ten years ago. The hatchback, lamps up, rolls over the tracks toward the tear and into it; white-violet at the end */
     if (t < 7.6){ const lt = t - 3, k = lt/4.6; crossNight(t, dt, snap, k); CR.rift.setState("web");

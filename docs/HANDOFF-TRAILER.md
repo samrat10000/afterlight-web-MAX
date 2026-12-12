@@ -37,6 +37,10 @@ All in ASSESTS-MAX `audio/ep01/tr/` (assets submodule). Method for voices: docs/
 - A phone held in a hand: fingers cover the screen in an ECU. Copy the hand's world transform to the phone and hide the rig.
 - Lightning reads real when thin (core ~.2 x width), faint glow (opacity .1 plus a .035 wide halo), far behind the subject.
 
+- The halation pass gives bright additive tubes a yellow fringe and a dark rim: halation and streak go to 0 while a bolt is visible (`BOLT`).
+- episode-check now skips meshes inside hidden groups (it used to report the hidden Collector as a blocker).
+- In Chrome: Right = +1 s, `.` = +1 frame, `]` = next shot (click the stage first so keys reach it); slider clicks snap badly.
+
 ## Open
 - Sam has not watched it yet. Town in T7 is still the box skyline (fog hides most of it). Hill road could use more light and detail.
 - The old `showcase/` stays as it is; the trailer is the one to post.
