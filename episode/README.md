@@ -1,0 +1,39 @@
+# episode/ · the Episode 1 player
+
+Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Part 1 is built; Parts 2 to 7 show on the shelf as next.
+Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the CDN, then the shared kit from `../lab/js/`).
+
+## Files
+| Path | What |
+|---|---|
+| `index.html` | page shell: part shelf, 9:16 stage, captions, sound cue marks, shot chips, transport, clean frame |
+| `js/player.js` | AE1 engine: one renderer and camera, time, seek, overlays, keys. Parts register `EP.PARTS[n] = ctx => part` |
+| `js/sets.js` | episode sets built from the shared kit: laundromat (inside), the street outside it, the CRT screen shader, the news overlay, the archive crossing, Haru's archive photo |
+| `js/part1.js` | Part 1, "The Butcher of Lantern Crossing", 55 s, shots P1_S01 to P1_S08 |
+| `data/shots.json`, `data/SHOTS.md` | Sam's shot pack (from the Hinterland- repo, `afterlight/01-EP1-Keyframes-P1-P4/.../`), copied as is. Keyframe images stay out of this repo |
+| `data/shots.js` | `window.SHOTS`, made from shots.json by `tools/shots2js.py` (keyframe paths dropped) |
+
+Check without a browser: `node tools/episode-check.js /path/to/three@0.128.0/package`. It seeks every shot, checks that each
+shot's subject lands inside the frame and the camera stays inside the set, then plays the part through at 30 fps.
+
+## Controls
+Space play or pause, Left and Right one second, `,` and `.` one frame, `[` and `]` previous or next shot, C captions,
+S sound cue marks, H clean frame (only the 9:16 picture, for screen recording; H or Esc to leave), L lighter look, Home start.
+URL: `?clean=1`, `?caps=0`, `?cues=0`, `?lite=1`.
+
+## Part 1 against the shot pack and the bible
+The bible wins on text and names (DECISIONS).
+- Sam in shots.json is Kagari Ishida here, everywhere.
+- The CRT reads "204 DEAD AT LANTERN CROSSING", not "200 DEAD · LANTERN CROSSING": the bible's number, and no dot-separated label.
+- No sound in the page (DECISIONS). The shot pack's cues 1.1 to 1.16 show as small violet marks at their time; captions carry the lines.
+- Lens: the mm values from shots.json are read against a 45 mm tall film back, so each frame is a little wider than a strict
+  full-frame conversion. That matches the width of the keyframes.
+- Cameras that the plan arrows can't give literally: P1_S05 sits in front of Kagari on the TV side (the plan arrow sees the back of his
+  head, and the news has to show in his lenses); P1_S06 looks across the counter from its east end so the TV sits in depth;
+  P1_S07 is pulled back to the corner of the forecourt (the plan position is too close for 35 mm); P1_S08 is mirrored to the car's
+  front left so the cream fender side is in shot.
+- The hatchback parks nose west, so the right-hand-drive door is on the shop side. The car has no opening door, so Kagari steps up and
+  sits in; the door stays shut.
+- The counter worker is the crowd kit's laundromat regular (K-05).
+- P1_S05's match cut: the glasses fill the same share of the frame and sit on the same point, first in Haru's archive photo on the CRT,
+  then on Kagari.
