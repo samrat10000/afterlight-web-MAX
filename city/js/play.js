@@ -333,14 +333,30 @@ function boardStep(s, dt, cp){ if (!TRAINS.length) return false; if (!s.T){ s.T 
     const dx = s.tx - s.x, dz = s.tz - s.z, L = Math.hypot(dx, dz); if (L < .25){ s.st = "gone"; s.rig.group.visible = false; return true; }
     const sp = Math.min(1.3, L*2), k = sp*dt/Math.max(L, 1e-3); s.x += dx*k; s.z += dz*k; s.ta += dt*sp/1.45;
     const want = Math.atan2(dx, dz); let dd = Math.atan2(Math.sin(want - s.yaw0), Math.cos(want - s.yaw0)); s.yaw0 += dd*(1 - Math.exp(-dt*6));
-    s.rig.group.visible = Math.hypot(s.x - cp.x, s.z - cp.z) < 120; placeRig(s.rig, s.x, s.y, s.z, s.yaw0); driveRig(s.rig, "walk", s.ta, dt); return true; }
+    s.rig.group.visible = Math.hypot(s.x - cp.x, s.z - cp.z) < 120; placeRig(s.rig, s.x, s.y, s.z, s.yaw0); if (s.rig.group.visible) VIEW.want(s.rig, "walk", s.ta, dt); return true; }
   if (s.st === "gone"){ s.rig.group.visible = false; if (Math.abs(T.x) > 300 && Math.hypot(s.x0 - cp.x, s.z0 - cp.z) > 25){ s.x = s.x0; s.z = s.z0; s.yaw0 = s.ry; s.st = "wait"; s.bt = 0; return false; } return true; }
   return false; }
 function staffStep(dt){ const cp = cam.position; for (const s of STAFF){ if (s.role === "waiting" && s.yaw0 !== undefined && boardStep(s, dt, cp)) continue;
   const d = Math.hypot(s.x - cp.x, s.z - cp.z); s.rig.group.visible = d < 120; if (!s.rig.group.visible) continue;
   s.ta += dt; const near = s.talk && Math.hypot(s.x - PL.p.x, s.z - PL.p.z) < 3.2 && !PL.inCar; s.act = near ? "talk" : s.act0; let want = s.ry; if (near) want = Math.atan2(PL.p.x - s.x, PL.p.z - s.z);
   let dd = want - s.yaw0; if (s.yaw0 === undefined){ s.yaw0 = s.ry; dd = 0; } dd = Math.atan2(Math.sin(dd), Math.cos(dd)); s.yaw0 += dd*(1 - Math.exp(-dt*3));
-  placeRig(s.rig, s.x, s.y, s.z, s.yaw0); driveRig(s.rig, s.act, s.ta, dt); } }
+  placeRig(s.rig, s.x, s.y, s.z, s.yaw0); VIEW.want(s.rig, s.act, s.ta, dt); } }
+/* ---------- people out of view (speed pass): anyone whose body and shadow can't reach the screen is neither drawn, shadowed nor posed.
+   The steps above only queue a pose; VIEW.flush() runs after the camera has moved, so nobody turns into view a frame late. ---------- */
+const VIEW = (() => { const Q = [], fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), _p = new V3(); let n = 0;
+  const V = { on: true, drawn: 0, skipped: 0,
+    want(rig, act, ta, dt){ let q = Q[n]; if (!q) q = Q[n] = {}; q.rig = rig; q.act = act; q.ta = ta; q.dt = dt; n++; },
+    flush(){ cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
+      const L = sunDir.y > .02 ? sunDir : moonDir, hl = Math.max(1e-4, Math.hypot(L.x, L.z)), hx = L.x/hl, hz = L.z/hl, reach = Math.min(25, 1.9/Math.max(Math.abs(L.y)/hl, .076));
+      V.drawn = V.skipped = 0;
+      for (let i = 0; i < n; i++){ const q = Q[i], g = q.rig.group;
+        // the body, and the strip of ground its shadow falls on, away from the light
+        _p.set(g.position.x - hx*reach*.5, g.position.y + .9, g.position.z - hz*reach*.5); sph.set(_p, 1.4 + reach*.5);
+        const inView = !V.on || fr.intersectsSphere(sph);
+        g.visible = inView; if (!inView){ V.skipped++; continue; }
+        V.drawn++; if (q.act) driveRig(q.rig, q.act, q.ta, q.dt); }
+      n = 0; } };
+  return V; })();
 const CAST_IN_TOWN = ["kagari", "mina", "kade", "nia", "sugi"];
 function spawnWalker(c, anywhere){ const P = TOWN.npcPaths, cx = PL.inCar ? CAR.p.x : PL.p.x, cz = PL.inCar ? CAR.p.z : PL.p.z;
   for (let tries = 0; tries < 40; tries++){ const i = Math.floor(Math.random()*P.length), s = P[i], m = s.a.clone().lerp(s.b, Math.random()), d = Math.hypot(m.x - cx, m.z - cz);
@@ -363,7 +379,7 @@ function crowdStep(dt){ staffStep(dt); const P = TOWN.npcPaths; if (!ADJ) return
     const gy = TOWN.groundAt(x, z, c.y + .5); c.y += (gy - c.y)*(1 - Math.exp(-dt*12));
     const ty = Math.atan2(sp ? gx : (px - x), sp ? gz : (pz - z)); let dy = ty - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy*(1 - Math.exp(-dt*(sp ? 6 : 1.5)));
     placeRig(c.rig, x, c.y, z, c.yaw);
-    if (d < 70 || (c.lastA ?? 0) > .12){ const act = sp ? "walk" : c.stand; c.ta += sp ? dt*sp/1.45 : dt; driveRig(c.rig, act, c.ta, d < 70 ? dt : dt*3); c.lastA = 0; } else c.lastA = (c.lastA || 0) + dt; }
+    if (d < 70 || (c.lastA ?? 0) > .12){ const act = sp ? "walk" : c.stand; c.ta += sp ? dt*sp/1.45 : dt; VIEW.want(c.rig, act, c.ta, d < 70 ? dt : dt*3); c.lastA = 0; } else { c.lastA = (c.lastA || 0) + dt; VIEW.want(c.rig, null); } }
 }
 
 /* ---------- the trains: four cars each, two lines, a stop at the station, gone into the tunnels ---------- */
@@ -690,6 +706,7 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   trainStep(G.t, dt); xingStep(G.t, dt); trafficStep(dt); crowdStep(dt); RAIN.step(dt); ASH.step(dt); GRASS.step(G.t); SMOKE.step(G.t); CLOCK.step();
   if ((G.frameN = (G.frameN || 0) + 1) % 20 === 0){ lampStep(); forestStep(); tileStep(); }
   if (G.mode === "play") cameraStep(dt); else { const a = G.t*.04; cam.position.set(Math.sin(a)*60, 24, -40 + Math.cos(a)*60); cam.lookAt(0, 4, 0); }
+  VIEW.flush();
   // the sun's shadow box follows the camera, snapped to its texels so edges don't crawl
   const f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, tx = 180/sun.shadow.mapSize.x; if (!SHADOW.on) sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx);
   const L = sunDir.y > .02 ? sunDir : moonDir; if (!SHADOW.on){ sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); } moon.position.copy(sunSnap).addScaledVector(moonDir, 400); moon.target.position.copy(sunSnap);
@@ -708,5 +725,5 @@ function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick
   $("unhide").onclick = () => toggleUI(true); }
 wire(); resize(); requestAnimationFrame(frame); boot();
 // a handle for tests and for the console
-window.TOWNPLAY = { G, sun, SHADOW, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
+window.TOWNPLAY = { G, sun, SHADOW, VIEW, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
 })();

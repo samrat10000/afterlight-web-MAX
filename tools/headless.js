@@ -56,7 +56,7 @@ for (const s of srcs){ let file;
   const T = g.TOWNPLAY, report = { page: which, errors, warns: warns.slice(0, 12) };
   if (T){ // play: walk, run the clock, rain at night, map jump, drive, rift, lighter quality, cinematic cameras
     T.startPlay(); for (let i = 0; i < 60; i++) await frame();
-    T.G.keys.KeyW = true; for (let i = 0; i < 120; i++) await frame(); T.G.keys.KeyW = false;
+    T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
     T.setHour(22.3); T.setWeather("rain"); for (let i = 0; i < SECS*20; i++) await frame(1/20);
     for (const c of ["low", "drone", "still", "shoulder", "follow"]){ T.setCam(c); for (let i = 0; i < 30; i++) await frame(); }
     T.teleport(190, -101); for (let i = 0; i < 30; i++) await frame();
@@ -76,10 +76,9 @@ for (const s of srcs){ let file;
         vr[nm] = { draws: draw, tris: Math.round(tri/1e3) + "k", shadowCasters: caster, shadowTris: Math.round(ctri/1e3) + "k" }; }
       // shadow work per frame: meshes drawn into the shadow map, with the cache off (as Version 6) and on (speed pass)
       const smr = T.renderer.shadowMap, shadowPerFrame = {}; T.teleport(20, -40); for (let i = 0; i < 30; i++) await frame();
-      for (const mode of ["cacheOff", "cacheOn"]){ if (T.SHADOW){ if (mode === "cacheOff"){ T.SHADOW.on = false; smr.autoUpdate = true; } else T.SHADOW.init(); }
-        for (let i = 0; i < 20; i++) await frame(); smr.casterCalls = 0; smr.casterTris = 0; const c0 = T.SHADOW ? T.SHADOW.captures : 0; T.G.keys.KeyW = true; for (let i = 0; i < 120; i++) await frame(); T.G.keys.KeyW = false;
-        shadowPerFrame[mode] = { meshesPerFrame: Math.round(smr.casterCalls/120), trianglesPerFrame: Math.round(smr.casterTris/120/1e3) + 'k', townRedrawsIn120Frames: T.SHADOW ? T.SHADOW.captures - c0 : null, restorePatches: T.SHADOW ? T.SHADOW.quads : null }; }
-      { const sun = T.sun, fr = sun.shadow.getFrustum(), by = {}; T.scene.children.forEach((root, ri) => { if (root.name === "town") return; let n = 0, tr = 0; root.traverseVisible(o => { if (o.isMesh && o.castShadow && (!o.frustumCulled || fr.intersectsObject(o))){ n++; const gg = o.geometry; tr += (gg.index ? gg.index.count : gg.attributes.position.count)/3; } }); if (n) by[ri + ":" + (root.name || root.type)] = n + " meshes " + Math.round(tr/1e3) + "k"; }); report.movingCasters = by; }
+      for (const mode of ["version6", "shadowCache", "shadowCacheAndPeopleSkip"]){ if (T.VIEW) T.VIEW.on = mode === "shadowCacheAndPeopleSkip"; if (T.SHADOW){ if (mode === "version6"){ T.SHADOW.on = false; smr.autoUpdate = true; } else if (!T.SHADOW.on) T.SHADOW.init(); }
+        for (let i = 0; i < 20; i++) await frame(); smr.casterCalls = 0; smr.casterTris = 0; const c0 = T.SHADOW ? T.SHADOW.captures : 0; T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
+        shadowPerFrame[mode] = { meshesPerFrame: Math.round(smr.casterCalls/120), trianglesPerFrame: Math.round(smr.casterTris/120/1e3) + 'k', townRedrawsIn120Frames: T.SHADOW ? T.SHADOW.captures - c0 : null, restorePatches: T.SHADOW ? T.SHADOW.quads : null, peoplePosedAndDrawn: Math.round(pd/120), peopleSkipped: Math.round(ps/120) }; }
       report.cost = { shadowPerFrame, buildMs: g.__times, buildTotalMs: g.__times.reduce((a, b) => a + b[1], 0), townVerts: verts, geometryMB: +(bytes/1048576).toFixed(1), views: vr }; }
     // Version 6 checks: walk-in rooms are open along their paths, and platform waiters board a standing train
     const TW = g.TOWN || vm.runInContext("typeof TOWN !== 'undefined' ? TOWN : null", g), hit = (x, z) => (TW.coll || []).some(b => x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y0 < 1.5);
