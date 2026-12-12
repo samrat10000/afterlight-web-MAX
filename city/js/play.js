@@ -186,7 +186,7 @@ const townCar = (kind, col) => TOWN.car(kind, col);
 
 /* ---------- the hatchback you drive: arcade weight, real-ish steering, right-hand drive ---------- */
 const CAR = { obj: null, p: new V3(), yaw: 0, v: 0, steer: 0, pitch: 0, roll: 0, wheels: [], y: 0, lights: false, horn: 0 };
-function buildHero(){ const h = VEH.hatch(); CAR.obj = h; scene.add(h.group); h.group.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } if (o.name === "wheel") CAR.wheels.push(o); });
+function buildHero(){ const h = VEH.hatch(); CAR.obj = h; scene.add(h.group); h.group.traverse(o => { if (o.isMesh){ const see = o.material && (o.material.transparent || (o.material.userData && o.material.userData.fxOnly)); o.castShadow = !see; o.receiveShadow = !see; } if (o.name === "wheel") CAR.wheels.push(o); });
   const s = TOWN.garage || TOWN.parked[0] || { x: 0, z: -20, ry: 0 }; CAR.p.set(s.x, 0, s.z); CAR.yaw = s.ry; CAR.y = TOWN.groundAt(s.x, s.z, 2); h.update(0, .016); }
 function carStep(dt, input){
   const maxF = 22, maxR = 6;
@@ -229,7 +229,7 @@ const PL = { rig: null, p: new V3(), y: 0, vy: 0, v: new V3(), yaw: 0, ta: 0, ac
 function setPlayer(id){ const def = PEOPLE.find(q => q.id === id) || PEOPLE[0]; if (PL.rig){ (PL.rig.group.parent || scene).remove(PL.rig.group); }
   const r = def.make(); hideProps(r); r.group.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); scene.add(r.group); PL.rig = r; PL.id = def.id; G.who = def.id; store.set("who", def.id);
   if (PL.inCar) seatPlayer(); return def; }
-function seatPlayer(){ const r = PL.rig; CAR.obj.group.add(r.group); const P = r.P || {}; const leg = (P.leg || .8); r.group.position.set(-.36, .56 - leg*.78, -.12); r.group.rotation.set(0, 0, 0); r.group.scale.setScalar(1); }
+function seatPlayer(){ const r = PL.rig; if (CAR.obj.seatRig){ CAR.obj.seatRig(r); return; } CAR.obj.group.add(r.group); const P = r.P || {}; const leg = (P.leg || .8); r.group.position.set(-.36, .56 - leg*.78, -.12); r.group.rotation.set(0, 0, 0); r.group.scale.setScalar(1); }
 function unseatPlayer(){ const r = PL.rig; CAR.obj.group.remove(r.group); scene.add(r.group);
   const rx = Math.cos(CAR.yaw), rz = -Math.sin(CAR.yaw); PL.p.set(CAR.p.x - rx*1.6, 0, CAR.p.z - rz*1.6); PL.y = TOWN.groundAt(PL.p.x, PL.p.z, CAR.y + 1); PL.yaw = CAR.yaw; }
 const trainBoxes = [];
