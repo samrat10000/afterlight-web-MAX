@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude)
-Working now: nobody. New Claude? Read docs/NEW-CLAUDE.md first. 12-12 Claude: TRAILER round 9 published (organic skull-faced reindeer) (36 s, narrator Sarah naming Haru/Mina/Kagari, Mina throws a starlight bolt, reindeer on the rails, lava rift eye). How it is made: docs/HANDOFF-TRAILER.md (read 'Round 7-8' first). Next: Sam watches the trailer and says what to change; then Parts 3 to 7. Episode 1 Parts 1-2 voiced (docs/HANDOFF-VOICES.md).
+Working now: nobody. New Claude? Read docs/NEW-CLAUDE.md first. 12-12 Claude: TRAILER round 9 published (organic skull-faced reindeer) (36 s, narrator Sarah naming Haru/Mina/Kagari, Mina throws a starlight bolt, reindeer on the rails, lava rift eye). How it is made: docs/HANDOFF-TRAILER.md (read 'Round 7-8' first). Next: trailer audit is in docs/TRAILER-AUDIT.md (ranked errors and fix order; start with sound and an export mode); Sam watches the trailer and says what to change; then Parts 3 to 7. Episode 1 Parts 1-2 voiced (docs/HANDOFF-VOICES.md).
 
 **Start here: docs/HANDOFF.md (one page, every area).**
 
