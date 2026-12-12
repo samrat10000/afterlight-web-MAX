@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: nobody
+Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.js, lab town copy, catalog)
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
