@@ -70,7 +70,7 @@ for (const s of srcs){ let file;
     T.teleport(0, TW.RAIL.z1 + 6); const W = T.STAFF.filter(s => s.role === "waiting"); let seenBoard = 0, seenGone = 0, back = 0;
     for (let i = 0; i < 260*20; i++){ await frame(1/20); if (i % 20 === 0){ seenBoard = Math.max(seenBoard, W.filter(s => s.st === "board").length); seenGone = Math.max(seenGone, W.filter(s => s.st === "gone").length); } }
     back = W.filter(s => s.st === "wait").length;
-    report.v6 = { paths, inBath, inGarage, waiters: W.length, maxWalkingToTrain: seenBoard, maxAboard: seenGone, waitingAtEnd: back, staff: T.STAFF.length };
+    report.v6 = { street: TW.street, paths, inBath, inGarage, waiters: W.length, maxWalkingToTrain: seenBoard, maxAboard: seenGone, waitingAtEnd: back, staff: T.STAFF.length };
     let meshes = 0, tris = 0; T.scene.traverse(o => { if (o.isMesh){ meshes++; const g2 = o.geometry; tris += (g2.index ? g2.index.count : (g2.attributes.position ? g2.attributes.position.count : 0))/3*(o.isInstancedMesh ? o.count : 1); } });
     Object.assign(report, { mode: T.G.mode, quality: T.G.quality, place: T.placeNow, player: [T.PL.p.x.toFixed(1), T.PL.p.z.toFixed(1)], meshes, triangles: Math.round(tris), fog: vm.runInContext("typeof TK !== 'undefined' && TK.FOG ? TK.FOG.H : null", g), extra: T.v6 ? T.v6() : null });
   } else { for (let i = 0; i < 200; i++) await frame(); report.models = vm.runInContext("typeof MODELS !== 'undefined' ? Object.keys(MODELS).length : '?'", g); if (g.LAB && g.LAB.test) report.lab = await g.LAB.test(frame); }
