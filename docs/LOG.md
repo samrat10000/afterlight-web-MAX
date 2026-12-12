@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · Episode sound (Part 1 voices and effects, Add sound button), hatchback opening hatch, Part 2 garage, inserts and shots written but not wired in; hand-off in docs/HANDOFF-EPISODE.md
 - 2026-12-12 · Claude (Duet) · P1_S06 restaged as two shots that read (worker changes the channel in full view, Kagari takes the keys); Part 1 59.5 s; page republished
 - 2026-12-12 · Claude (Duet) · Episode 1 Part 1 polish: real street across the window, focus blur, per-shot grade, handheld camera, passing cars, CRT detail, acting beats; page republished
 - 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished

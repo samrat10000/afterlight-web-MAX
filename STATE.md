@@ -76,9 +76,9 @@ Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.j
   `git submodule update --init assets` = with the art.
 
 ## Next
-Episode, awaiting Sam: look at the polished Part 1 (window street, focus, grade, handheld) and say what still looks wrong, then sound notes; Parts 2 to 7 held until then (each part is one
-`episode/js/partN.js` registering `EP.PARTS[N]`; Parts 2 to 7 need the school roof, the guild office, the station tracks and the
-train interior as episode sets, the Collector, and the missing keyframes for P5 to P7).
+Episode, awaiting Sam: hand-off to another Claude (Sam 12-12). Read docs/HANDOFF-EPISODE.md first: Part 1 done; sound plays from the repo
+and through Add sound on the page (no audio files in the published page); Part 2 sets and shots written but not wired in or run;
+Parts 3 to 7 not started. Sam called a 30-second video of the episode "crap" and wants real enhancement: ask what.
 
 awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
