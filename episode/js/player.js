@@ -47,11 +47,16 @@ const PLAYER = (() => {
      loop }], src as "vo/A01_v2.mp3" or "sfx/rain" (the extension is added: .wav in the repo, .mp3 in the published copy).
      Buffers are decoded once; while playing, each sound runs from the right offset, so scrubbing and shot jumps stay in sync ---------- */
   const AU = { ctx: null, master: null, buf: {}, live: new Map(), epoch: 0, on: window.AUDIO_BASE !== null, off: window.AUDIO_BASE === null }; // AUDIO_BASE null: this copy carries no audio
-  const auURL = src => (window.AUDIO_BASE || "audio/") + src + (/\.[a-z0-9]+$/.test(src) ? "" : (window.AUDIO_SFX || ".mp3"));
+  /* AU.local: File objects the viewer picked from their own device ("Add sound" on a copy without audio), keyed "vo/A01_v2" / "sfx/rain" */
+  AU.local = null; const auKey = src => src.replace(/\.[a-z0-9]+$/i, "");
+  const auURL = src => AU.local ? AU.local[auKey(src)] : (window.AUDIO_BASE || "audio/") + src + (/\.[a-z0-9]+$/.test(src) ? "" : (window.AUDIO_SFX || ".mp3"));
+  function auPick(files){ const m = {}; let n = 0; for (const f of files){ if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) continue; const path = (f.webkitRelativePath || f.name).split("/"), dir = path.length > 1 ? path[path.length - 2] : (/^[AGKS]\d\d/.test(f.name) ? "vo" : "sfx");
+      if (dir !== "vo" && dir !== "sfx") continue; m[dir + "/" + f.name.replace(/\.[a-z0-9]+$/i, "")] = f; n++; }
+    if (!n) return 0; AU.local = m; AU.off = false; AU.on = true; AU.buf = {}; auAll(); if (G.part && G.part.sounds) auLoad(G.part.sounds); return n; }
   function auCtx(){ if (AU.off) return null; if (AU.ctx) return AU.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     AU.ctx = new C(); AU.master = AU.ctx.createGain(); AU.master.gain.value = .9; AU.master.connect(AU.ctx.destination); return AU.ctx; }
-  function auLoad(list){ const c = auCtx(); if (!c) return; for (const s of list){ if (AU.buf[s.src] !== undefined) continue; AU.buf[s.src] = null;
-      fetch(auURL(s.src)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => { AU.buf[s.src] = d; }).catch(e => { console.warn("sound", s.src, e); }); } }
+  function auLoad(list){ const c = auCtx(); if (!c) return; for (const s of list){ if (AU.buf[s.src] !== undefined) continue; const u = auURL(s.src); if (!u) continue; AU.buf[s.src] = null;
+      (AU.local ? u.arrayBuffer() : fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => { AU.buf[s.src] = d; }).catch(e => { console.warn("sound", s.src, e); }); } }
   function auStop(k){ const v = AU.live.get(k); if (!v) return; try { v.n.stop(); } catch (e) {} v.n.disconnect(); v.g.disconnect(); AU.live.delete(k); }
   function auAll(){ for (const k of [...AU.live.keys()]) auStop(k); }
   function auTick(){ const P = G.part, c = AU.ctx; if (!P || !P.sounds || !c) return; const t = G.t, run = G.playing && AU.on && c.state === "running";
@@ -132,7 +137,10 @@ const PLAYER = (() => {
     $("play").onclick = () => play(); $("back").onclick = () => seek(0);
     $("scrub").oninput = e => { seek(+e.target.value); };
     const tog = (id, k, fn) => { const b = $(id); const set = () => { b.classList.toggle("on", !!G[k]); b.setAttribute("aria-pressed", !!G[k]); }; b.onclick = () => { G[k] = !G[k]; set(); fn && fn(); }; set(); };
-    const bs = $("bsound"); if (bs && AU.off) bs.hidden = true; else if (bs){ const set = () => { bs.classList.toggle("on", AU.on); bs.setAttribute("aria-pressed", AU.on); }; bs.onclick = () => { AU.on = !AU.on; if (AU.on){ const c = auCtx(); if (c) c.resume(); } else auAll(); set(); }; set(); }
+    const bs = $("bsound"), pick = $("pickaudio");
+    if (bs){ const set = () => { bs.textContent = AU.off ? "Add sound" : "Sound"; bs.title = AU.off ? "Pick the ep01 audio folder (ASSESTS-MAX audio/ep01) from this device to hear the voices and effects" : "Voices and sound effects. M to switch"; bs.classList.toggle("on", AU.on && !AU.off); bs.setAttribute("aria-pressed", AU.on && !AU.off); };
+      bs.onclick = () => { if (AU.off){ if (pick) pick.click(); return; } AU.on = !AU.on; if (AU.on){ const c = auCtx(); if (c) c.resume(); } else auAll(); set(); }; set();
+      if (pick) pick.onchange = () => { const n = auPick(pick.files); if (n){ const c = auCtx(); if (c) c.resume(); } bs.title = n ? n + " sound files from this device" : "No vo/ or sfx/ files in that folder"; set(); pick.value = ""; }; }
     tog("bcaps", "caps"); tog("bcues", "cues"); tog("bclean", "clean", clean); tog("blite", "lite", () => { layout(); });
     $("again").onclick = () => { seek(0); play(true); };
     addEventListener("keydown", e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range") return; const P = G.part; if (!P) return;
