@@ -3,6 +3,9 @@
 - 2026-12-12 · Claude (Duet) · Episode sound (Part 1 voices and effects, Add sound button), hatchback opening hatch, Part 2 garage, inserts and shots written but not wired in; hand-off in docs/HANDOFF-EPISODE.md
 - 2026-12-12 · Claude (Duet) · P1_S06 restaged as two shots that read (worker changes the channel in full view, Kagari takes the keys); Part 1 59.5 s; page republished
 - 2026-12-12 · Claude (Duet) · Episode 1 Part 1 polish: real street across the window, focus blur, per-shot grade, handheld camera, passing cars, CRT detail, acting beats; page republished
+- 2026-12-12 · Claude (Duet) · home: windows and glass doors clear from inside (upstairs plaster lining removed, cupboards/towels/shoji off the glass, balcony door framed); 8 play views incl. first person, high, room corner; headless window and view checks; home test page republished
+- 2026-12-12 · Claude (Duet) · Kagari's room made cosy as Sam asked: open to the roof, big roof window over the futon, glass wall to the garden, andon, blankets, books; eave slab over the ground floor cut to a ring; home test page updated; headless sky check added
+- 2026-12-12 · Claude (Duet) · Kagari and Mina's home: walk-in two-storey Japanese house (genkan, living room, Kagari's room, kitchen, stair, Mina's room with skylight and balcony), on the map, 3 lab models (124); test page published, main pages not yet
 - 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished
 - 2026-12-12 · Claude (Duet) · Hatchback rebuilt (panels, hollow cabin, clear glass, doors, interior, pop-up lenses and beams), driver seated inside with hands on the wheel; lab, town and Episode 1 republished
 - 2026-12-12 · Claude (Duet) · Version 6 speed pass: town shadow kept until the light moves, out-of-view people skipped, surface noise baked to a texture (lab and town); pre-built town ruled out on size

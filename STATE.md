@@ -1,12 +1,12 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.js, lab town copy, catalog)
+Working now: (nobody)
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
 - Phase 2 UI kit + model lab: built (`lab/`), published (see `docs/ARTIFACTS.md`).
-  121 models + 19 in-show screens. Version 4 added four crowd kinds (K-06 office commuter, K-07 rail crew,
+  124 models + 19 in-show screens (P-13 to P-15: Kagari and Mina's home whole, roofs off, ground floor). Version 4 added four crowd kinds (K-06 office commuter, K-07 rail crew,
   K-08 hill neighbour with a cane, K-09 corner store clerk). Version 3 added 12 named places (station, Lantern Crossing up and down, tunnel mouth,
   shrine, long stair, school, corner store, laundromat, Halcyon garage, bathhouse, pagoda), built from town.js's own
   PLACE / buildStation / buildShrine / buildStair / crossing / portal / layTrack. Version 2 added 33 town buildings, 17 street pieces and 4 town cars, built by
@@ -70,6 +70,25 @@ Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.j
   sky shader wrote plain linear colour into PMREM's RGBE target, read back about 2^127 times too bright. ENV now uses its own sky
   material that writes linearToOutputTexel. New PROBE in play.js renders a white test ball into a 4 x 4 target after load and after
   env rebuilds; if it reads black it switches off the sky env, then baked surfaces, then height fog. Sam checked the fix: looks right.
+- Kagari and Mina's home (12-12, town.js PLACE.home, about 90 m west of Lantern Crossing): a two-storey Japanese house you walk into.
+  Ground floor: genkan (shoe stone, step up, shoe shelf, Mina's yellow rain boots, Kagari's work boots, Halcyon lanyard on a hook),
+  hall (house phone, school calendar, bath and toilet doors), living room (kotatsu with mandarins and two mugs, TV, old chest of drawers,
+  folded washing), kitchen behind a navy noren (rice cooker on keep-warm with Kagari's note, kettle, hood, drying rack with two of
+  everything), Kagari's tatami room (Sam asked 12-12 for it cosy, with a big window onto the full sky): open up to the sloped wood
+  ceiling with a 2.8 x 3.3 m roof window over his futon, the shoji slid back so room and engawa are one, a wall of four tall glass
+  doors onto the garden; futon with quilt, knit blanket, two pillows, andon lamp, books, tea tray, ledger and run sheet on the desk,
+  car parts on newspaper, linen curtain, a plant. Headless sky rays from his pillow reach open sky up, toward the garden and street. A steep 12-step stair goes up to Mina's room (skylight over the bed, telescope on the sill, a balcony open to the sky).
+  Tatami, shoji, painted fusuma, sliding-door tracks, warm lights,
+  plot with gate (Ishida nameplate), carport with one empty spot, small garden. "Kagari's home" and "Inside Kagari's home" are on the map.
+  Story proposals awaiting Sam: the location, the Ishida nameplate, Haru's framed photo with the wine-red glasses on the tansu
+  (easy to remove), the empty glasses case, the calendar's run days, the empty carport spot, Kagari downstairs and Mina upstairs.
+  No mother, no butsudan, no handwriting of Haru's. Headless: 0 errors, a 26-point walk through every room, up the stair, onto the
+  balcony. Not seen in a browser. Test page "AFTERLIGHT town set · home test" (docs/ARTIFACTS.md) starts at the gate; the main town and lab pages are not republished yet.
+  12-12 later: every window and glass door is clear from inside (a plaster lining upstairs covered them all, now gone; kitchen cupboards,
+  balcony towel and Kagari's shoji moved off the glass; balcony door framed). Way out: hall, stair, Mina's room, glass door by her bed.
+  Play mode has 8 views (play.js VIEWS, keys 1-8 or V, buttons): follow, shoulder, low, drone, tripod, first person (head shrunk away,
+  drag or R/C to look up/down, wheel = field of view, arrows turn), high over the room, room corner (TOWN.home.rooms, 8 again = next corner).
+  Headless checks: homeWindows (13 rays out through the glass) and homeViews (each view in 3 rooms).
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
@@ -80,7 +99,7 @@ Episode, awaiting Sam: hand-off to another Claude (Sam 12-12). Read docs/HANDOFF
 and through Add sound on the page (no audio files in the published page); Part 2 sets and shots written but not wired in or run;
 Parts 3 to 7 not started. Sam called a 30-second video of the episode "crap" and wants real enhancement: ask what.
 
-awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). Version 7, after that look:
+awaiting Sam: walk the home test page (rooms, stair, balcony, the 8 views, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.

@@ -115,6 +115,16 @@
   pdef("ppagoda", pn(), "The pagoda", "Five roofs on the north hill", ["#e8dcc4", "#7a2e22", "#2e3a36", "#7a6a3a"],
     "Five storeys on a stone base, each roof a little smaller, red posts at every corner and the bronze spire with its rings.",
     ["stone base", "five storeys", "five roofs", "corner posts", "bronze spire with seven rings"], place(T => T.PLACE.pagoda(), 47));
+  const homeParts = ["genkan with shoe shelf and step up", "living room with kotatsu", "kitchen with rice cooker and low table", "Kagari's tatami room", "engawa and side garden", "steep stair", "Mina's room under the roof", "skylight", "balcony", "carport", "block wall and gate"];
+  pdef("phome", pn(), "Kagari and Mina's home", "Two storeys on the lane west of Lantern Crossing (a proposal)", ["#3d2d21", "#d9cfb9", "#3a3e45", "#bcad72", "#8a3a32"],
+    "Boards below and plaster above, tiled roofs, the gate with the nameplate and the empty carport. Inside: the genkan, the living room with the kotatsu, the kitchen, Kagari's tatami room on the garden, and up the stair Mina's room with the skylight and the balcony.",
+    homeParts, place(T => T.PLACE.home(), 53));
+  pdef("phome1", pn(), "Kagari and Mina's home, roofs off", "Looking down into Mina's room", ["#a8865e", "#c8d6ec", "#2c3a5c", "#c9a24a"],
+    "The same house with the roofs lifted: Mina's bed under where the skylight goes, her desk and telescope at the side window, the star chart, the balcony.",
+    homeParts, place(T => T.PLACE.home({ cut: 1 }), 53));
+  pdef("phome2", pn(), "Kagari and Mina's home, ground floor", "The rooms downstairs, top floor lifted off", ["#bcad72", "#8a3a32", "#e3d8bf", "#8e6a46"],
+    "The ground floor from above: genkan, hall and stair, the living room with the kotatsu and the photograph on the chest, the kitchen and the plate left out, Kagari's room with the futon, the desk and car parts on newspaper.",
+    homeParts, place(T => T.PLACE.home({ cut: 2 }), 53));
 
   // the town's cars
   const cars = [["kei", "Kei wagon", "Tall and narrow, the town's most common car", "#e8e6e0"], ["truck", "Kei truck", "Cab and a flat bed with drop sides", "#f0f0ea"], ["taxi", "Taxi", "Black, with the roof lamp", "#1d1f22"], ["van", "Delivery van", "Box van with a green stripe", "#e9e4d8"]];
