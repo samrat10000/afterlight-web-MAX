@@ -54,6 +54,12 @@ for (const s of srcs){ let file;
   const frame = async (dt = 1/60) => { now += dt*1000; const list = rafs.splice(0); for (const f of list){ try { f(now); } catch (e) { errors.push("frame: " + (e.stack || e)); } } await new Promise(r => setImmediate(r)); };
   for (let i = 0; i < 400 && !(g.TOWNPLAY && g.TOWNPLAY.G.mode !== "load") && !(which === "lab"); i++) await frame();
   const T = g.TOWNPLAY, report = { page: which, errors, warns: warns.slice(0, 12) };
+  { // speed pass: the patched surface shader still assembles (both ways), and what the baked noise texture costs to make
+    const TKg = vm.runInContext("TK", g), TH = g.THREE, m = TKg.M.matte, sh = () => ({ uniforms: {}, vertexShader: TH.ShaderLib.standard.vertexShader, fragmentShader: TH.ShaderLib.standard.fragmentShader });
+    const a = sh(); m.onBeforeCompile(a); const k1 = m.customProgramCacheKey(); TKg.LOOK.baked = false; const b0 = sh(); m.onBeforeCompile(b0); const k0 = m.customProgramCacheKey(); TKg.LOOK.baked = true;
+    const t0 = g.__hr(); TKg._noiseTex = null; const tx = TKg.noiseTex(), ms = Math.round(g.__hr() - t0), d = tx.image.data; let s0 = 0, s1 = 0; for (let i = 0; i < d.length; i += 4){ s0 += d[i]; s1 += d[i + 1]; }
+    const inc = ["lk_surface(cc)", "lk_perturb(", "roughnessFactor = clamp(gR"]; report.bake = { bakedDefine: a.fragmentShader.includes("#define LK_BAKED"), plainHasNoDefine: !b0.fragmentShader.includes("#define LK_BAKED"),
+      patchesApplied: inc.every(s => a.fragmentShader.includes(s) && b0.fragmentShader.includes(s)), uniform: !!a.uniforms.uLkNoise, cacheKeys: [k1, k0], textureMs: ms, meanR: +(s0/(d.length/4)/255).toFixed(3), meanG: +(s1/(d.length/4)/255).toFixed(3) }; }
   if (T){ // play: walk, run the clock, rain at night, map jump, drive, rift, lighter quality, cinematic cameras
     T.startPlay(); for (let i = 0; i < 60; i++) await frame();
     T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
@@ -79,6 +85,8 @@ for (const s of srcs){ let file;
       for (const mode of ["version6", "shadowCache", "shadowCacheAndPeopleSkip"]){ if (T.VIEW) T.VIEW.on = mode === "shadowCacheAndPeopleSkip"; if (T.SHADOW){ if (mode === "version6"){ T.SHADOW.on = false; smr.autoUpdate = true; } else if (!T.SHADOW.on) T.SHADOW.init(); }
         for (let i = 0; i < 20; i++) await frame(); smr.casterCalls = 0; smr.casterTris = 0; const c0 = T.SHADOW ? T.SHADOW.captures : 0; T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
         shadowPerFrame[mode] = { meshesPerFrame: Math.round(smr.casterCalls/120), trianglesPerFrame: Math.round(smr.casterTris/120/1e3) + 'k', townRedrawsIn120Frames: T.SHADOW ? T.SHADOW.captures - c0 : null, restorePatches: T.SHADOW ? T.SHADOW.quads : null, peoplePosedAndDrawn: Math.round(pd/120), peopleSkipped: Math.round(ps/120) }; }
+      if (T.SHADOW && T.SHADOW.on){ const c0 = T.SHADOW.captures, tr = T.G.timeRuns; T.G.timeRuns = true; for (let i = 0; i < 600; i++) await frame(); const run = T.SHADOW.captures - c0; T.G.timeRuns = tr;
+        const c1 = T.SHADOW.captures; T.setHour && T.setHour(17.5); for (let i = 0; i < 300; i++) await frame(); shadowPerFrame.townRedraws = { clockRunning10s: run, pickingNewHour5s: T.SHADOW.captures - c1, standingStill: shadowPerFrame.shadowCache.townRedrawsIn120Frames }; }
       report.cost = { shadowPerFrame, buildMs: g.__times, buildTotalMs: g.__times.reduce((a, b) => a + b[1], 0), townVerts: verts, geometryMB: +(bytes/1048576).toFixed(1), views: vr }; }
     // Version 6 checks: walk-in rooms are open along their paths, and platform waiters board a standing train
     const TW = g.TOWN || vm.runInContext("typeof TOWN !== 'undefined' ? TOWN : null", g), hit = (x, z) => (TW.coll || []).some(b => x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y0 < 1.5);

@@ -162,6 +162,9 @@ TK.checkPrograms = (renderer, P, scene) => { const out = [], props = renderer.pr
   if (P) for (const k of ["lens", "grade", "fxaa"]){ const pass = P[k]; if (pass && pass.enabled && failed(pass.material)){ pass.enabled = false; out.push(k); } }
   const progs = (renderer.info && renderer.info.programs) || [];
   const sceneBad = progs.some(p => p.diagnostics && p.diagnostics.runnable === false && /^Mesh|^Points|^Sprite|^Line/.test(p.name || ""));
-  if (sceneBad && !TK.FOG.restored){ TK.FOG.restored = true; Object.assign(THREE.ShaderChunk, TK.FOG.chunks0); TK.FOG.H.w = 0; out.push("fog");
+  // the baked surface noise (speed pass) is switched off first; the fog patch only if scene shaders still fail after that
+  if (sceneBad && TK.LOOK && TK.LOOK.baked){ TK.LOOK.baked = false; out.push("baked surfaces");
+    if (scene) scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); }
+  else if (sceneBad && !TK.FOG.restored){ TK.FOG.restored = true; Object.assign(THREE.ShaderChunk, TK.FOG.chunks0); TK.FOG.H.w = 0; out.push("fog");
     if (scene) scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); }
   return out; };
