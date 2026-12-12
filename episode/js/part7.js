@@ -155,6 +155,29 @@ EP.PARTS[7] = (ctx) => {
   sky.U.uEyeDir.value.set(0, .34, -1).normalize();
   const city = EP.cityRing({ night: true, lit: true, haze: .55, seed: 23, r0: 70, r1: 240, base: -8, n: 230 }); skyG.add(city.group);
   const SKYC = V(0, 4, 0);
+  // v3: the city is awake under the eye. Streets of moving head and tail lights, and an elevated train crossing the frame.
+  const TRF = (() => { const roads = [], ptsW = [], ptsR = [];
+    for (let i = 0; i < 10; i++) roads.push({ z: -78 - i*15.5 - 4*rnd(i, 71), x0: -140, x1: 140, along: "x" });
+    [-34, -14, 9, 27, 46].forEach((x, i) => roads.push({ x, z0: -72, z1: -235, along: "z" }));
+    const cars = []; roads.forEach((r, ri) => { const n = r.along === "x" ? 26 : 18; for (let k = 0; k < n; k++) cars.push({ r, dir: k % 2 ? 1 : -1, ph: rnd(ri*40 + k, 73), sp: (r.along === "x" ? 9 : 7)*(.75 + .5*rnd(ri*40 + k, 74)), lane: k % 2 ? .9 : -.9 }); });
+    const mk = (n, col, size) => { const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(n*3), 3));
+      const m = new THREE.PointsMaterial({ map: FX.glowTex(), color: col, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); m.toneMapped = false; const p = new THREE.Points(gg, m); p.frustumCulled = false; skyG.add(p); return p; };
+    const W = mk(cars.length*2, new THREE.Color(2.2, 2.0, 1.6), 1.5), R = mk(cars.length*2, new THREE.Color(2.4, .35, .25), 1.2);
+    // the train: a lit box on a dark viaduct, left to right across the skyline
+    const tt = TK.canvas(512, 32, (x, w, h) => { x.fillStyle = "#1a1922"; x.fillRect(0, 0, w, h); for (let c = 0; c < 64; c++){ const k = rnd(c, 75); x.fillStyle = k > .15 ? (k > .8 ? "#fff1d0" : "#e8d6b0") : "#3a3644"; x.fillRect(c*8 + 1, 9, 6, 13); } });
+    const tm = new THREE.MeshBasicMaterial({ map: tt, color: new THREE.Color(1.6, 1.5, 1.4) }); tm.toneMapped = false;
+    const train = new THREE.Mesh(new THREE.BoxGeometry(64, 2.6, 2.8), tm); skyG.add(train);
+    const via = new THREE.Mesh(new THREE.BoxGeometry(420, .9, 3.4), new THREE.MeshBasicMaterial({ color: TK.lin("#0d0c12") })); via.position.set(0, -3.4, -58); skyG.add(via);
+    const glow = FX.sprite(FX.glowTex(), "#ffd8a0", 34, true); glow.material.opacity = .22; glow.material.depthWrite = false; skyG.add(glow);
+    return { train, update(t){ const wp = W.geometry.attributes.position, rp = R.geometry.attributes.position;
+      cars.forEach((c, i) => { const r = c.r, L = r.along === "x" ? r.x1 - r.x0 : r.z0 - r.z1, u = ((c.ph*L + c.dir*c.sp*t) % L + L) % L;
+        let x, z, dx = 0, dz = 0; if (r.along === "x"){ x = r.x0 + u; z = r.z + c.lane; dx = c.dir; } else { x = r.x + c.lane; z = r.z0 - u; dz = -c.dir; }
+        const y = -7.6; // two lamps a car, head lamps facing the way it drives, tail lamps on the far side
+        const ox = dz !== 0 ? .45 : 0, oz = dx !== 0 ? .45 : 0;
+        wp.setXYZ(2*i, x + ox + dx*.9, y, z + oz + dz*.9); wp.setXYZ(2*i + 1, x - ox + dx*.9, y, z - oz + dz*.9);
+        rp.setXYZ(2*i, x + ox - dx*.9, y, z + oz - dz*.9); rp.setXYZ(2*i + 1, x - ox - dx*.9, y, z - oz - dz*.9); });
+      wp.needsUpdate = rp.needsUpdate = true;
+      const tx = -70 + 26*(t - 54); train.position.set(tx, -1.6, -58); glow.position.set(tx, -1.6, -57); } }; })();
 
   /* ---------- who is shown when ---------- */
   function show(t){ const mem = t >= 8 && t < 12, dark = t >= 48 && t < NEED, sk = t >= 54 && t < 58, end = t >= 58;
@@ -427,7 +450,7 @@ EP.PARTS[7] = (ctx) => {
     if (inCar){ IN.update(cclock(t), dt); TK.LOOK.wet.value = .35; carAt(t, dt, snap); kagAt(t); collectorAt(t); doorsAt(t); }
     if (memG.visible) memAt(t);
     if (eyesG.visible) bossAt(t, snap);
-    if (sky.mesh.visible){ sky.U.uEye.value = t >= EYEF && t < EYEF + 1/24 ? 1 : .07 + .015*sn(t*1.7); city.update(t); }
+    if (sky.mesh.visible){ sky.U.uEye.value = t >= EYEF && t < EYEF + 1/24 ? 1 : .07 + .015*sn(t*1.7); city.update(t); TRF.update(t); }
     panelAt(t); CAMS[i](t); if (sky.mesh.visible){ sky.follow(cam); sky.update(t); } if (inCar) fxAt(t); hudAt(t);
     const close = SH[i].mm >= 70;
     if (i === 1) K.lens({ wet: .35, sheet: .05, drops: .5, streak: .1, hal: .5, sun: null, shaft: 0 });
@@ -436,7 +459,7 @@ EP.PARTS[7] = (ctx) => {
   const probe = id => { const T = K.T;
     return ({ P7_S01: { collectorHead: wpH() }, P7_S02: { haruHand: wp(haru.bones.handL) }, P7_S03: T < 13.1 ? { kagariHead: head() } : { screen: PANW(), kagariHead: head() }, P7_S04: { car: carC() }, P7_S04b: { car: carC() }, P7_S04c: { car: carC(), lampR: car.lampWorld(1), lampL: car.lampWorld(-1) },
       P7_S05: { kagariHead: head() }, P7_S06: { car: carC(), collectorHead: wpH() }, P7_S07: { kagariHead: head() },
-      P7_S08: T < NEED ? { bossEyes: EYEP() } : { fuelGauge: gaugeAt().p }, P7_S09: { skyEye: cam.position.clone().addScaledVector(sky.U.uEyeDir.value, 60) }, P7_S10: {} })[id] || {}; };
+      P7_S08: T < NEED ? { bossEyes: EYEP() } : { fuelGauge: gaugeAt().p }, P7_S09: { skyEye: cam.position.clone().addScaledVector(sky.U.uEyeDir.value, 60), train: TRF.train.position.clone() }, P7_S10: {} })[id] || {}; };
 
   // black: in from black at the top; 0.4 s of nothing at the memory cut (the score is silent there too); out at the end
   const black = t => (t < .5 ? 1 - sm(0, .5, t) : 0) + (t >= 8 && t < 8.4 ? 1 : 0) + (t > 59.7 ? sm(59.7, 60, t) : 0);

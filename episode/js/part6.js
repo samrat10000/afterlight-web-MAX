@@ -219,7 +219,13 @@ EP.PARTS[6] = (ctx) => {
       if (c.skip > .02){ x.save(); x.globalCompositeOperation = "lighter"; for (let i = 0; i < 26; i++){ const y = (TK.hash(i, Math.floor(t*40), 3)*Hh), w = W*(.2 + .8*TK.hash(i, 2, Math.floor(t*40)));
           x.fillStyle = `rgba(255,214,150,${.16*c.skip})`; x.fillRect(TK.hash(i, 5, Math.floor(t*40))*(W - w), y, w, 1 + 3*TK.hash(i, 9, 1)); }
         x.font = `700 46px ${EP.SYS.FONT}`; x.textAlign = "center"; if ("letterSpacing" in x) x.letterSpacing = "18px"; x.fillStyle = `rgba(255,226,168,${.85*c.skip})`; x.shadowColor = "rgba(243,182,101,.9)"; x.shadowBlur = 18;
-        x.fillText(">>  TIME SKIP  >>", W/2 + 9, Hh*.5); x.restore(); }
+        x.fillText(">>  TIME SKIP  >>", W/2 + 9, Hh*.5);
+        // how much time went by, and a dark roll bar running down the picture like fast-forwarded tape
+        const j = SEGS.findIndex(g => t >= g[0] && t < g[0] + .6); if (j > 0){ const [p0, q0] = SEGS[j - 1], gone = q0 - Math.floor(SEGS[j][0] - p0) - SEGS[j][1];
+          x.font = `400 34px ${EP.SYS.MONO}`; if ("letterSpacing" in x) x.letterSpacing = "10px"; x.shadowBlur = 10; x.fillStyle = `rgba(243,182,101,${.8*c.skip})`; x.fillText(`+${mmss(gone)}`, W/2 + 5, Hh*.5 + 58);
+          const ry = ((t - SEGS[j][0])/.55)*Hh*1.2 - Hh*.1; x.globalCompositeOperation = "source-over"; x.shadowBlur = 0; const gr = x.createLinearGradient(0, ry - 90, 0, ry + 90);
+          gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.5, `rgba(6,5,10,${.55*c.skip})`); gr.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, ry - 90, W, 180); }
+        x.restore(); }
       x.save(); x.translate(110, 84);
       EP.sysDraw(x, 500, 270, { open: op, a: 1 - sm(49.75, 50, t), head: "QUEST", tag: c.skip ? "SKIP" : "SURVIVE", t: T, hit: H.k, glitch: Math.max(c.skip*.6, H.k*.55),
         lines: [{ s: mmss(c.n), size: 98, y: 188, k: 1, col: c.n < 15 ? "r" : "a", w: 800, sp: .05 }],
