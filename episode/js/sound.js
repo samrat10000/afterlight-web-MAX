@@ -355,4 +355,118 @@ G.p6score = async c => { const sr = c.sampleRate, D = 50, B = bus(sr, D);
   for (let j = 0; j < B.n; j++){ const u = j/sr; if (u > 28.4 && u < 29.1){ B.L[j] *= .0; B.R[j] *= .0; } if (u > 40.4){ const f = exp(-(u - 40.4)/.6); B.L[j] *= f; B.R[j] *= f; } }
   bassHarm(B, .5, 4); return out(c, B, .6, .14); };
 
+
+/* ============================ PART 7 · My turn ============================ */
+
+/* the strike: a long whoosh coming down a tone, hooks slamming, a sub. The part cuts away to silence at 1.6 s, so the hit is never heard */
+G.strike = c => { const sr = c.sampleRate, D = 2.4, B = bus(sr, D), r = rng(1701), bp = biq("bp", 600, .9, sr), bp2 = biq("bp", 300, 1.2, sr); let ph = 0;
+  for (let j = 0; j < B.n; j++){ const u = j/sr, e = pow(sm(0, 1.55, u), 2.2)*(u < 1.62 ? 1 : 0); bp.set ? 0 : 0;
+    const w = run(bp, r())*1.2 + run(bp2, r())*.8; ph += TAU*(70 - 28*sm(0, 1.6, u))/sr; pan(B, j, (w*.7 + sin(ph)*.6)*e, .05*sin(u*7)); }
+  return out(c, B, .85, .3); };
+
+/* the memory: a wood-and-leather wheel creaking under a hand, rain on a windscreen far off, one warm low tone */
+G.wheelcreak = c => { const sr = c.sampleRate, D = 3.6, B = bus(sr, D), r = rng(1711), bp = biq("bp", 900, 6, sr), bp2 = biq("bp", 1700, 8, sr), rn = biq("bp", 3000, .6, sr);
+  for (const [t0, L] of [[.35, .5], [1.5, .7], [2.4, .35]]){ const a0 = Math.round(t0*sr), n = Math.round(L*sr);
+    for (let j = 0; j < n; j++){ const u = j/n, f = sin(PI_*u)**.6, g = (sin(TAU*(18 + 30*u)*j/sr) > .2 ? 1 : .25)*r(); pan(B, a0 + j, (run(bp, g)*1.4 + run(bp2, g)*.7)*f*.8, -.1); } }
+  for (let j = 0; j < B.n; j++){ const u = j/sr; pan(B, j, run(rn, r())*.05*sm(0, .5, u)*(1 - sm(3, 3.6, u)) + (sin(TAU*146.8*u) + .5*sin(TAU*220*u))*.12*sm(.1, 1, u)*(1 - sm(2.6, 3.6, u)), 0); }
+  mixIn(B, hall(B, { room: .6, damp: .5 }), .4); return out(c, B, .55, .17); };
+const PI_ = Math.PI;
+
+/* the rebuild, 11.5 s: a crumple run backwards, ratchets speeding up, creaks bending upward as metal straightens; glass running back
+   into the frames from both sides; at 7.6 s the cracks catch: lava crackle and a whoosh of heat; cooling ticks */
+G.rebuild = c => { const sr = c.sampleRate, D = 11.5, B = bus(sr, D), r = rng(1721), bpC = biq("bp", 700, 3, sr), lo = biq("lp", 400, .8, sr), hp = biq("hp", 3500, .7, sr), wh = biq("bp", 500, .7, sr);
+  // reversed crumples: noise bursts that swell and stop dead
+  for (let k = 0; k < 14; k++){ const t1 = .8 + k*.5 + (r()*.5 + .5)*.3, L = .35 + (r()*.5 + .5)*.5, a1 = Math.round(t1*sr), n = Math.round(L*sr), g = .5 + .5*(k/14);
+    for (let j = 0; j < n; j++){ const u = j/n, x = r(); const v = (run(bpC, x)*1.6 + run(lo, x)*.9)*pow(u, 2.5)*g; pan(B, a1 - n + j, v, (k % 2 ? .35 : -.35)); } }
+  // ratchets: clicks whose rate climbs, creaks that bend up
+  let t = .6; while (t < 7.6){ const a0 = Math.round(t*sr); for (let j = 0; j < Math.round(.012*sr); j++){ const x = r()*exp(-j/sr/.002); pan(B, a0 + j, x*.5, sin(t*3)*.5); } t += .16 - .12*(t/7.6); }
+  for (const [t0, L, f0] of [[1.2, 1.4, 180], [3.0, 1.6, 240], [5.0, 1.8, 320]]){ const a0 = Math.round(t0*sr), n = Math.round(L*sr), bp = biq("bp", f0, 9, sr); let ph = 0;
+    for (let j = 0; j < n; j++){ const u = j/n; ph += TAU*f0*(1 + .9*u)/sr; const g = (sin(ph) > .7 ? 1 : 0)*r(); pan(B, a0 + j, run(bp, g)*sin(PI_*u)*1.6, -.2); } }
+  // glass flying back: tinkles panned from the sides toward the middle, rising
+  for (let k = 0; k < 120; k++){ const t0 = 2 + (k/120)*5.2 + (r()*.5 + .5)*.2, a0 = Math.round(t0*sr), f = 2400 + (r()*.5 + .5)*5000, p = (k % 2 ? 1 : -1)*(1 - k/120)*.9;
+    for (let j = 0; j < Math.round(.09*sr); j++){ const u = j/sr; pan(B, a0 + j, sin(TAU*f*u)*exp(-u/.02)*.05, p); } }
+  // the cracks catch: lava crackle and a heat whoosh
+  for (let j = Math.round(7.4*sr); j < B.n; j++){ const u = j/sr - 7.4, e = sm(0, .4, u)*(1 - sm(2.8, 4.1, u)), x = r();
+    const crack = (r() > .9965 ? (r()*.5 + .5)*1.4 : 0) + run(hp, x)*.08, w = run(wh, x)*sm(0, .25, u)*exp(-u/.9)*1.6; pan(B, j, (crack + w)*e, (r() - .5)*.4); }
+  for (let k = 0; k < 7; k++){ const a0 = Math.round((9 + k*.33)*sr); for (let j = 0; j < Math.round(.05*sr); j++) pan(B, a0 + j, sin(TAU*2100*j/sr)*exp(-j/sr/.008)*.12, (k % 2 ? .3 : -.3)); }
+  mixIn(B, hall(B, { room: .85, damp: .35, pre: .02 }), .8); return out(c, B, .85, .26); };
+
+/* REDLINE wakes: the engine catching and roaring, with a big cat under it a long way down */
+G.roar = c => { const sr = c.sampleRate, D = 4.6, B = bus(sr, D), r = rng(1731), fm = [[260, 5], [560, 7], [1100, 8]].map(([f, q]) => biq("bp", f, q, sr)), lp = biq("lp", 1400, .8, sr); let ph = 0, ph2 = 0;
+  for (let j = 0; j < B.n; j++){ const u = j/sr, rpm = u < .5 ? 14 + 10*u : 19 + 52*sm(.5, 1.6, u) - 18*sm(2.2, 4.2, u), e = sm(0, .08, u)*(1 - sm(3.4, 4.6, u));
+    ph += rpm/sr; const fire = (ph % 1) < .22 ? 1 : -.25; const eng = tanh(run(lp, fire + r()*.3)*2.2);
+    ph2 += (46 + 14*sm(.6, 1.6, u) - 8*sm(2.6, 4, u))/sr; const src = ((ph2 % 1) - .5)*2 + r()*.5; let cat = 0; fm.forEach((b, i) => { cat += run(b, src)*(1.3 - i*.35); });
+    const v = eng*.75 + tanh(cat*1.6)*.55*sm(.5, 1, u)*(1 - sm(2.8, 4, u)); B.L[j] += v*e; B.R[j] += v*e*.94; }
+  mixIn(B, hall(B, { room: .9, damp: .3, lo: 60 }), .7); bassHarm(B, .8, 5); return out(c, B, .9, .32); };
+
+/* the drive, 10 s: the engine whining up through the gears, the rail clack every half second and speeding up, tyres scrubbing */
+G.drive = c => { const sr = c.sampleRate, D = 10, B = bus(sr, D), r = rng(1741), lp = biq("lp", 1800, .8, sr), sc = biq("bp", 1800, .7, sr), cl = biq("bp", 1100, 4, sr), cl2 = biq("bp", 2600, 6, sr); let ph = 0;
+  for (let j = 0; j < B.n; j++){ const u = j/sr, gear = u < 2.2 ? u/2.2 : u < 5 ? (u - 2.2)/2.8 : (u - 5)/3.6, rpm = 30 + 55*Math.min(1, gear) + 20*sm(0, 8.6, u), e = sm(0, .15, u)*(u < 8.62 ? 1 : 0);
+    ph += rpm/sr; const fire = (ph % 1) < .2 ? 1 : -.2; const whine = sin(TAU*rpm*7*u)*.06*sm(1, 4, u);
+    pan(B, j, (tanh(run(lp, fire + r()*.25)*2)*.6 + whine + run(sc, r())*.12*sm(0, .4, u)*(1 - sm(1, 2, u)))*e, 0); }
+  let t = .3; while (t < 8.6){ const a0 = Math.round(t*sr); for (let j = 0; j < Math.round(.06*sr); j++){ const x = r()*exp(-j/sr/.006); pan(B, a0 + j, (run(cl, x)*2.4 + run(cl2, x)*1.2), .15); } t += Math.max(.11, .5 - .045*t); }
+  return out(c, B, .8, .26); };
+
+/* the Collector in pain: a roar far below its voice, a growl lower still, metal tearing, choking off */
+G.pain = c => { const sr = c.sampleRate, D = 4.4, B = bus(sr, D), r = rng(1751), fm = [[150, 5], [330, 7], [640, 9]].map(([f, q]) => biq("bp", f, q, sr)), tear = biq("bp", 2400, 3, sr); let ph = 0;
+  for (let j = 0; j < B.n; j++){ const u = j/sr, e = sm(0, .06, u)*(1 - sm(2.2, 3.4, u)), f0 = 52 - 16*sm(0, 3, u) + 6*sin(TAU*7*u)*sm(0, .5, u); ph += f0/sr;
+    const src = ((ph % 1) - .5)*2 + r()*.8; let v = 0; fm.forEach((b, i) => { v += run(b, src)*(1.4 - i*.35); }); v = tanh(v*2.2);
+    const t2 = run(tear, r())*(sin(TAU*31*u) > 0 ? 1 : .2)*sm(.1, .3, u)*(1 - sm(1.2, 1.8, u))*.6; B.L[j] += (v*.6 + t2)*e; B.R[j] += (v*.56 + t2*.7)*e; }
+  mixIn(B, hall(B, { room: .95, damp: .3, lo: 50 }), 1.1); bassHarm(B, .8, 5); return out(c, B, .85, .3); };
+
+/* violet blood: a thick wet splat, a sizzle on hot metal, short crackles */
+G.splat = c => { const sr = c.sampleRate, D = 2.2, B = bus(sr, D), r = rng(1761), lo = biq("lp", 500, 1.2, sr), hp = biq("hp", 4000, .7, sr);
+  for (let j = 0; j < B.n; j++){ const u = j/sr, x = r(); const splat = run(lo, x)*exp(-u/.08)*2.2*(1 + sin(TAU*9*u)*.4), siz = run(hp, x)*.18*sm(.05, .2, u)*exp(-(u - .2)/.9), cr = r() > .997 ? r()*.6*exp(-u/.8) : 0;
+    pan(B, j, splat + siz + cr, (r() - .5)*.3); }
+  return out(c, B, .7, .22); };
+
+/* deep in the dark: a sub at 30 Hz fading in, a slow breath far bigger than anything, wet lids */
+G.bossbreath = c => { const sr = c.sampleRate, D = 6.5, B = bus(sr, D), r = rng(1771), br = biq("bp", 180, 1.2, sr), br2 = biq("bp", 420, 1.5, sr), lid = biq("bp", 900, 2, sr); let ph = 0;
+  for (let j = 0; j < B.n; j++){ const u = j/sr; ph += TAU*30/sr; const sub = sin(ph)*sm(0, 2, u)*(1 - sm(5.6, 6.5, u))*.7;
+    const cyc = sin(TAU*u/3.2 - 1.2), bre = (run(br, r())*1.2 + run(br2, r())*.4)*Math.max(0, cyc)**1.5*sm(.4, 1.5, u)*.5;
+    const lids = (u > 1.0 && u < 1.35 ? run(lid, r())*sin(PI_*(u - 1)/.35)*.35 : 0); pan(B, j, sub + bre + lids, 0); }
+  mixIn(B, hall(B, { room: .97, damp: .4, lo: 30 }), 1.3); return out(c, B, .8, .2); };
+
+/* the fuel needle dropping: soft ticks falling, slowing, and the idle stuttering under them */
+G.needle = c => { const sr = c.sampleRate, D = 3, B = bus(sr, D), r = rng(1781), bp = biq("bp", 3200, 5, sr), lp = biq("lp", 300, .8, sr); let ph = 0;
+  let t = .1, k = 0; while (t < 2.5){ const a0 = Math.round(t*sr), f = 1 - k*.04; for (let j = 0; j < Math.round(.02*sr); j++) pan(B, a0 + j, run(bp, r()*exp(-j/sr/.002))*1.6*f, .1); t += .09 + k*.012; k++; }
+  for (let j = 0; j < B.n; j++){ const u = j/sr; ph += (12 - 3*sm(.5, 2.5, u) + (sin(TAU*1.3*u) > .8 ? -4 : 0))/sr; pan(B, j, tanh(run(lp, ((ph % 1) < .25 ? 1 : -.2))*2)*.25, 0); }
+  return out(c, B, .5, .14); };
+
+/* Part 7's score, 60 s. 0-4.2: dread held under the ticks, out at 0:01. 8-8.4: nothing. 8.4-12: the memory, a warm low tone and the
+   motif on a felt piano. 12-18: QUEST COMPLETE, a heavier warm chord. 18-30: the motif in full, strings and brass and sub, ducked
+   at 24 for the lights. 30-34 down 10 dB under "My turn.". 34-42.8: a driving low pulse, out dead at the pin. 44-48: three
+   notes up and a ding. 48-54: nothing but what's in the dark. 54-58: one low tone with a reversed cymbal. 58-60: one amber note */
+G.p7score = async c => { const sr = c.sampleRate, D = 60, B = bus(sr, D);
+  strings(B, [[0, 4.3, 26, .34, -.2, .6, .05], [0, 4.3, 33, .26, .2, .6, .05], [0, 4.3, 38, .2, 0, .6, .05], [1.2, 4.3, 87, .04, .3, 1.2, .05]], { bright: .55 }); sub(B, 0, 4.4, 26, .45); await tick();
+  sub(B, 8.4, 12, 38, .3); [[8.7, 62], [9.15, 69], [9.6, 65], [10.6, 57]].forEach(([t0, m], i) => bell(B, t0, m, .26 - i*.03, (i - 1.5)*.15, 1.5));
+  strings(B, [[8.6, 12.1, 50, .1, 0, 1.2, .3], [8.6, 12.1, 57, .08, .2, 1.2, .3]], { bright: .5 }); await tick();
+  strings(B, [[12.3, 18.2, 38, .3, 0, .4, .6], [12.3, 18.2, 45, .22, -.2, .4, .6], [12.3, 18.2, 50, .2, .2, .4, .6], [14.6, 18.2, 54, .16, -.3, .6, .6], [14.6, 18.2, 57, .14, .3, .6, .6]], { bright: .8 });
+  bell(B, 12.9, 62, .3, 0, 2); bell(B, 14.7, 74, .22, -.2, 1.8); bell(B, 15.1, 81, .2, .2, 1.8); bell(B, 15.5, 77, .2, 0, 2.6); sub(B, 12.3, 18.3, 26, .35); await tick();
+  // the motif in full: D minor rising to the bright chord as the lights come up
+  const M = [[18.4, 21.4, [38, 45, 50, 53, 57]], [21.4, 24.0, [34, 41, 50, 53, 58]], [24.0, 27.2, [36, 43, 48, 52, 55, 60]], [27.2, 30.6, [38, 45, 50, 54, 57, 62, 66]]];
+  M.forEach(([a, b, ns], i) => strings(B, ns.map((m, k) => [a, b, m, (.2 + .08*i)*(1 - k*.08), (k % 2 ? .3 : -.3)*(k/ns.length), .5, .5]), { bright: .85 + .1*i })); await tick();
+  // brass: the same chords low and buzzy (a fatter, brighter section)
+  M.forEach(([a, b, ns], i) => { if (i < 1) return; strings(B, ns.slice(0, 3).map(m => [a + .05, b, m + 12, .16 + .05*i, 0, .25, .4]), { bright: 1.6 }); }); await tick();
+  [[18.6, 74], [19.0, 81], [19.4, 77], [24.1, 74], [24.5, 81], [24.9, 77], [27.3, 74], [27.65, 81], [28.0, 77], [28.7, 86]].forEach(([t0, m], i) => bell(B, t0, m, .32, ((i % 3) - 1)*.3, 1.6));
+  sub(B, 18.4, 30.8, 26, .6); await tick();
+  strings(B, [[30.6, 34.2, 38, .07, 0, .3, .4], [30.6, 34.2, 50, .05, 0, .3, .4], [30.6, 34.2, 57, .04, 0, .3, .4]], { bright: .6 }); await tick();
+  // the drive: an eighth-note pulse on D, getting faster with the car
+  { let t = 34.3; while (t < 42.75){ const a0 = Math.round(t*sr), f = hz(t < 38 ? 38 : t < 41 ? 41 : 43); for (let j = 0; j < Math.round(.2*sr) && a0 + j < B.n; j++){ const u = j/sr; pan(B, a0 + j, tanh(sin(TAU*f*u)*2.4 + sin(TAU*f*2*u))*exp(-u/.08)*.32, 0); } t += Math.max(.13, .29 - .016*(t - 34.3)); } }
+  strings(B, [[34.3, 42.75, 50, .14, -.3, 1.5, .02], [34.3, 42.75, 57, .12, .3, 1.5, .02], [37, 42.75, 62, .12, 0, 1.5, .02], [39.5, 42.75, 69, .1, 0, 1.2, .02]], { bright: 1.1 }); await tick();
+  // level up: three warm notes up and a vibraphone ding, a low heartbeat
+  bell(B, 44.6, 62, .28, -.2, 1.2); bell(B, 45.0, 66, .28, 0, 1.2); bell(B, 45.4, 69, .3, .2, 1.6); bell(B, 46.2, 86, .22, 0, 2.2);
+  for (const t0 of [44.4, 45.3, 46.2, 47.1]) for (const [o, g] of [[0, 1], [.18, .6]]){ const a0 = Math.round((t0 + o)*sr); for (let j = 0; j < Math.round(.25*sr); j++){ const u = j/sr; pan(B, a0 + j, sin(TAU*48*u)*exp(-u/.07)*.4*g, 0); } }
+  // the sky: one low tone with a reversed cymbal into it
+  { const rr = rng(1791), hp = biq("hp", 5000, .7, sr); for (let j = Math.round(54.2*sr); j < Math.round(56.05*sr); j++){ const u = j/sr - 54.2; pan(B, j, run(hp, rr())*pow(u/1.85, 3)*.35, 0); } }
+  sub(B, 55.6, 58.2, 26, .55); strings(B, [[55.8, 58, 38, .14, 0, .3, .3], [55.8, 58, 39, .1, 0, .3, .3]], { bright: .5 });
+  bell(B, 58.4, 74, .3, 0, 2.2); await tick();
+  // hard edges: silence at 4.2 (0:01), 8.0-8.4, after the pin (42.8-43.0), 48-54.2
+  const cutA = (a, b) => { for (let j = Math.round(a*sr); j < Math.min(B.n, Math.round(b*sr)); j++){ B.L[j] = 0; B.R[j] = 0; } };
+  for (let j = Math.round(4.0*sr); j < Math.round(4.3*sr); j++){ const k = 1 - (j/sr - 4.0)/.3; B.L[j] *= k; B.R[j] *= k; }
+  mixIn(B, hall(B, { room: .93, damp: .3, pre: .035, lo: 90 }), 1.3);
+  for (let j = Math.round(30.4*sr); j < Math.round(34.2*sr); j++){ B.L[j] *= .32; B.R[j] *= .32; }
+  cutA(4.3, 8.4); cutA(42.78, 43.0); cutA(48, 54.2);
+  bassHarm(B, .6, 4); return out(c, B, .72, .16); };
+
 })();

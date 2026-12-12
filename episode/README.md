@@ -1,6 +1,6 @@
 # episode/ · the Episode 1 player
 
-Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 6 are built; Part 7 shows on the shelf as next. `#part6` in the address opens on Part 6.
+Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 7 are built, so all of Episode 1 plays. `#part7` in the address opens on Part 7.
 Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the CDN, then the shared kit from `../lab/js/`).
 
 ## Files
@@ -18,6 +18,7 @@ Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the 
 | `js/part4.js` | Part 4, "The last train", 55 s, 13 shots (the script's beats P4_S01 to S07 plus S02b, S03b, S05b, S06b, S06c, S07b) |
 | `js/part5.js` | Part 5, "Bait", 55 s, shots P5_S01 to P5_S07 as in the shot pack (uses `EP.riftCarriage` from sets4.js) |
 | `js/part6.js` | Part 6, "Chosen", 50 s, shots P6_S01 to P6_S07; Haru's handwriting drawn into the picture with `EP.hud` (kit3.js) |
+| `js/part7.js` | Part 7, "My turn", 60 s, shots P7_S01 to P7_S10: the strike, the memory, the rebuild into REDLINE, "My turn." (G03_v2), the ram, the boss's eyes, the sky, the end card |
 | `data/shots.json`, `data/SHOTS.md` | Sam's shot pack (from the Hinterland- repo, `afterlight/01-EP1-Keyframes-P1-P4/.../`), copied as is. Keyframe images stay out of this repo |
 | `data/shots.js` | `window.SHOTS`, made from shots.json by `tools/shots2js.py` (keyframe paths dropped) |
 
@@ -76,3 +77,16 @@ The bible wins on text and names (DECISIONS).
 - The Collector rears back over the wreck on a pivot under its middle (29.4-35.2 s), lanterns flaring, then its head comes down to look at him. P6_S06 is from just in front of his face, looking up through the broken windscreen.
 - P6_S07 is shot from in front of the bonnet, under his eyeline and a little to the passenger side, so the steering wheel doesn't cover his face.
 - No dialogue or narration in Part 6. All sound is made in the page.
+
+## Part 7 against the script (Claude, 12-12)
+- Picks up where Part 6 ends. The timer reads 0:03 at the start, as the script has it, so there is a jump in time from Part 6's 2:39; ticks at 0:02 and 0:01 come slower, and the music goes out on 0:01.
+- 6.2-7.5 s: the Collector's head comes down over the bonnet at the cabin and stops dead; the cut to the memory is 0.4 s of black and silence.
+- P7_S02, the memory: a second hatchback in rainy daylight, only Haru's hand on the wheel (his face is never shown). The camera angle matches P7_S05, Kagari's hands on the same wheel.
+- 12.2 s: 0:00, then "QUEST COMPLETE." and "REWARD: REDLINE" written in Haru's hand into the picture.
+- 18.6 s: a blast of amber throws the Collector off the car. 18.75-25.6 s the car rebuilds itself (the hatch's own repairing state, run on the part's clock), with glass and ten panels flying back onto it; REDLINE at 26.3 s (amber cracks, headlights flip up), the engine roars at 27.4 s with a big cat under it; the motif plays in full from 18.4 s.
+- 31.4 s: "My turn." is Sam's take G03_v2, captioned.
+- 34.2-42.8 s: the drive. The car pushes the Collector 93 m down the carriage; the three gangway doors (now shut) break away when its tail hits them (39.8, 40.9, 41.9 s), and it is pinned to a new end wall at 42.8 s. Violet spray and amber sparks at each hit, no wounds shown. The score cuts to silence for 5 frames on the pin.
+- 44.4 s "LEVEL 1 → 2". 48.7 s two yellow eyes open in the dark (85 mm, no face or body); 51.4 s insert on the fuel needle as it falls and stops above empty; "QUEST: Kill the boss." then "REWARD: ???", written slower and slower.
+- 54-58 s: the city at night, the crack in the sky, the eye open for one frame (56.0 s). 58 s: black, "EPISODE 2" over "The Boss" in amber handwriting.
+- No narration in Part 7. All sound but the voice line is made in the page.
+
