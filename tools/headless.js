@@ -28,7 +28,7 @@ const g = { console: { log: console.log, warn: (...a) => { warns.push(a.join(" "
   addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop, addListener: noop }), localStorage: { _m: {}, getItem(k){ return this._m[k] ?? null; }, setItem(k, v){ this._m[k] = String(v); } },
   navigator: { userAgent: "node", clipboard: { writeText: () => Promise.resolve() } }, location: { search: "", hash: "", href: "http://x/" }, history: { replaceState: noop }, Image: class { set src(v){ setTimeout(() => this.onload && this.onload()); } },
   MutationObserver: class { observe(){} disconnect(){} }, ResizeObserver: class { observe(){} disconnect(){} }, IntersectionObserver: class { observe(){} disconnect(){} }, HTMLCanvasElement: class {}, ImageData: class {}, Blob: class {}, URL: { createObjectURL: () => "blob:x", revokeObjectURL: noop }, getComputedStyle: () => ({ getPropertyValue: () => "" }) };
-g.window = g; g.self = g; g.globalThis = g; vm.createContext(g);
+g.__hr = () => Number(process.hrtime.bigint())/1e6; g.__times = []; g.window = g; g.self = g; g.globalThis = g; vm.createContext(g);
 const run = (file, code) => vm.runInContext(code, g, { filename: file });
 const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 for (const s of srcs){ let file;
@@ -38,29 +38,56 @@ for (const s of srcs){ let file;
   if (!fs.existsSync(file)){ console.log("missing", s); continue; }
   if (/three\.min\.js$/.test(s)){ run(file, fs.readFileSync(file, "utf8"));
     const T = g.THREE, props = new WeakMap();
-    T.WebGLRenderer = class { constructor(o){ this.domElement = (o && o.canvas) || mkEl("canvas"); this.shadowMap = { enabled: false, type: 0 }; this.capabilities = { isWebGL2: true, getMaxAnisotropy: () => 8, maxTextureSize: 8192 };
+    T.WebGLRenderer = class { constructor(o){ this.domElement = (o && o.canvas) || mkEl("canvas"); this.shadowMap = { enabled: false, type: 0, autoUpdate: true, needsUpdate: false, renders: 0, render(lights, scene, cam){ if (!this.enabled) return; if (this.autoUpdate === false && this.needsUpdate === false) return; this.renders++; const L = lights[0]; if (L && L.shadow){ if (!L.shadow.map) L.shadow.map = new T.WebGLRenderTarget(L.shadow.mapSize.x, L.shadow.mapSize.y); L.shadow.updateMatrices(L); let n = 0, tr = 0; const fr = L.shadow.getFrustum(); const walk = o => { if (o.visible === false) return; if (o.isMesh && o.castShadow && (!o.frustumCulled || fr.intersectsObject(o))){ n++; const gg = o.geometry; tr += (gg.index ? gg.index.count : gg.attributes.position.count)/3*(o.isInstancedMesh ? o.count : 1); } for (const c of o.children) walk(c); }; walk(scene); this.casterCalls = (this.casterCalls || 0) + n; this.casterTris = (this.casterTris || 0) + tr; } this.needsUpdate = false; } }; this.capabilities = { isWebGL2: true, getMaxAnisotropy: () => 8, maxTextureSize: 8192 };
         this.info = { programs: [], render: { calls: 0, triangles: 0 }, memory: {} }; this.properties = { get: m => { if (!props.has(m)) props.set(m, {}); return props.get(m); } }; this.autoClear = true; this.outputEncoding = 3000; this.toneMapping = 0; this.toneMappingExposure = 1; this.pr = 1; this.w = 1440; this.h = 900; this._rt = null; this.extensions = { get: () => null, has: () => false }; this.state = { buffers: { stencil: { setTest(){}, setFunc(){}, setOp(){}, setLocked(){}, setClear(){} }, color: { setLocked(){}, setMask(){} }, depth: { setLocked(){}, setMask(){} } } }; }
       setPixelRatio(p){ this.pr = p; } getPixelRatio(){ return this.pr; } setSize(w, h){ this.w = w; this.h = h; } getSize(v){ return v.set(this.w, this.h); } getDrawingBufferSize(v){ return v.set(this.w*this.pr, this.h*this.pr); }
       setClearColor(){} getClearColor(c){ return c ? c.set(0) : new T.Color(); } getClearAlpha(){ return 1; } setClearAlpha(){} clear(){} clearDepth(){} setRenderTarget(t){ this._rt = t; } getRenderTarget(){ return this._rt; } setScissorTest(){} setViewport(){} setScissor(){}
-      render(scene, camera){ this.info.render.calls++; if (scene && scene.isScene){ scene.updateMatrixWorld(); if (camera.parent === null) camera.updateMatrixWorld(); scene.traverseVisible(o => { if (o.onBeforeRender && o.isMesh) {} }); } }
+      render(scene, camera){ this.info.render.calls++; if (scene && scene.isScene && this.shadowMap.enabled){ const ls = []; scene.traverseVisible(o => { if (o.isDirectionalLight && o.castShadow) ls.push(o); }); if (ls.length) this.shadowMap.render(ls, scene, camera); } if (scene && scene.isScene){ scene.updateMatrixWorld(); if (camera.parent === null) camera.updateMatrixWorld(); scene.traverseVisible(o => { if (o.onBeforeRender && o.isMesh) {} }); } }
       compile(){} dispose(){} getContext(){ return { getExtension: () => null, getParameter: () => 0 }; } readRenderTargetPixels(){} initTexture(){} copyFramebufferToTexture(){} getActiveCubeFace(){ return 0; } getActiveMipmapLevel(){ return 0; } resetState(){} forceContextLoss(){} };
     T.PMREMGenerator = class { constructor(){} fromScene(){ return { texture: new T.Texture(), dispose(){} }; } fromEquirectangular(){ return { texture: new T.Texture(), dispose(){} }; } fromCubemap(){ return { texture: new T.Texture(), dispose(){} }; } compileEquirectangularShader(){} compileCubemapShader(){} dispose(){} };
     continue; }
   try { run(file, fs.readFileSync(file, "utf8")); } catch (e) { errors.push(s + ": " + (e.stack || e)); }
+  if (s === "js/town.js" && which === "city") run("time-steps", `{ const s0 = TOWN.steps; const vc = () => { let v = 0; for (const tl of TOWN.tiles.values()){ for (const k in tl.b) v += tl.b[k].vn; for (const k in tl.glow) v += tl.glow[k].vn; } return v; };
+    TOWN.steps = () => s0().map(([n, f]) => [n, () => { const t = __hr(), v0 = vc(); f(); __times.push([n, Math.round(__hr() - t), Math.round((vc() - v0)/1e3) + "k verts"]); }]); }`);
 }
 (async () => {
   const frame = async (dt = 1/60) => { now += dt*1000; const list = rafs.splice(0); for (const f of list){ try { f(now); } catch (e) { errors.push("frame: " + (e.stack || e)); } } await new Promise(r => setImmediate(r)); };
   for (let i = 0; i < 400 && !(g.TOWNPLAY && g.TOWNPLAY.G.mode !== "load") && !(which === "lab"); i++) await frame();
   const T = g.TOWNPLAY, report = { page: which, errors, warns: warns.slice(0, 12) };
+  { // speed pass: the patched surface shader still assembles (both ways), and what the baked noise texture costs to make
+    const TKg = vm.runInContext("TK", g), TH = g.THREE, m = TKg.M.matte, sh = () => ({ uniforms: {}, vertexShader: TH.ShaderLib.standard.vertexShader, fragmentShader: TH.ShaderLib.standard.fragmentShader });
+    const a = sh(); m.onBeforeCompile(a); const k1 = m.customProgramCacheKey(); TKg.LOOK.baked = false; const b0 = sh(); m.onBeforeCompile(b0); const k0 = m.customProgramCacheKey(); TKg.LOOK.baked = true;
+    const t0 = g.__hr(); TKg._noiseTex = null; const tx = TKg.noiseTex(), ms = Math.round(g.__hr() - t0), d = tx.image.data; let s0 = 0, s1 = 0; for (let i = 0; i < d.length; i += 4){ s0 += d[i]; s1 += d[i + 1]; }
+    const inc = ["lk_surface(cc)", "lk_perturb(", "roughnessFactor = clamp(gR"]; report.bake = { bakedDefine: a.fragmentShader.includes("#define LK_BAKED"), plainHasNoDefine: !b0.fragmentShader.includes("#define LK_BAKED"),
+      patchesApplied: inc.every(s => a.fragmentShader.includes(s) && b0.fragmentShader.includes(s)), uniform: !!a.uniforms.uLkNoise, cacheKeys: [k1, k0], textureMs: ms, meanR: +(s0/(d.length/4)/255).toFixed(3), meanG: +(s1/(d.length/4)/255).toFixed(3) }; }
   if (T){ // play: walk, run the clock, rain at night, map jump, drive, rift, lighter quality, cinematic cameras
     T.startPlay(); for (let i = 0; i < 60; i++) await frame();
-    T.G.keys.KeyW = true; for (let i = 0; i < 120; i++) await frame(); T.G.keys.KeyW = false;
+    T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
     T.setHour(22.3); T.setWeather("rain"); for (let i = 0; i < SECS*20; i++) await frame(1/20);
     for (const c of ["low", "drone", "still", "shoulder", "follow"]){ T.setCam(c); for (let i = 0; i < 30; i++) await frame(); }
     T.teleport(190, -101); for (let i = 0; i < 30; i++) await frame();
     T.toggleCar(); T.teleport(T.CAR.p.x, T.CAR.p.z); T.toggleCar(); T.G.keys.KeyW = true; for (let i = 0; i < 90; i++) await frame(); T.G.keys.KeyW = false;
     T.setWeather("rift"); T.setHour(17.4); for (let i = 0; i < 120; i++) await frame(1/20);
     T.setQuality("low"); for (let i = 0; i < 60; i++) await frame(); T.setQuality("high"); for (let i = 0; i < 30; i++) await frame();
+    // cost: build time per step, town geometry size, what one frame would draw and shadow from a few views
+    { const TW0 = vm.runInContext("TOWN", g), TH = g.THREE, cam = T.cam, frus = new TH.Frustum(), m4 = new TH.Matrix4(), sph = new TH.Sphere();
+      let verts = 0, bytes = 0; T.scene.traverse(o => { if (o.isMesh && o.geometry){ const a = o.geometry.attributes; if (a.position) verts += a.position.count*(o.isInstancedMesh ? 1 : 1); for (const k in a) bytes += a[k].array.byteLength; if (o.geometry.index) bytes += o.geometry.index.array.byteLength; } });
+      const views = [["street", 20, -40, 1.7, 0], ["square", 46, -33, 1.7, 2], ["station", 0, 30, 1.7, 3], ["drone", 0, -60, 90, 1]], vr = {};
+      for (const [nm, x, z, y, ry] of views){ T.teleport(x, z); for (let i = 0; i < 20; i++) await frame(); cam.updateMatrixWorld(); m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frus.setFromProjectionMatrix(m4);
+        let draw = 0, tri = 0, caster = 0, ctri = 0, people = 0, peopleSeen = 0; const sc = T.sun, sf = new TH.Frustum();
+        if (sc){ sc.shadow.updateMatrices(sc); sf.setFromProjectionMatrix(new TH.Matrix4().multiplyMatrices(sc.shadow.camera.projectionMatrix, sc.shadow.camera.matrixWorldInverse)); }
+        T.scene.traverseVisible(o => { if (!o.isMesh || !o.geometry) return; const gg = o.geometry; if (!gg.boundingSphere) gg.computeBoundingSphere(); sph.copy(gg.boundingSphere).applyMatrix4(o.matrixWorld);
+          const tc = (gg.index ? gg.index.count : gg.attributes.position.count)/3*(o.isInstancedMesh ? o.count : 1);
+          if (!o.frustumCulled || o.isInstancedMesh || frus.intersectsSphere(sph)){ draw++; tri += tc; } if (o.castShadow && sc && (o.isInstancedMesh || sf.intersectsSphere(sph))){ caster++; ctri += tc; } });
+        vr[nm] = { draws: draw, tris: Math.round(tri/1e3) + "k", shadowCasters: caster, shadowTris: Math.round(ctri/1e3) + "k" }; }
+      // shadow work per frame: meshes drawn into the shadow map, with the cache off (as Version 6) and on (speed pass)
+      const smr = T.renderer.shadowMap, shadowPerFrame = {}; T.teleport(20, -40); for (let i = 0; i < 30; i++) await frame();
+      for (const mode of ["version6", "shadowCache", "shadowCacheAndPeopleSkip"]){ if (T.VIEW) T.VIEW.on = mode === "shadowCacheAndPeopleSkip"; if (T.SHADOW){ if (mode === "version6"){ T.SHADOW.on = false; smr.autoUpdate = true; } else if (!T.SHADOW.on) T.SHADOW.init(); }
+        for (let i = 0; i < 20; i++) await frame(); smr.casterCalls = 0; smr.casterTris = 0; const c0 = T.SHADOW ? T.SHADOW.captures : 0; T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
+        shadowPerFrame[mode] = { meshesPerFrame: Math.round(smr.casterCalls/120), trianglesPerFrame: Math.round(smr.casterTris/120/1e3) + 'k', townRedrawsIn120Frames: T.SHADOW ? T.SHADOW.captures - c0 : null, restorePatches: T.SHADOW ? T.SHADOW.quads : null, peoplePosedAndDrawn: Math.round(pd/120), peopleSkipped: Math.round(ps/120) }; }
+      if (T.SHADOW && T.SHADOW.on){ const c0 = T.SHADOW.captures, tr = T.G.timeRuns; T.G.timeRuns = true; for (let i = 0; i < 600; i++) await frame(); const run = T.SHADOW.captures - c0; T.G.timeRuns = tr;
+        const c1 = T.SHADOW.captures; T.setHour && T.setHour(17.5); for (let i = 0; i < 300; i++) await frame(); shadowPerFrame.townRedraws = { clockRunning10s: run, pickingNewHour5s: T.SHADOW.captures - c1, standingStill: shadowPerFrame.shadowCache.townRedrawsIn120Frames }; }
+      report.cost = { shadowPerFrame, buildMs: g.__times, buildTotalMs: g.__times.reduce((a, b) => a + b[1], 0), townVerts: verts, geometryMB: +(bytes/1048576).toFixed(1), views: vr }; }
     // Version 6 checks: walk-in rooms are open along their paths, and platform waiters board a standing train
     const TW = g.TOWN || vm.runInContext("typeof TOWN !== 'undefined' ? TOWN : null", g), hit = (x, z) => (TW.coll || []).some(b => x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y0 < 1.5);
     const walk = (o, pts) => { const bad = []; for (let i = 1; i < pts.length; i++){ const [ax, az] = pts[i - 1], [bx, bz] = pts[i]; for (let k = 0; k <= 20; k++){ const lx = ax + (bx - ax)*k/20, lz = az + (bz - az)*k/20, wx = o[0] - lz, wz = o[1] + lx; if (hit(wx, wz)) { bad.push([lx.toFixed(1), lz.toFixed(1)]); break; } } } return bad.length ? bad : "open"; };

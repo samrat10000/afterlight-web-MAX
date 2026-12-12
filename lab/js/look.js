@@ -10,7 +10,7 @@
 ============================================================ */
 TK.SURF = { cloth: 0, skin: 1, hair: 2, paint: 3, rubber: 4, metal: 5, plastic: 6, plaster: 7, wood: 8, leather: 9, enamel: 10, asphalt: 11, concrete: 12, knit: 13, denim: 14, chitin: 15, paving: 16, stonewall: 17, boards: 18, tiles: 19, ballast: 20, foliage: 21 };
 TK.kindNow = "prop"; TK.surfNow = null; TK.skinCols = new Set(); TK.hairCols = new Set();
-TK.LOOK = { wet: { value: 0 }, time: { value: 0 }, detail: { value: 1 } };
+TK.LOOK = { wet: { value: 0 }, time: { value: 0 }, detail: { value: 1 }, baked: true, noise: { value: null } };
 /* default surface for a part: explicit > painter's override > colour role (skin, hair) > finish x model kind */
 TK.surfFor = (col, finish, explicit) => {
   if (explicit !== undefined && explicit !== null) return typeof explicit === "number" ? explicit : (TK.SURF[explicit] ?? 0);
@@ -36,7 +36,34 @@ float lk_n(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0 - 2.0*f);
   return mix(mix(mix(lk_h(i), lk_h(i + vec3(1,0,0)), f.x), mix(lk_h(i + vec3(0,1,0)), lk_h(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(lk_h(i + vec3(0,0,1)), lk_h(i + vec3(1,0,1)), f.x), mix(lk_h(i + vec3(0,1,1)), lk_h(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float lk_fbm(vec3 p){ return lk_n(p)*.5 + lk_n(p*2.03 + 7.1)*.25 + lk_n(p*4.01 + 3.3)*.125 + lk_n(p*8.02 + 1.7)*.0625; }
+#ifdef LK_BAKED
+// speed pass: the same kind of noise, read from a texture made once at load (TK.noiseTex) instead of 8 hashes per lookup.
+// Three planar reads blended by the surface's facing (triplanar), so it sits on any face without seams.
+uniform sampler2D uLkNoise; vec3 lkW;
+float lk_nB(vec3 x){ x *= .03125; return texture2D(uLkNoise, x.yz).r*lkW.x + texture2D(uLkNoise, x.zx + vec2(.37, .61)).r*lkW.y + texture2D(uLkNoise, x.xy + vec2(.83, .19)).r*lkW.z; }
+float lk_fbmB(vec3 x){ x *= .03125; return texture2D(uLkNoise, x.yz).g*lkW.x + texture2D(uLkNoise, x.zx + vec2(.37, .61)).g*lkW.y + texture2D(uLkNoise, x.xy + vec2(.83, .19)).g*lkW.z; }
+#define lk_n(x) lk_nB(x)
+#define lk_fbm(x) lk_fbmB(x)
+#endif
 `;
+/* the noise texture: R = value noise, G = four-octave fbm, both repeating every 32 units, made once and shared.
+   Levels matched to the shader's own noise (mean and spread) so the surfaces keep the same contrast. */
+TK.noiseTex = () => { if (TK._noiseTex) return TK._noiseTex;
+  const S = 1024, C = 32, data = new Uint8Array(S*S*4), sm = t => t*t*(3 - 2*t); // the levels below keep every value inside 12..238, so nothing wraps
+  const hi = (a, b, c) => { let h = (a*374761393 + b*668265263 + c*2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0)/4294967296; };
+  // per octave: the lattice, and for each pixel column/row its two lattice cells and the eased weight between them
+  const oct = [1, 2, 4, 8].map((k, o) => { const P = C*k, L = new Float32Array(P*P), c0 = new Int32Array(S), c1 = new Int32Array(S), w = new Float32Array(S);
+    for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) L[j*P + i] = hi(i, j, o + 1);
+    for (let x = 0; x < S; x++){ const f = x*P/S, i = Math.floor(f); c0[x] = i; c1[x] = (i + 1) % P; w[x] = sm(f - i); } return { P, L, c0, c1, w }; });
+  const row = new Float32Array(S*2);
+  for (let y = 0; y < S; y++){ row.fill(0);
+    for (let o = 0; o < 4; o++){ const O = oct[o], P = O.P, L = O.L, r0 = O.c0[y]*P, r1 = O.c1[y]*P, b = O.w[y], amp = .5/(1 << o);
+      for (let x = 0; x < S; x++){ const i0 = O.c0[x], i1 = O.c1[x], a = O.w[x], v0 = L[r0 + i0] + (L[r0 + i1] - L[r0 + i0])*a, v1 = L[r1 + i0] + (L[r1 + i1] - L[r1 + i0])*a, v = v0 + (v1 - v0)*b;
+        if (o === 0) row[x] = v; row[S + x] += v*amp; } }
+    for (let x = 0, k = y*S*4; x < S; x++, k += 4){ data[k] = 255*(.4986 + (row[x] - .5105)*.8835) + .5; data[k + 1] = 255*(.467 + (row[S + x] - .4736)*.854) + .5; data[k + 3] = 255; } }
+  const tx = new THREE.DataTexture(data, S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.generateMipmaps = true; tx.anisotropy = 8; tx.needsUpdate = true;
+  return (TK._noiseTex = tx); };
 TK.GLSL_SURF = `
 varying vec3 vObjP; varying vec3 vObjN; varying vec3 vWN; varying vec3 vAMat;
 uniform float uWet; uniform float uTime; uniform float uDetail;
@@ -47,6 +74,9 @@ float lk_fade(float scale){ float w = length(fwidth(vObjP)); return uDetail*(1.0
 void lk_surface(inout vec3 col){
   vec3 p = vObjP; float id = floor(vAMat.x + .5), occ = vAMat.y, edge = vAMat.z;
   vec3 n = normalize(vObjN), up = normalize(vWN);
+  #ifdef LK_BAKED
+  { vec3 aw = n*n; aw *= aw; lkW = aw/(aw.x + aw.y + aw.z); }
+  #endif
   float big = lk_fbm(p*3.1), mid = lk_fbm(p*17.0 + 4.0);
   gH = 0.0; gR = .8; gSheen = 0.0; gSkin = 0.0;
   float grime = occ; float wearK = edge;
@@ -155,10 +185,11 @@ TK.patchMat = (m, o = {}) => {
   m.userData.real = true;
   m.onBeforeCompile = s => {
     s.uniforms.uWet = TK.LOOK.wet; s.uniforms.uTime = TK.LOOK.time; s.uniforms.uDetail = TK.LOOK.detail;
+    const baked = TK.LOOK.baked; if (baked){ if (!TK.LOOK.noise.value) TK.LOOK.noise.value = TK.noiseTex(); s.uniforms.uLkNoise = TK.LOOK.noise; }
     s.vertexShader = "attribute vec3 aMat;\nvarying vec3 vObjP; varying vec3 vObjN; varying vec3 vWN; varying vec3 vAMat;\n" + s.vertexShader
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvObjP = position; vObjN = normal; vAMat = aMat;")
       .replace("#include <defaultnormal_vertex>", "#include <defaultnormal_vertex>\nvWN = normalize((modelMatrix*vec4(objectNormal, 0.0)).xyz);");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + TK.GLSL_SURF)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (baked ? "#define LK_BAKED\n" : "") + TK.GLSL_SURF)
       .replace("#include <color_fragment>", "#include <color_fragment>\n{ vec3 cc = diffuseColor.rgb; lk_surface(cc); diffuseColor.rgb = cc; }")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(gR*(roughness/.8)" + (o.metal ? "*.9" : "") + ", .04, 1.0);")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = lk_perturb(-vViewPosition, normal, vec2(dFdx(gH), dFdy(gH))*" + (o.bump ?? 1).toFixed(2) + ", faceDirection);")
@@ -175,7 +206,7 @@ TK.patchMat = (m, o = {}) => {
           reflectedLight.indirectDiffuse += gSheen*fr*.35*diffuseColor.rgb*(irradiance + .15);
           reflectedLight.indirectSpecular += gSkin*fr*.04*irradiance; }`);
   };
-  m.customProgramCacheKey = () => "lk1" + (o.metal ? "m" : "") + (o.bump ?? 1);
+  m.customProgramCacheKey = () => "lk1" + (TK.LOOK.baked ? "b" : "") + (o.metal ? "m" : "") + (o.bump ?? 1);
   return m;
 };
 /* patch the kit's shared materials, add the paint (clearcoat) finish and a better glass */
