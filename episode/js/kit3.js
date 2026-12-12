@@ -144,14 +144,17 @@ EP.skyDome = (o = {}) => {
 
 /* ---------- the city round a set, far off: blocks with windows, roof tanks and masts. Day: grey and hazy; night: lit windows ---------- */
 EP.cityRing = (o = {}) => {
-  const g = new THREE.Group(); g.name = "city"; const night = !!o.night, R0 = o.r0 || 26, R1 = o.r1 || 150, base = o.base ?? -16, N = o.n || 150, seed = o.seed || 3;
-  const winTex = TK.canvas(256, 512, (x, w, h) => { x.fillStyle = night ? "#121119" : "#7d848c"; x.fillRect(0, 0, w, h);
+  const g = new THREE.Group(); g.name = "city"; const night = !!o.night, lit = night && o.lit, R0 = o.r0 || 26, R1 = o.r1 || 150, base = o.base ?? -16, N = o.n || 150, seed = o.seed || 3;
+  // o.lit (night only): a city that is awake: more windows on, warmer, the walls catching the street light; o.haze adds the glow it throws up
+  const winTex = TK.canvas(256, 512, (x, w, h) => { x.fillStyle = lit ? "#262433" : night ? "#121119" : "#7d848c"; x.fillRect(0, 0, w, h);
+    if (lit){ const gr = x.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, "rgba(255,170,90,.22)"); gr.addColorStop(.5, "rgba(120,90,140,.08)"); gr.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, h); }
     for (let r = 0; r < 32; r++) for (let c = 0; c < 8; c++){ const k = TK.hash(r, c, seed);
-      x.fillStyle = night ? (k > .7 ? (k > .93 ? "#ffe0a0" : "#e8a85a") : k > .62 ? "#5a6a8a" : "#1b1a22") : (k > .85 ? "#a9b2bb" : k > .5 ? "#3f464e" : "#4c535b");
+      x.fillStyle = lit ? (k > .9 ? "#fff1cf" : k > .72 ? "#ffd28e" : k > .55 ? "#eaa75c" : k > .44 ? "#a9c0ea" : k > .36 ? "#4b4a66" : "#1d1c28")
+        : night ? (k > .7 ? (k > .93 ? "#ffe0a0" : "#e8a85a") : k > .62 ? "#5a6a8a" : "#1b1a22") : (k > .85 ? "#a9b2bb" : k > .5 ? "#3f464e" : "#4c535b");
       x.fillRect(6 + c*31, 6 + r*15.8, 22, 9); }
     if (!night){ x.fillStyle = "rgba(40,44,50,.25)"; for (let r = 0; r < 32; r += 4) x.fillRect(0, r*15.8 + 2, w, 2); } });
   winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping;
-  const mat = night ? new THREE.MeshBasicMaterial({ map: winTex, color: new THREE.Color(1.15, 1.1, 1.05) }) : new THREE.MeshStandardMaterial({ map: winTex, roughness: .85, metalness: 0 });
+  const mat = night ? new THREE.MeshBasicMaterial({ map: winTex, color: lit ? new THREE.Color(1.5, 1.42, 1.35) : new THREE.Color(1.15, 1.1, 1.05) }) : new THREE.MeshStandardMaterial({ map: winTex, roughness: .85, metalness: 0 });
   if (night) mat.toneMapped = false;
   const roofMat = new THREE.MeshStandardMaterial({ color: TK.lin(night ? "#16151c" : "#6c7076"), roughness: .9 });
   const geoms = [], roofs = [];
@@ -167,6 +170,112 @@ EP.cityRing = (o = {}) => {
     else if (kind > .4){ const box = new THREE.Mesh(new THREE.BoxGeometry(w*.35, 2.2, d*.35), roofMat); box.position.set(x0 - w*.15, y0 + 1.1, z0 + d*.1); g.add(box); }
     else { const mast = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 7, 5), roofMat); mast.position.set(x0, y0 + 3.5, z0); g.add(mast);
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(.28, 8, 6), TK.glowMat("#ff3b2e", 3)); lamp.position.set(x0, y0 + 7.1, z0); lamp.userData.blink = TK.hash(i, 9, seed)*6; g.add(lamp); } }
+  // the glow the city throws up into the haze: a ring of light standing round it, warm at the street, violet higher up
+  if (o.haze){ const ht = TK.canvas(8, 256, (x, w, h) => { const gr = x.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, "rgba(255,190,120,1)"); gr.addColorStop(.18, "rgba(255,150,90,.55)");
+      gr.addColorStop(.45, "rgba(170,110,190,.22)"); gr.addColorStop(1, "rgba(80,60,120,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+    [[R0*.9, 70, o.haze], [R1*.75, 110, o.haze*.8]].forEach(([r, hh, k]) => { const hm = new THREE.MeshBasicMaterial({ map: ht, transparent: true, opacity: k, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+      hm.toneMapped = false; const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 64, 1, true), hm); cyl.position.y = base + hh/2 - 2; cyl.renderOrder = 2; g.add(cyl); });
+    // street lights between the blocks: small warm points scattered low
+    const sp = [], N2 = 900; for (let i = 0; i < N2; i++){ const a = TK.hash(i, 31, seed)*Math.PI*2, rr = R0*.8 + TK.hash(i, 32, seed)*(R1 - R0*.8); sp.push(Math.cos(a)*rr, base + .5 + TK.hash(i, 33, seed)*3, Math.sin(a)*rr); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+    const pm = new THREE.PointsMaterial({ map: FX.glowTex(), color: new THREE.Color(1.6, 1.05, .6), size: 2.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); pm.toneMapped = false; g.add(new THREE.Points(sg, pm)); }
   const blinkers = g.children.filter(m => m.userData.blink !== undefined);
   return { group: g, update(t){ blinkers.forEach(m => { m.visible = ((t + m.userData.blink) % 1.6) < .7; }); } };
 };
+
+/* ============================================================
+   THE SYSTEM SCREEN (Sam's notes, 12-12): the book talks to Kagari through a solid digital screen, not handwriting.
+   A dark glass slab with a metal bezel and an amber edge light, set in the air in front of him (EP.sysPanel, a 3D object
+   that lights his face and is shot over his shoulder or from his eyes), and the same screen small at the top of his vision
+   for the timer and his HP (EP.sysDraw into EP.hud). Type: Oxanium for the words and numbers, Share Tech Mono for the small
+   readouts. Colours stay the show's: book amber on near-black, warm white text, red only for damage.
+============================================================ */
+EP.SYS = { FONT: "'Oxanium', 'Chakra Petch', 'Rajdhani', 'Segoe UI', system-ui, sans-serif", MONO: "'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace", ready: 0 };
+if (typeof document !== "undefined" && document.fonts && document.fonts.load){
+  Promise.all(["800 64px Oxanium", "700 64px Oxanium", "600 32px Oxanium", "400 24px 'Share Tech Mono'"].map(f => document.fonts.load(f).catch(() => 0))).then(() => { EP.SYS.ready = 1; }); }
+/* sysDraw(x, W, H, s): paint one screen into a 2D canvas box W x H.
+   s: { head, tag, lines: [{ s, size (px), y (px from top), k (0..1 typed), col "w"|"a"|"r"|"d", w }], bars: [{ y, label, v, v0, col, txt }],
+        foot, open (0..1), a (0..1), glitch (0..1), hit (0..1), t, solid (true: opaque glass) } */
+EP.sysDraw = (x, W, H, s = {}) => {
+  const A = "243,182,101", HOT = "255,226,168", WH = "255,244,228", RED = "255,84,64", F = EP.SYS.FONT, M = EP.SYS.MONO, t = s.t || 0;
+  const open = s.open ?? 1, a = s.a ?? 1; if (open <= 0 || a <= 0) return;
+  const e = 1 - Math.pow(1 - Math.min(1, open), 3), hh = Math.max(4, H*e), y0 = (H - hh)/2, cut = Math.min(W, H)*.06;
+  x.save(); x.globalAlpha = a;
+  const shape = (ins = 0) => { x.beginPath(); x.moveTo(ins + cut, y0 + ins); x.lineTo(W - ins, y0 + ins); x.lineTo(W - ins, y0 + hh - ins - cut); x.lineTo(W - ins - cut, y0 + hh - ins); x.lineTo(ins, y0 + hh - ins); x.lineTo(ins, y0 + ins + cut); x.closePath(); };
+  // the glass: near-black with a cold-to-warm sheen, a fine grid, scanlines
+  shape(); const bg = x.createLinearGradient(0, y0, W, y0 + hh); bg.addColorStop(0, `rgba(12,15,24,${s.solid === false ? .72 : .94})`); bg.addColorStop(.55, `rgba(8,10,17,${s.solid === false ? .74 : .95})`); bg.addColorStop(1, `rgba(20,14,10,${s.solid === false ? .76 : .95})`);
+  x.fillStyle = bg; x.fill(); x.save(); shape(); x.clip();
+  x.strokeStyle = `rgba(${A},.055)`; x.lineWidth = 1; const gs = Math.max(14, Math.round(W/36)); x.beginPath(); for (let gx = gs; gx < W; gx += gs){ x.moveTo(gx, y0); x.lineTo(gx, y0 + hh); } for (let gy = y0 + gs; gy < y0 + hh; gy += gs){ x.moveTo(0, gy); x.lineTo(W, gy); } x.stroke();
+  x.fillStyle = "rgba(0,0,0,.18)"; for (let sy = Math.floor(y0); sy < y0 + hh; sy += 3) x.fillRect(0, sy, W, 1);
+  // a slow sweep of light down the glass
+  const sw = y0 + ((t*.35) % 1.4 - .2)*hh, sg = x.createLinearGradient(0, sw - 60, 0, sw + 60); sg.addColorStop(0, `rgba(${A},0)`); sg.addColorStop(.5, `rgba(${A},.06)`); sg.addColorStop(1, `rgba(${A},0)`); x.fillStyle = sg; x.fillRect(0, sw - 60, W, 120);
+  if (s.hit > 0){ x.fillStyle = `rgba(${RED},${.28*s.hit})`; x.fillRect(0, y0, W, hh); }
+  if (e > .55){ const ca = Math.min(1, (e - .55)/.35);
+    // header strip
+    const HH = Math.max(26, H*.13), hy = y0; x.fillStyle = `rgba(${A},${.13*ca})`; x.fillRect(0, hy, W, HH);
+    x.fillStyle = `rgba(${A},${.9*ca})`; x.fillRect(0, hy + HH - 2, W*.62, 2); x.fillStyle = `rgba(${A},${.35*ca})`; x.fillRect(W*.62 + 6, hy + HH - 2, W*.38 - 6, 2);
+    const hs = HH*.5; x.font = `700 ${hs}px ${F}`; x.textBaseline = "middle"; x.textAlign = "left"; if ("letterSpacing" in x) x.letterSpacing = `${hs*.28}px`;
+    // the mark: a small diamond with a dot of light
+    const mx = cut + HH*.35, my = hy + HH/2; x.save(); x.translate(mx, my); x.rotate(Math.PI/4); x.strokeStyle = `rgba(${HOT},${ca})`; x.lineWidth = 2; x.strokeRect(-hs*.28, -hs*.28, hs*.56, hs*.56); x.fillStyle = `rgba(${HOT},${ca*(.6 + .4*Math.sin(t*4))})`; x.fillRect(-hs*.1, -hs*.1, hs*.2, hs*.2); x.restore();
+    x.fillStyle = `rgba(${HOT},${ca})`; x.shadowColor = `rgba(${A},.8)`; x.shadowBlur = hs*.5; x.fillText(s.head || "NOTICE", mx + hs*.75, my + 1); x.shadowBlur = 0;
+    if (s.tag){ x.font = `400 ${hs*.62}px ${M}`; if ("letterSpacing" in x) x.letterSpacing = `${hs*.08}px`; x.textAlign = "right"; x.fillStyle = `rgba(${A},${.7*ca})`; x.fillText(s.tag, W - HH*.4, my + 1); }
+    if ("letterSpacing" in x) x.letterSpacing = "0px";
+    // the lines, typed in with a block cursor
+    for (const L of s.lines || []){ const k = Math.min(1, L.k ?? 1); if (k <= 0) continue; const n = Math.ceil(L.s.length*k), str = L.s.slice(0, n), size = L.size || H*.12;
+      x.font = `${L.w || 700} ${size}px ${L.mono ? M : F}`; if ("letterSpacing" in x) x.letterSpacing = `${(L.sp ?? .04)*size}px`; x.textAlign = L.al || "center"; x.textBaseline = "alphabetic";
+      const col = L.col === "a" ? HOT : L.col === "r" ? RED : L.col === "d" ? A : WH, ly = y0 + (L.y/H)*hh, lx = L.al === "left" ? (L.x ?? W*.08) : W/2;
+      x.shadowColor = L.col === "r" ? `rgba(${RED},.8)` : `rgba(${A},.85)`; x.shadowBlur = size*.35; x.fillStyle = `rgba(${col},${ca})`; x.fillText(str, lx, ly);
+      x.shadowBlur = 0; if (k < 1 && (t*6 % 1) < .7){ const full = x.measureText(L.s).width, cw = x.measureText(str).width, cx0 = (L.al === "left" ? lx : lx - full/2) + cw + size*.08;
+        x.fillStyle = `rgba(${HOT},${ca})`; x.fillRect(cx0, ly - size*.78, size*.42, size*.86); }
+      if (L.under && k >= 1){ const full = x.measureText(L.s).width, u = Math.min(1, L.under), ux = L.al === "left" ? lx : lx - full/2; x.fillStyle = `rgba(${A},${ca})`; x.fillRect(ux, ly + size*.18, full*u, Math.max(2, size*.05)); } }
+    if ("letterSpacing" in x) x.letterSpacing = "0px";
+    // bars: HP, sync, experience; segmented, with the lost part flashing
+    for (const B of s.bars || []){ const bx = W*.08, bw = W*.84, by = y0 + (B.y/H)*hh, bh = Math.max(8, H*.045), segs = 24, gap = 3, sgw = (bw - gap*(segs - 1))/segs;
+      const col = B.col === "r" ? RED : A; x.font = `600 ${bh*1.15}px ${F}`; x.textAlign = "left"; x.textBaseline = "bottom"; x.fillStyle = `rgba(${HOT},${ca})`; if ("letterSpacing" in x) x.letterSpacing = `${bh*.2}px`; x.fillText(B.label || "", bx, by - 6);
+      if (B.txt){ x.textAlign = "right"; x.font = `400 ${bh*1.15}px ${M}`; x.fillText(B.txt, bx + bw, by - 6); } if ("letterSpacing" in x) x.letterSpacing = "0px";
+      for (let i = 0; i < segs; i++){ const f = (i + 1)/segs, on = f <= B.v + 1e-6, lost = !on && B.v0 !== undefined && f <= B.v0 + 1e-6;
+        x.fillStyle = on ? `rgba(${col},${.92*ca})` : lost ? `rgba(${RED},${ca*(.35 + .5*Math.abs(Math.sin(t*14)))})` : `rgba(${A},${.12*ca})`; x.fillRect(bx + i*(sgw + gap), by, sgw, bh); } }
+    // the footer readout
+    if (s.foot){ const fs = Math.max(11, H*.04); x.font = `400 ${fs}px ${M}`; x.textAlign = "left"; x.textBaseline = "bottom"; x.fillStyle = `rgba(${A},${.6*ca})`; x.fillText(s.foot, cut + fs, y0 + hh - fs*.7);
+      x.textAlign = "right"; x.fillText(("0" + Math.floor(t*7.3 % 100)).slice(-2) + "  " + ("000" + Math.floor(t*61 % 1000)).slice(-3), W - cut - fs, y0 + hh - fs*.7); } }
+  x.restore();
+  // the frame: a bright amber edge, an inner hairline, corner ticks
+  x.lineJoin = "miter"; shape(1.5); x.strokeStyle = `rgba(${A},.95)`; x.lineWidth = 3; x.shadowColor = `rgba(${A},.9)`; x.shadowBlur = 14; x.stroke(); x.shadowBlur = 0;
+  shape(9); x.strokeStyle = `rgba(${A},.22)`; x.lineWidth = 1; x.stroke();
+  x.strokeStyle = `rgba(${HOT},1)`; x.lineWidth = 4; const c2 = cut*.9; x.beginPath(); x.moveTo(W - c2, y0 + 2); x.lineTo(W - 2, y0 + 2); x.lineTo(W - 2, y0 + c2); x.moveTo(2, y0 + hh - c2); x.lineTo(2, y0 + hh - 2); x.lineTo(c2, y0 + hh - 2); x.stroke();
+  // opening: the bright line the screen unfolds from
+  if (open < 1){ const lg = x.createLinearGradient(0, 0, W, 0); lg.addColorStop(0, `rgba(${HOT},0)`); lg.addColorStop(.5, `rgba(255,250,235,${1 - e*.7})`); lg.addColorStop(1, `rgba(${HOT},0)`); x.fillStyle = lg; x.fillRect(0, y0 - 2, W, 4); x.fillRect(0, y0 + hh - 2, W, 4); }
+  x.restore();
+  // glitch: slices of the screen pushed sideways, a red and a cyan ghost
+  if (s.glitch > 0){ const g = s.glitch, n = 7, T = (x.getTransform && x.getTransform()) || { e: 0, f: 0 }, ox = T.e|0, oy = T.f|0;
+    for (let i = 0; i < n; i++){ const r = Math.sin(i*91.7 + Math.floor(t*30)*13.1)*.5 + .5, sy = y0 + r*hh, sh = 4 + r*hh*.12, dx = (Math.sin(i*7.3 + t*80) )*W*.06*g;
+      try { const im = x.getImageData(ox, oy + Math.max(0, sy|0), W|0, Math.max(1, sh|0)); x.putImageData(im, ox + (dx|0), oy + Math.max(0, sy|0)); } catch (err) {} } }
+};
+/* EP.sysPanel(o): the screen as a thing in the air: glass slab, bezel, edge light, a canvas face, a halo and a light for his face.
+   api.set({ ...sysDraw spec }, key) repaints when key changes; api.group is placed by the part (a child of the car, so it rides with it). */
+EP.sysPanel = (o = {}) => {
+  const w = o.w || .36, h = o.h || .2475, CW = 1024, CH = Math.round(1024*h/w), g = new THREE.Group(); g.name = "system screen";
+  const cv = document.createElement("canvas"); cv.width = CW; cv.height = CH; const x = cv.getContext("2d");
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: new THREE.Color(1.6, 1.6, 1.6) }));
+  face.material.toneMapped = false; face.position.z = .0045; face.renderOrder = 5; g.add(face);
+  const glassM = new THREE.MeshStandardMaterial({ color: TK.lin("#0a0d15"), roughness: .18, metalness: .55, transparent: true, opacity: .9 });
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w*1.02, h*1.02, .008), glassM); g.add(slab);
+  const bez = new THREE.MeshStandardMaterial({ color: TK.lin("#2b2f37"), roughness: .35, metalness: .85 }), edge = new THREE.MeshBasicMaterial({ color: TK.lin("#f3b665").multiplyScalar(2.4), transparent: true }); edge.toneMapped = false;
+  const rail = (bw, bh, px, py, m, z = 0) => { const r = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, .014), m); r.position.set(px, py, z); g.add(r); return r; };
+  const t = .009; [rail(w*1.06, t, 0, h*.52, bez), rail(w*1.06, t, 0, -h*.52, bez), rail(t, h*1.06, w*.52, 0, bez), rail(t, h*1.06, -w*.52, 0, bez)];
+  const edges = [rail(w*.7, .0022, -w*.12, h*.52, edge, .008), rail(w*.3, .0022, w*.3, -h*.52, edge, .008), rail(.0022, h*.5, w*.525, h*.1, edge, .008)];
+  // small corner blocks and two side fins, so it reads as a made thing in the air
+  [[-1, 1], [1, -1]].forEach(([sx, sy]) => { const c = new THREE.Mesh(new THREE.BoxGeometry(.03, .03, .018), bez); c.position.set(sx*w*.52, sy*h*.52, .002); g.add(c); });
+  [-1, 1].forEach(sx => { const f = new THREE.Mesh(new THREE.BoxGeometry(.006, h*.4, .03), bez); f.position.set(sx*w*.545, 0, -.006); g.add(f); });
+  const halo = FX.sprite(FX.glowTex(), "#f3b665", Math.max(w, h)*2.2, true); halo.position.z = -.03; halo.material.opacity = 0; halo.material.depthWrite = false; halo.userData.halo = true; g.add(halo);
+  const lamp = new THREE.PointLight(TK.lin("#ffc887"), 0, 1.6, 2); lamp.position.z = .12; g.add(lamp);
+  let key = "";
+  const api = { group: g, w, h, face,
+    set(spec, k){ const open = spec ? spec.open ?? 1 : 0, a = spec ? spec.a ?? 1 : 0; g.visible = !!spec && open > 0 && a > 0; if (!g.visible){ lamp.intensity = 0; return; }
+      const e = 1 - Math.pow(1 - Math.min(1, open), 3); g.scale.set(1, Math.max(.02, e), 1);
+      [slab, ...edges].forEach(m => { if (m.material.opacity !== undefined) m.material.transparent = true; }); glassM.opacity = .9*a; face.material.opacity = a; edge.opacity = a;
+      halo.material.opacity = .32*a*e; lamp.intensity = 1.1*a*e*(1 + (spec.hit || 0));
+      const kk = (k || "") + "|" + EP.SYS.ready; if (kk !== key){ key = kk; x.clearRect(0, 0, CW, CH); EP.sysDraw(x, CW, CH, { ...spec, open: 1, a: 1 }); tex.needsUpdate = true; } },
+    dispose(){ tex.dispose(); } };
+  g.visible = false; return api; };

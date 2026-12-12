@@ -17,8 +17,8 @@ Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the 
 | `js/sets4.js` | `EP.trackNight` (the crossing at 11:58 pm in the rain: track, wires, four cars going violet, the open door, the tear in the air, the city), `EP.riftCarriage` (the carriage that goes on forever, upside down: seats on the ceiling, broken windows onto violet nothing, rain falling up, three gangway doors) |
 | `js/part4.js` | Part 4, "The last train", 55 s, 13 shots (the script's beats P4_S01 to S07 plus S02b, S03b, S05b, S06b, S06c, S07b) |
 | `js/part5.js` | Part 5, "Bait", 55 s, shots P5_S01 to P5_S07 as in the shot pack (uses `EP.riftCarriage` from sets4.js) |
-| `js/part6.js` | Part 6, "Chosen", 50 s, shots P6_S01 to P6_S07; Haru's handwriting drawn into the picture with `EP.hud` (kit3.js) |
-| `js/part7.js` | Part 7, "My turn", 60 s, shots P7_S01 to P7_S10: the strike, the memory, the rebuild into REDLINE, "My turn." (G03_v2), the ram, the boss's eyes, the sky, the end card |
+| `js/part6.js` | Part 6, "Chosen", 50 s, shots P6_S01 to P6_S10 (v2 12-12): the system screen in the air beside his head (`EP.sysPanel`, kit3.js), then the Collector strikes the car four times while the clock skips from 2:59 to 0:11 |
+| `js/part7.js` | Part 7, "My turn", 60 s, shots P7_S01 to P7_S10 (v2 12-12 adds P7_S04b orbit and P7_S04c hero shot): the strike, the memory, the rebuild into REDLINE, "My turn." (G03_v2), the ram, the boss's eyes, the sky, the end card |
 | `data/shots.json`, `data/SHOTS.md` | Sam's shot pack (from the Hinterland- repo, `afterlight/01-EP1-Keyframes-P1-P4/.../`), copied as is. Keyframe images stay out of this repo |
 | `data/shots.js` | `window.SHOTS`, made from shots.json by `tools/shots2js.py` (keyframe paths dropped) |
 
@@ -70,7 +70,13 @@ The bible wins on text and names (DECISIONS).
 - P5_S07 is shot at 65 mm, not the pack's 75 mm, so the book and the hand both fit the 9:16 frame.
 - The narrator's line (N06) is a caption; its file slot is `vo/N06_v2.mp3`, not recorded yet.
 
-## Part 6 against the script (Claude, 12-12)
+## The system screen and the fight (v2, Claude, 12-12, from Sam's notes)
+- Sam asked for the pop-ups to be a real screen in front of Kagari, seen from beside him or his eyes, with a new font, not a hologram of handwriting. `EP.sysPanel` (kit3.js) is a glass slab with a dark bezel, amber edge bars, corner blocks and side fins, hanging in the car beside his head; `EP.sysDraw` paints its face in Oxanium (headings, numbers) and Share Tech Mono (readouts). The same painter draws the small screen at the top of his vision (EP.hud) for the clock and HP, so both are in the MP4. Our own design, not a copy of any show's screen.
+- Part 6: NOTICE ("AFTERLIGHT has chosen you. Welcome, Player.") at 16.75 s, seen from the passenger seat beside him; QUEST ("Survive.", TIME LIMIT 3:00, HP bar) at 22.2 s seen from his eyes. From 29 s the Collector attacks: four strikes on the bonnet, the roof over him, the roof on the passenger side and the windscreen (35.2, 39.0, 40.5, 43.6 s). The car jolts, glass flies, his head snaps and his arm comes up; HP 100, 71, 48, 23, 9. Between hits the clock skips (2:59, 2:21, 1:38, 0:52, 0:11) with a ">> TIME SKIP >>" streak, so time passes but we see him survive. The Collector ends reared up, as Part 7 begins.
+- Part 7: "QUEST COMPLETE." / REWARD / REDLINE is the screen in the air again (13.05-18 s), HP refills to 100. The rebuild is now lines of light tracing the car (about 7,000 edges drawn in), runners of light, the glass and panels spiralling back, a flash on lock, then an orbit (P7_S04b) and a low hero shot with the headlights flaring (P7_S04c). STATUS / REBUILDING screen during it. LEVEL UP 1 → 2 with an EXP bar, "Kill the boss." with a hesitant "???", end card EPISODE 2 in the readout face over "The Boss".
+- The city under the boss's eyes was too black: the sky is brighter, the city ring has lit walls, more windows, haze and about 900 warm street lights (`cityRing` options lit and haze; Part 4 keeps the old look).
+
+## Part 6 against the script (Claude, 12-12, v1; v2 above changes the pop-ups and 29-50 s)
 - Picks up where Part 5 ends. His hand can't reach the glovebox from the driver's seat, so the book comes to him: it lifts off the dropped lid and drifts to his fingertip in total silence (0-2.4 s). That is a staging choice of mine; say if the book should stay put.
 - 6-15 s: the book goes to amber light and runs into his fingertip as drops of light; three amber vein lines climb his arm to his eyes; his eyes open amber behind the red glasses at 13.9 s.
 - The pop-ups are drawn into the picture in Haru's hand (EP.hud), so they are in the MP4: "AFTERLIGHT has chosen you." (15.8 s), "QUEST: Survive." over "3:00" in a quest frame (23 s), "Kagari?" for a quarter of a second (28.38 s), then the timer from 2:59 counting down once a second with a pen tap. The captions track carries the same words.

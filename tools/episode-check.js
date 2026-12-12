@@ -88,6 +88,8 @@ for (const s of srcs){ let file;
       const c = cam.position, inside = P1 && s.id < "P1_S07" ? inRoom(c) : null;
       rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...(P1 ? subjects[s.id](t) : Object.fromEntries(Object.entries(part.probe(s.id)).map(([k, v]) => [k, typeof v === "object" && v && v.isVector3 ? Object.assign(ndc(v), { occ: occl(v) }) : v]))), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
     out.shots[s.id] = rows; }
+  // AT=t1,t2,...: pose those times and print part.probe("AT") (for tuning contact points)
+  if (process.env.AT) { out.at = {}; for (const t of process.env.AT.split(",").map(Number)){ P.seek(t); await frame(1/60); await frame(1/60); out.at[t] = part.probe("AT"); } }
   // play straight through once at 30 fps to catch anything that only breaks while easing
   P.seek(0); P.play(true); for (let i = 0; i < Math.ceil(part.dur*30) + 20; i++) await frame(1/30);
   out.sounds = { listed: (part.sounds || []).length, started: started.length, first: started.slice(0, 40).map(x => x.src + "@" + x.off) };

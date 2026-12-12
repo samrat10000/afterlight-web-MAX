@@ -469,4 +469,64 @@ G.p7score = async c => { const sr = c.sampleRate, D = 60, B = bus(sr, D);
   cutA(4.3, 8.4); cutA(42.78, 43.0); cutA(48, 54.2);
   bassHarm(B, .6, 4); return out(c, B, .72, .16); };
 
+
+/* ============================ the system screen and the fight (Sam's notes, 12-12) ============================ */
+/* the screen opening: a soft low thump, a bright glide up with a glassy shimmer, a clean click as it locks */
+G.uiopen = c => { const sr = c.sampleRate, B = bus(sr, 1.6), r = rng(1801), bp = biq("bp", 5200, 2.5, sr); let ph = 0, ph2 = 0;
+  for (let j = 0; j < Math.round(.5*sr); j++){ const u = j/sr; ph += TAU*(48 + 30*exp(-u/.05))/sr; pan(B, j, sin(ph)*exp(-u/.12)*.9, 0); }
+  for (let j = 0; j < Math.round(.62*sr); j++){ const u = j/sr, f = 380*pow(2, 2.3*sm(0, .42, u)), e = sm(0, .03, u)*(1 - sm(.36, .62, u)); ph2 += TAU*f/sr;
+    pan(B, j, (sin(ph2 + 1.6*sin(ph2*2.01))*.32 + sin(ph2*3)*.06)*e, -.3 + .6*u/.62); }
+  const cl = Math.round(.44*sr); for (let j = 0; j < Math.round(.05*sr); j++){ const u = j/sr; pan(B, cl + j, (run(bp, r())*2 + sin(TAU*2400*u)*.4)*exp(-u/.006), .1); }
+  mixIn(B, hall(B, { room: .6, damp: .5 }), .35); return out(c, B, .7, .2); };
+/* text typing onto it: quick, light clicks with a little pitch on each, about fourteen a second */
+G.uitype = c => { const sr = c.sampleRate, D = 1.4, B = bus(sr, D), r = rng(1811), bp = biq("bp", 3600, 4, sr), bp2 = biq("bp", 6800, 5, sr);
+  for (let k = 0; k < 16; k++){ const t0 = k*.072 + r()*.01 + .01, b0 = Math.round(t0*sr), f = 1800 + 600*((k*7) % 5); if (b0 >= B.n) break;
+    for (let j = 0; j < Math.round(.03*sr); j++){ const u = j/sr, x = r()*exp(-u/.002); pan(B, b0 + j, (run(bp, x)*1.6 + run(bp2, x) + sin(TAU*f*u)*exp(-u/.008)*.25)*.8, .25*sin(k)); } }
+  mixIn(B, hall(B, { room: .45, damp: .5 }), .25); return out(c, B, .5, .15); };
+/* a time skip: the timer racing, ticks running faster and faster under a rising rush, then a clean lock */
+G.skip = c => { const sr = c.sampleRate, D = 1.3, B = bus(sr, D), r = rng(1821), bp = biq("bp", 2700, 6, sr), hp = biq("hp", 1800, .7, sr), hp2 = biq("hp", 1900, .7, sr); let ph = 0;
+  let t0 = .02; for (let k = 0; t0 < .82; k++){ const b0 = Math.round(t0*sr); for (let j = 0; j < Math.round(.02*sr); j++){ const u = j/sr; pan(B, b0 + j, run(bp, r()*exp(-u/.0015))*2.2, .3*sin(k*1.3)); } t0 += .09*exp(-t0*3.2) + .012; }
+  for (let j = 0; j < Math.round(.9*sr); j++){ const u = j/sr, e = sm(0, .7, u)*(1 - sm(.8, .9, u)); B.L[j] += run(hp, r())*e*.35; B.R[j] += run(hp2, r())*e*.35; }
+  const lk = Math.round(.86*sr); for (let j = 0; j < Math.round(.35*sr); j++){ const u = j/sr; ph += TAU*1320/sr; pan(B, lk + j, (sin(ph)*.35 + sin(ph*1.5)*.15)*exp(-u/.07), 0); }
+  mixIn(B, hall(B, { room: .55, damp: .45 }), .3); return out(c, B, .62, .2); };
+/* damage on the screen: two falling tones through a crushed square, a low hit under them */
+G.hpdown = c => { const sr = c.sampleRate, B = bus(sr, 1.1); let ph = 0, pl = 0;
+  for (const [t0, f0, f1] of [[0, 880, 740], [.13, 660, 440]]){ const b0 = Math.round(t0*sr); for (let j = 0; j < Math.round(.2*sr); j++){ const u = j/sr, f = f0 + (f1 - f0)*u/.2; ph += f/sr;
+    pan(B, b0 + j, tanh(((ph % 1) < .5 ? 1 : -1)*1.2)*.22*sm(0, .005, u)*(1 - sm(.15, .2, u)), 0); } }
+  for (let j = 0; j < Math.round(.5*sr); j++){ const u = j/sr; pl += TAU*(55 + 40*exp(-u/.03))/sr; pan(B, j, sin(pl)*exp(-u/.16)*.7, 0); }
+  mixIn(B, hall(B, { room: .5, damp: .5 }), .25); return out(c, B, .6, .18); };
+/* a glitch in the screen: a burst of crushed noise that stutters */
+G.glitch = c => { const sr = c.sampleRate, B = bus(sr, .6), r = rng(1831); let hold = 0, v = 0;
+  for (let j = 0; j < Math.round(.42*sr); j++){ const u = j/sr, gate = (Math.floor(u*38) % 3) ? 1 : .15; if (--hold <= 0){ hold = 30 + Math.floor(r()*.5*90 + 45); v = r(); }
+    pan(B, j, (Math.round(v*6)/6)*gate*.5*(1 - sm(.3, .42, u)) + sin(TAU*(900 + 700*Math.floor(u*20 % 3))*u)*.08*gate, .4*sin(u*60)); }
+  return out(c, B, .5, .15); };
+/* the Collector's head coming down on the car: a deep body hit, metal folding, glass bursting, grit raining after */
+G.impact = c => { const sr = c.sampleRate, D = 2.6, HIT = .04, B = bus(sr, D), r = rng(1841), bl = brown(rng(1842)), a0 = Math.round(HIT*sr);
+  { let ph = 0; for (let j = 0; j < Math.round(1.2*sr); j++){ const u = j/sr; ph += TAU*(30 + 80*exp(-u/.05))/sr; pan(B, a0 + j, sin(ph)*exp(-u/.3)*1.4 + bl()*exp(-u/.18)*4, 0); } }
+  { const mm = [[160, 10], [262, 9], [397, 13], [611, 15], [903, 18]].map(([f, q]) => [biq("bp", f, q, sr), biq("bp", f*1.03, q, sr)]);
+    for (let j = 0; j < Math.round(1.1*sr); j++){ const u = j/sr, e = exp(-u/.16) + .2*exp(-u/.6), x = r()*(1 + 2*(r() > .96)); let L = 0, R = 0; mm.forEach(([a, b]) => { L += run(a, x); R += run(b, x); });
+      B.L[a0 + j] += L*.55*e; B.R[a0 + j] += R*.55*e; } }
+  for (let k = 0; k < 140; k++){ const t0 = HIT + .01 + pow(r()*.5 + .5, 2.4)*1.5, b0 = Math.round(t0*sr), f = 2800 + (r()*.5 + .5)*7500, p = r()*.9, g = .04 + .16*(r()*.5 + .5)*exp(-(t0 - HIT)/.5);
+    for (let j = 0; j < Math.round(.07*sr) && b0 + j < B.n; j++){ const u = j/sr; pan(B, b0 + j, (sin(TAU*f*u)*.6 + sin(TAU*f*1.58*u)*.4 + r()*.4)*exp(-u/.01)*g, p); } }
+  mixIn(B, hall(B, { room: .9, damp: .32, pre: .02, lo: 60 }), 1); bassHarm(B, 1.1, 5); return out(c, B, .95, .3); };
+/* the fight's pulse under Part 6 (29-50): low drums on a 6/8 lope, a pedal in the strings, a riser into each strike, held still
+   for each skip. 21 s, starting at Part 6's 29.0 */
+G.p6fight = async c => { const sr = c.sampleRate, D = 21.2, B = bus(sr, D), r = rng(1851), bl = brown(rng(1852));
+  const hits = [6.2, 10.0, 11.5, 14.6].map(h => h), skips = [5.0, 9.4, 13.6, 17.6];
+  const drum = (t0, f, v, p = 0) => { const b0 = Math.round(t0*sr); let ph = 0; for (let j = 0; j < Math.round(.7*sr) && b0 + j < B.n; j++){ const u = j/sr; ph += TAU*(f + f*1.4*exp(-u/.03))/sr; pan(B, b0 + j, (sin(ph)*exp(-u/.22) + bl()*exp(-u/.05)*1.2)*v, p); } };
+  const quiet = t => skips.some(s => t > s - .05 && t < s + .55) || hits.some(h => t > h - .25 && t < h + .45);
+  const beat = .43; for (let t = 1.0; t < 20.6; t += beat){ const k = Math.round((t - 1)/beat); if (quiet(t)) continue; drum(t, 52, k % 3 === 0 ? .9 : .45, k % 2 ? -.25 : .25); if (k % 6 === 4) drum(t + beat*.5, 78, .35, .1); }
+  await tick();
+  strings(B, [[.4, 20.6, 38, .55, -.3, 2.4, 1.2], [.4, 20.6, 45, .4, .3, 2.4, 1.2], [6.6, 9.3, 57, .3, 0, .4, .6], [10.4, 13.5, 58, .32, 0, .4, .6], [15.0, 17.5, 60, .36, 0, .4, .6], [18.2, 20.6, 61, .4, 0, .4, 1]], { bright: .8 });
+  await tick();
+  for (const h of hits){ const a = Math.round((h - 1.2)*sr), hp = biq("hp", 900, .7, sr); for (let j = 0; j < Math.round(1.2*sr); j++){ const u = j/sr; pan(B, a + j, run(hp, r())*pow(u/1.2, 3)*.5, 0); } }
+  mixIn(B, hall(B, { room: .85, damp: .35 }), .45); bassHarm(B, .6, 4); return out(c, B, .7, .16); };
+
+/* level up: a quick rising run of glassy bells over a soft swell, a bright chord to finish */
+G.levelup = c => { const sr = c.sampleRate, B = bus(sr, 3.2);
+  [[0, 76], [.09, 79], [.18, 83], [.27, 88]].forEach(([t0, m], i) => bell(B, t0, m, .32, -.4 + i*.27, .5));
+  [88, 91, 95].forEach((m, i) => bell(B, .42, m, .2, -.2 + .2*i, 1.4));
+  strings(B, [[0, .9, 64, .25, 0, .3, 1.2], [0, .9, 71, .2, .2, .3, 1.2]], { bright: 1.2 });
+  mixIn(B, hall(B, { room: .8, damp: .35 }), .55); return out(c, B, .6, .18); };
+
 })();

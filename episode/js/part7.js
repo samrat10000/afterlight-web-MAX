@@ -9,8 +9,11 @@
    the sky, and for one frame an eye. End card: EPISODE 2, The Boss.
    Picks up where Part 6 ends: the crushed car in the carriage, glovebox open, the book gone, Kagari's eyes amber, the Collector
    reared above the wreck with its head down at him.
-   The writing in his vision is drawn into the picture (EP.hud), so it is in the MP4 too; the captions track carries the same
-   words. The one spoken line is Sam's take G03_v2 ("My turn.").
+   The system screens are drawn into the picture (EP.sysPanel in the air in front of him, EP.sysDraw on EP.hud), so they are in
+   the MP4 too; the captions track carries the same words. The one spoken line is Sam's take G03_v2 ("My turn.").
+   v2 (Sam's notes, 12-12): the screens are a solid panel in a new face (Oxanium) instead of handwriting; the rebuild is three
+   shots now (the blast, a low orbit while glass and panels spiral home and lines of amber light trace the body, a hero angle at
+   the bumper for the headlights and the roar); the city under the eye is lit.
 ============================================================ */
 EP.PARTS[7] = (ctx) => {
   const { scene, cam } = ctx, K = EP.K3(ctx), { V, sn, PI, clamp, sm, lerp } = K, cs = Math.cos;
@@ -18,8 +21,10 @@ EP.PARTS[7] = (ctx) => {
   const SH = [
     shot("P7_S01", 0, 8, 28, "WS", "P7 S01  WS 28 mm, up from his seat. 0:03, 0:02, 0:01. The Collector strikes; its head comes down at the cabin."),
     shot("P7_S02", 8, 12, 85, "ECU", "P7 S02  ECU 85 mm, a memory. Rainy daylight: his father's hand on this same wheel."),
-    shot("P7_S03", 12, 18, 65, "CU", "P7 S03  CU 65 mm, over his shoulder. 0:00. \"QUEST COMPLETE.\" \"REWARD: REDLINE\""),
-    shot("P7_S04", 18, 30, 35, "WS", "P7 S04  WS 35 mm, front three-quarter. A blast throws the Collector off; the car rebuilds itself, amber cracks catch, the headlights flip up, the engine roars."),
+    shot("P7_S03", 12, 18, 24, "MS", "P7 S03  MS 24 mm, beside him. 0:00. The screen: \"QUEST COMPLETE.\" \"REWARD: REDLINE\", his HP back to full."),
+    shot("P7_S04", 18, 21.4, 35, "WS", "P7 S04  WS 35 mm, front three-quarter. A blast of amber throws the Collector off the car."),
+    shot("P7_S04b", 21.4, 25.9, 21, "WS", "P7 S04b  WS 21 mm, circling the car close and low. Glass and panels spiral home; lines of amber light trace the body as it rebuilds."),
+    shot("P7_S04c", 25.9, 30, 20, "LOW", "P7 S04c  low hero angle, 20 mm, at the bumper. Amber cracks catch, the pop-up headlights flip up and blaze, the engine roars."),
     shot("P7_S05", 30, 34, 85, "CU", "P7 S05  CU 85 mm, the wheel line. His hands settle on the wheel. \"My turn.\""),
     shot("P7_S06", 34, 44, 24, "WS", "P7 S06  WS 24 mm, low and trailing. He drives the Collector down the carriage, through three doors, and pins it to the end wall."),
     shot("P7_S07", 44, 48, 65, "CU", "P7 S07  CU 65 mm, his profile in the cabin. \"LEVEL 1 → 2\""),
@@ -108,6 +113,22 @@ EP.PARTS[7] = (ctx) => {
     return { s: mkS(vi ? "#b05aff" : "#ffc27a", vi ? .07 + rnd(i + h*50, 30)*.09 : .025), v: V((rnd(i + h*50, 31) - .5)*6, 1 + rnd(i + h*50, 32)*4.5, 2 + rnd(i + h*50, 33)*5), vi }; }) }));
   const dust = [...Array(40)].map((_, i) => ({ s: mkS("#8f86a8", .25 + rnd(i, 40)*.3), x: (rnd(i, 41) - .5)*3, ph: rnd(i, 42) }));
   dust.forEach(d => { d.s.material.blending = THREE.NormalBlending; });
+  // the rebuild traced in light: every hard edge of the whole car (taken from a second, unbroken car), drawn on in a wave
+  // from the wheels up and the nose back while the metal straightens, then left glowing in the cracks
+  const ghost = VEH.hatch(); ghost.setState("normal"); ghost.update(0, 1); ghost.group.updateMatrixWorld(true); const segs = [];
+  ghost.group.traverse(o => { if (!o.isMesh || !o.geometry || o.userData.halo) return; for (let q = o; q && q !== ghost.group; q = q.parent) if (!q.visible || q.name === "ledger") return;
+    if (o.material && o.material.transparent && o.material.opacity < .35) return;
+    const eg = new THREE.EdgesGeometry(o.geometry, 30), pa = eg.attributes.position;
+    for (let i = 0; i < pa.count; i += 2){ const a = V().fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld), b = V().fromBufferAttribute(pa, i + 1).applyMatrix4(o.matrixWorld); if (a.distanceTo(b) > .012) segs.push([a, b]); } eg.dispose(); });
+  const SEGK = s2 => (s2[0].y + s2[1].y)*.5*1.4 - (s2[0].z + s2[1].z)*.5*.5;
+  segs.sort((p2, q2) => SEGK(p2) - SEGK(q2)); const stride = Math.max(1, Math.ceil(segs.length/7000)), useS = segs.filter((_, i) => i % stride === 0), NSEG = useS.length;
+  const lpos = new Float32Array(NSEG*6); useS.forEach(([a, b], i) => { lpos.set([a.x, a.y, a.z, b.x, b.y, b.z], i*6); });
+  const lgeo = new THREE.BufferGeometry(); lgeo.setAttribute("position", new THREE.BufferAttribute(lpos, 3));
+  const lmat = new THREE.LineBasicMaterial({ color: TK.lin("#ffc27a").multiplyScalar(3.2), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }); lmat.toneMapped = false;
+  const lines = new THREE.LineSegments(lgeo, lmat); lines.name = "rebuild lines"; lines.frustumCulled = false; car.group.add(lines);
+  const runners = [...Array(60)].map((_, i) => mkS(i % 3 ? "#ffd9a0" : "#fff4dc", .05 + rnd(i, 50)*.05));
+  // the headlights' flare: a hot core and a long flat streak across the lens
+  const flares = [-1, 1].map(sd => ({ sd, core: mkS("#fff3d6", .9), streak: mkS("#ffd9a8", 1) }));
 
   /* ---------- the memory: another day, the same car, his father's hand on the wheel (far from the carriage) ---------- */
   const memG = new THREE.Group(); memG.name = "memory"; memG.position.set(400, 0, 0); root.add(memG);
@@ -130,9 +151,9 @@ EP.PARTS[7] = (ctx) => {
 
   /* ---------- the city at night under the cloud, with the crack in the sky ---------- */
   const skyG = new THREE.Group(); skyG.name = "the city"; root.add(skyG);
-  const sky = EP.skyDome({ night: true, cover: .96, lo: "#0d0f17", hi: "#191c28", hor: "#1c1f2e", deep: "#05060a", glow: "#2b1d3a" }); root.add(sky.mesh);
+  const sky = EP.skyDome({ night: true, cover: .96, lo: "#2a2536", hi: "#433b58", hor: "#5a4560", deep: "#0a0912", glow: "#9a6a86" }); root.add(sky.mesh);
   sky.U.uEyeDir.value.set(0, .34, -1).normalize();
-  const city = EP.cityRing({ night: true, seed: 23, r0: 70, r1: 240, base: -8, n: 190 }); skyG.add(city.group);
+  const city = EP.cityRing({ night: true, lit: true, haze: .55, seed: 23, r0: 70, r1: 240, base: -8, n: 230 }); skyG.add(city.group);
   const SKYC = V(0, 4, 0);
 
   /* ---------- who is shown when ---------- */
@@ -211,20 +232,34 @@ EP.PARTS[7] = (ctx) => {
       h.position.set(s*(1.25 + .9*k), .25*sn(k*PI), push*.85 - 1.2*k); h.rotation.set(-PI/2*Math.pow(k, 1.4) + .02, s*(.9*k + .15*sn(u*9)*(1 - k)), s*.3*k); }); }); }
 
   /* ---------- the effects ---------- */
+  const YAX = V(0, 1, 0);
   function fxAt(t){ const cp = cam.position, cz = carZ(t), u = t - WAVE;
+    // the lines of light: drawn on with the rebuild, a flash as the body locks whole, then they sink into the cracks
+    { const k = sm(REP0 + .5, REP1 - .1, t), lock = t > REP1 ? Math.exp(-(t - REP1)*3.5) : 0, n = Math.floor(NSEG*k);
+      lines.visible = t > REP0 + .5 && t < GO + 1.5; lgeo.setDrawRange(0, n*2);
+      lmat.opacity = t < REP1 ? .9 : t < RED ? .55 + .9*lock : (.35 + .9*Math.exp(-(t - RED)*2.2))*(1 - sm(GO, GO + 1.2, t));
+      car.group.updateMatrixWorld(true);
+      runners.forEach((r, i) => { if (k <= 0 || k >= 1 || n < 2){ r.material.opacity = 0; return; } const j = Math.max(0, n - 1 - Math.floor(rnd(i, 51)*Math.min(n, NSEG*.04))), sgm = useS[j];
+        r.position.copy(car.group.localToWorld(sgm[1].clone())); r.material.opacity = .9*(.5 + .5*sn(t*30 + i)); }); }
+    // the headlights: a hot core and a long flat streak once they are up
+    { const on = cst === "redline" ? sm(RED + .35, RED + .75, t) : 0;
+      flares.forEach(f => { const lp = car.lampWorld ? car.lampWorld(f.sd) : V(f.sd*.5, .75, cz - 1.9); f.core.position.copy(lp); f.streak.position.copy(lp);
+        const hero = SH[shotAt(t)].id === "P7_S04c" ? 1 : .55; f.core.material.opacity = on*(.75 + .1*sn(t*7 + f.sd))*hero; f.core.scale.setScalar(.7 + .5*on);
+        f.streak.material.opacity = on*.5*hero; f.streak.scale.set(5*on + .01, .09, 1); }); }
     // the blast
     const wk = clamp(u/.9), wOn = u > 0 && u < 1.2;
     ring.visible = wOn; ring2.visible = wOn; if (wOn){ ring.scale.setScalar(.3 + 11*Math.pow(wk, .6)); ringM.opacity = .9*(1 - wk); ring2.scale.setScalar(.3 + 8*Math.pow(wk, .55)); ring2.material.opacity = .5*(1 - wk); ring2.lookAt(cp); }
     core.position.set(0, 1.05, 0); core.material.opacity = u > 0 ? .95*Math.exp(-u*3.2) : .2*sm(WAVE - .5, WAVE, t); core.scale.setScalar(1.2 + 7*clamp(u*2));
     waveL.intensity = u > -.3 ? 26*Math.exp(-Math.max(0, u)*2.6)*sm(-.3, 0, u) : 0;
     const cd = V(); cam.getWorldDirection(cd); camFlash.position.copy(cp).addScaledVector(cd, .5); camFlash.scale.setScalar(3);
-    camFlash.material.opacity = u > -.05 && u < .9 ? .85*Math.exp(-Math.max(0, u)*5)*sm(-.05, 0, u) : (t > RED - .05 && t < RED + .5 ? .3*Math.exp(-(t - RED)*7) : 0);
+    camFlash.material.opacity = u > -.05 && u < .9 ? .85*Math.exp(-Math.max(0, u)*5)*sm(-.05, 0, u) : (t > RED - .05 && t < RED + .5 ? .3*Math.exp(-(t - RED)*7) : t > REP1 && t < REP1 + .5 ? .22*Math.exp(-(t - REP1)*8) : 0);
+    if (t > REP1 && t < REP1 + 1){ waveL.intensity += 7*Math.exp(-(t - REP1)*5); }
     // glass and panels flying home
     glass.forEach((g, i) => { const k = clamp((t - g.t0)/(g.t1 - g.t0)); if (k <= 0 || k >= 1){ g.s.material.opacity = 0; return; }
-      const e = 1 - Math.pow(1 - k, 3), m = g.from.clone().lerp(g.to, .5).add(g.mid); g.s.position.copy(g.from.clone().lerp(m, e).lerp(m.clone().lerp(g.to, e), e)).add(V(0, 0, cz));
+      const e = 1 - Math.pow(1 - k, 3), m = g.from.clone().lerp(g.to, .5).add(g.mid); g.s.position.copy(g.from.clone().lerp(m, e).lerp(m.clone().lerp(g.to, e), e)).applyAxisAngle(YAX, (1 - e)*2.6*(i % 2 ? 1 : -.7)).add(V(0, 0, cz));
       g.s.material.opacity = .85*sn(k*PI)*(i % 4 ? .8 : 1); });
     panels.forEach((p, i) => { const k = clamp((t - p.t0)/1.6); p.m.visible = k > 0 && k < 1 && t < REP1 + .5; if (!p.m.visible) return;
-      const e = sm(0, 1, k), lift = 1.6*sn(k*PI); p.m.position.copy(p.from.clone().lerp(p.to, e)).add(V(0, lift, cz)); p.m.rotation.set(p.spin.x*(1 - e), p.spin.y*(1 - e), p.spin.z*(1 - e)); });
+      const e = sm(0, 1, k), lift = 1.6*sn(k*PI); p.m.position.copy(p.from.clone().lerp(p.to, e)).applyAxisAngle(YAX, (1 - e)*2.2).add(V(0, lift, cz)); p.m.rotation.set(p.spin.x*(1 - e), p.spin.y*(1 - e), p.spin.z*(1 - e)); });
     // the cracks catch: embers lift off the body
     const ign = sm(RED - .2, RED + .6, t), ef = t > PIN + 4 ? .4 : 1; car.group.updateMatrixWorld(true);
     embers.forEach((e, i) => { if (t < RED - .2){ e.s.material.opacity = 0; return; } const ph = (t*e.sp + e.ph) % 1;
@@ -246,23 +281,57 @@ EP.PARTS[7] = (ctx) => {
     mcar.update(t, 1); rainM.tick(t); }
   function bossAt(t, snap){ boss.setState(t < EYES0 ? "closed" : t < 50.6 ? "open" : t < 50.9 ? "narrow" : "open"); for (let i = 0, n = snap ? 30 : 1; i < n; i++) boss.update(t); }
 
-  /* ---------- the writing in his vision (EP.hud) ---------- */
-  const hud = EP.hud(ctx);
-  function hudAt(t){ const W = (a, b) => clamp((t - a)/(b - a)), F = (a, b, c, d) => sm(a, b, t)*(1 - sm(c, d, t));
-    if (t < 8){ const n = t < TICK2 ? 3 : t < TICK1 ? 2 : 1, last = n === 3 ? 0 : n === 2 ? TICK2 : TICK1, flash = t < .2 ? 0 : 1 - sm(0, .35, t - last), a = F(0, .25, 7.85, 8.0);
-      hud.draw(`T${n}${flash.toFixed(2)}${a.toFixed(2)}`, x => { hud.write(x, [{ s: "QUEST: Survive.", size: 44, y: 150, k: 1, a: a*.8 }, { s: `0:0${n}`, size: 96, y: 250, k: 1, a: a*(.82 + .18*flash) }]); }); return; }
-    if (t >= ZERO - .1 && t < 18.1){ const a0 = F(ZERO - .1, ZERO, 12.9, 13.2), a = F(13.1, 13.3, 17.5, 18.0), fk = W(13.15, 13.9), k1 = W(13.3, 14.5), k2 = W(15.0, 16.4), un = W(16.5, 16.9);
-      hud.draw(`Q${a0.toFixed(2)}${fk.toFixed(3)}${k1.toFixed(3)}${k2.toFixed(3)}${un.toFixed(2)}${a.toFixed(2)}`, x => {
-        if (a0 > 0) hud.write(x, [{ s: "QUEST: Survive.", size: 44, y: 150, k: 1, a: a0*.8 }, { s: "0:00", size: 96, y: 250, k: 1, a: a0 }]);
-        if (a > 0){ hud.frame(x, 360, 620, 600, 330, fk, a); hud.write(x, [{ s: "QUEST COMPLETE.", size: 72, y: 590, k: k1, a }, { s: "REWARD: REDLINE", size: 80, y: 720, k: k2, a, w: 700, under: un }]); } }); return; }
-    if (t >= 44.2 && t < 48){ const a = F(44.2, 44.4, 47.5, 48), k1 = W(44.4, 45.6), un = W(45.7, 46.1);
-      hud.draw(`L${k1.toFixed(3)}${un.toFixed(2)}${a.toFixed(2)}`, x => hud.write(x, [{ s: "LEVEL 1 → 2", size: 96, y: 300, k: k1, a, w: 700, under: un }])); return; }
-    if (t >= 51.9 && t < 54){ const a = F(51.9, 52.0, 53.8, 54.0), k1 = W(52.0, 53.0);
-      // the reward written slower and slower, as if the hand isn't sure
-      const k2 = t < 53.1 ? 0 : t < 53.42 ? .62*W(53.1, 53.42) : t < 53.55 ? .62 : t < 53.62 ? .62 + .13*W(53.55, 53.62) : t < 53.72 ? .75 : t < 53.78 ? .75 + .12*W(53.72, 53.78) : t < 53.86 ? .87 : .87 + .13*W(53.86, 53.93);
-      hud.draw(`B${k1.toFixed(3)}${k2.toFixed(3)}${a.toFixed(2)}`, x => hud.write(x, [{ s: "QUEST: Kill the boss.", size: 66, y: 280, k: k1, a }, { s: "REWARD: ???", size: 66, y: 380, k: k2, a }])); return; }
-    if (t >= 58.1){ const a = F(58.1, 58.3, 59.6, 60), k1 = W(58.2, 58.75), k2 = W(58.85, 59.5), un = W(59.5, 59.75);
-      hud.draw(`E${k1.toFixed(3)}${k2.toFixed(3)}${un.toFixed(2)}${a.toFixed(2)}`, x => hud.write(x, [{ s: "EPISODE 2", size: 60, y: 580, k: k1, a: a*.85 }, { s: "The Boss", size: 140, y: 740, k: k2, a, w: 700, under: un }])); return; }
+  /* ---------- the system screen: the panel in the air (QUEST COMPLETE), and on the HUD: the last seconds, the rebuild, the level,
+     the new quest, the end card ---------- */
+  const PAN = EP.sysPanel({ w: .3, h: .36 }); car.group.add(PAN.group); const PCH = Math.round(1024*.36/.3);
+  let headL = null, sg = 1; const fixHead = () => { if (headL) return; car.group.updateMatrixWorld(true); headL = car.group.worldToLocal(head()); sg = Math.sign(headL.x) || 1; };
+  const LW = (dx, dy, dz) => car.group.localToWorld(V(headL.x + dx, headL.y + dy, headL.z + dz)), PANW = () => PAN.group.getWorldPosition(V());
+  function panelAt(t){ const W = (a, b) => clamp((t - a)/(b - a));
+    if (t < 13.05 || t >= 18 || !mainG.visible){ PAN.set(null); return; } fixHead();
+    PAN.group.position.set(headL.x - .05*sg, headL.y + .03, headL.z + .4); PAN.group.rotation.set(-.05, PI, 0);
+    const T = Math.floor(t*24)/24, op = sm(13.1, 13.5, t)*(1 - sm(17.5, 17.95, t)), k1 = W(13.6, 14.4), k2 = W(14.9, 15.15), k3 = W(15.2, 15.7), un = W(16.0, 16.4), hp = t < 16.6 ? .09 : lerp(.09, 1, sm(16.6, 17.3, t));
+    PAN.set({ open: op, head: "QUEST", tag: "CLEAR", foot: "TIME 0:00", t: T, lines: [
+      { s: "QUEST COMPLETE.", size: 76, y: PCH*.31, k: k1, col: "w", w: 800 }, { s: "REWARD", size: 44, y: PCH*.44, k: k2, col: "d", w: 400, mono: true, sp: .22 },
+      { s: "REDLINE", size: 186, y: PCH*.64, k: k3, col: "a", w: 800, sp: .03, under: un }],
+      bars: [{ y: PCH*.83, label: "HP", v: hp, col: hp < .25 ? "r" : "a", txt: `${Math.round(100*hp)} / 100` }] }, `R${k1.toFixed(2)}${k2.toFixed(2)}${k3.toFixed(2)}${un.toFixed(2)}${hp.toFixed(2)}${T}`); }
+  const hud = EP.hud(ctx), F = EP.SYS.FONT, M = EP.SYS.MONO;
+  // the small screen at the top of his vision: the clock and his HP, as Part 6 left them
+  const mini = (x, t, n, o = {}) => { x.save(); x.translate(110, 84); EP.sysDraw(x, 500, 270, { open: o.open ?? 1, a: o.a ?? 1, head: "QUEST", tag: o.tag || "SURVIVE", t: Math.floor(t*30)/30, glitch: o.glitch || 0, hit: o.hit || 0,
+      lines: [{ s: `0:0${n}`, size: 98, y: 188, k: 1, col: "r", w: 800, sp: .05 }], bars: [{ y: 228, label: "HP", v: .09, col: "r", txt: "9 / 100" }] });
+    if (o.flash > .02){ x.globalCompositeOperation = "lighter"; const g = x.createRadialGradient(250, 150, 0, 250, 150, 160); g.addColorStop(0, `rgba(255,214,150,${.3*o.flash})`); g.addColorStop(1, "rgba(243,182,101,0)"); x.fillStyle = g; x.fillRect(90, 20, 320, 260); }
+    x.restore(); };
+  function hudAt(t){ const W = (a, b) => clamp((t - a)/(b - a)), Fd = (a, b, c, d) => sm(a, b, t)*(1 - sm(c, d, t)), T = Math.floor(t*30)/30;
+    if (t < 8){ const n = t < TICK2 ? 3 : t < TICK1 ? 2 : 1, last = n === 3 ? 0 : n === 2 ? TICK2 : TICK1, flash = t < .2 ? 0 : 1 - sm(0, .35, t - last), a = Fd(0, .25, 7.85, 8.0), str = sm(STR0, STR1, t);
+      hud.draw(`T${n}${T}${a.toFixed(2)}`, (x, Wd, H) => { if (str > 0){ const g = x.createRadialGradient(Wd/2, H/2, H*.25, Wd/2, H/2, H*.75); g.addColorStop(0, "rgba(255,40,30,0)"); g.addColorStop(1, `rgba(255,40,30,${.45*str})`); x.fillStyle = g; x.fillRect(0, 0, Wd, H); }
+        mini(x, t, n, { a, flash, glitch: .5*str, hit: .6*str }); }); return; }
+    if (t >= ZERO - .1 && t < 13.25){ const a = Fd(ZERO - .1, ZERO, 12.95, 13.25), flash = 1 - sm(0, .4, t - ZERO);
+      hud.draw(`Z${T}${a.toFixed(2)}`, x => { x.save(); x.translate(110, 84); EP.sysDraw(x, 500, 270, { a, head: "QUEST", tag: "CLEAR", t: T, glitch: .3*flash,
+          lines: [{ s: "0:00", size: 98, y: 188, k: 1, col: "a", w: 800, sp: .05 }], bars: [{ y: 228, label: "HP", v: .09, col: "r", txt: "9 / 100" }] }); x.restore(); }); return; }
+    // the rebuild: a small status screen while the car puts itself back together
+    if (t >= 22.0 && t < 26.4){ const op = sm(22.0, 22.35, t), a = 1 - sm(26.0, 26.4, t), hull = sm(REP0 + .3, REP1, t), k1 = W(22.4, 23.1);
+      hud.draw(`S${T}${hull.toFixed(2)}`, x => { x.save(); x.translate(150, 96); EP.sysDraw(x, 420, 210, { open: op, a, head: "STATUS", tag: "REDLINE", t: T, solid: false,
+          lines: [{ s: t < REP1 ? "REBUILDING" : "READY", size: 50, y: 118, k: t < REP1 ? k1 : 1, col: t < REP1 ? "w" : "a", w: 700, sp: .12 }],
+          bars: [{ y: 172, label: "HULL", v: hull, txt: `${Math.round(100*hull)}%` }] }); x.restore(); }); return; }
+    if (t >= 44.2 && t < 48){ const op = sm(44.2, 44.55, t), a = 1 - sm(47.5, 48, t), exp = t < 45.45 ? lerp(.35, 1, sm(44.6, 45.4, t)) : .06 + .1*sm(45.6, 47, t), up = W(45.5, 45.85), fl = t > 45.45 ? Math.exp(-(t - 45.45)*4) : 0;
+      hud.draw(`L${T}`, x => { x.save(); x.translate(100, 150); EP.sysDraw(x, 520, 310, { open: op, a, head: "LEVEL UP", tag: "PLAYER", t: T, glitch: .25*fl,
+          lines: [{ s: "LEVEL", size: 40, y: 112, k: 1, col: "d", w: 400, mono: true, sp: .3 }, { s: up > 0 ? "1  →  2" : "1", size: 124, y: 228, k: up > 0 ? .5 + .5*up : 1, col: "a", w: 800 }],
+          bars: [{ y: 276, label: "EXP", v: exp, txt: t < 45.45 ? "MAX" : "0" }] });
+        if (fl > .02){ x.globalCompositeOperation = "lighter"; const g = x.createRadialGradient(260, 170, 0, 260, 170, 260); g.addColorStop(0, `rgba(255,226,168,${.45*fl})`); g.addColorStop(1, "rgba(243,182,101,0)"); x.fillStyle = g; x.fillRect(0, 0, 520, 340); }
+        x.restore(); }); return; }
+    if (t >= 51.9 && t < 54){ const op = sm(51.9, 52.15, t), a = 1 - sm(53.8, 54, t), k1 = W(52.2, 52.95);
+      // the reward types slower and slower, as if the screen isn't sure, and glitches while it hesitates
+      const k2 = t < 53.1 ? 0 : t < 53.42 ? .34*W(53.1, 53.42) : t < 53.55 ? .34 : t < 53.62 ? .34 + .33*W(53.55, 53.62) : t < 53.72 ? .67 : t < 53.78 ? .67 + .33*W(53.72, 53.78) : 1;
+      const hes = t > 53.42 && t < 53.78 && (k2 === .34 || k2 === .67) ? .7 : 0;
+      hud.draw(`B${T}${k2.toFixed(2)}`, x => { x.save(); x.translate(110, 130); EP.sysDraw(x, 500, 340, { open: op, a, head: "QUEST", tag: "NEW", t: T, glitch: hes,
+          lines: [{ s: "Kill the boss.", size: 76, y: 150, k: k1, col: "w", w: 800 }, { s: "REWARD", size: 36, y: 212, k: t > 53.0 ? 1 : 0, col: "d", w: 400, mono: true, sp: .3 }, { s: "???", size: 112, y: 310, k: k2, col: "a", w: 800, sp: .1 }] }); x.restore(); }); return; }
+    if (t >= 58.1){ const a = Fd(58.1, 58.3, 59.6, 60), k1 = W(58.2, 58.7), rl = sm(58.6, 59.0, t), k2 = W(58.85, 59.35);
+      hud.draw(`E${T}`, (x, Wd, H) => { x.save(); x.globalAlpha = a; x.textAlign = "center"; x.textBaseline = "alphabetic";
+        // the mark, the episode number in the readout face, a rule that runs out from the middle, the title in the screen's face
+        x.save(); x.translate(Wd/2, 520); x.rotate(PI/4); x.strokeStyle = "rgba(255,226,168,1)"; x.lineWidth = 3; x.shadowColor = "rgba(243,182,101,.9)"; x.shadowBlur = 14; x.strokeRect(-11, -11, 22, 22); x.fillStyle = "rgba(255,226,168,1)"; x.fillRect(-4, -4, 8, 8); x.restore();
+        x.font = `400 46px ${M}`; if ("letterSpacing" in x) x.letterSpacing = "20px"; x.fillStyle = "rgba(243,182,101,.95)"; x.shadowColor = "rgba(243,182,101,.8)"; x.shadowBlur = 16; const s1 = "EPISODE 2"; x.fillText(s1.slice(0, Math.ceil(s1.length*k1)), Wd/2 + 10, 610);
+        x.shadowBlur = 10; x.fillStyle = "rgba(243,182,101,.9)"; x.fillRect(Wd/2 - 230*rl, 650, 460*rl, 2);
+        x.font = `800 150px ${F}`; if ("letterSpacing" in x) x.letterSpacing = "4px"; x.fillStyle = "rgba(255,244,228,1)"; x.shadowColor = "rgba(243,182,101,.9)"; x.shadowBlur = 34; const s2 = "The Boss"; x.fillText(s2.slice(0, Math.ceil(s2.length*k2)), Wd/2, 800);
+        x.restore(); }); return; }
     hud.off(); }
 
   /* ---------- captions, cards, cues, sound ---------- */
@@ -279,7 +348,9 @@ EP.PARTS[7] = (ctx) => {
     { src: "gen/lanternhum", t0: 0, t1: 8, loop: true, vol: t => .5*fade(0, .3, 7.6, 8)(t) },
     { src: "gen/hooks", t0: WIND - .4, t1: 8, vol: .6 }, { src: "gen/strike", t0: STR0 - .1, t1: 8, vol: .9 },
     { src: "gen/wheelcreak", t0: 8.4, t1: 12, vol: .8 }, { src: "gen/rain", t0: 8.4, t1: 12, vol: t => .3*fade(8.4, 9, 11.4, 12)(t) },
-    { src: "gen/tick", t0: ZERO, vol: .8 }, { src: "gen/pen", t0: 13.3, vol: .55 }, { src: "gen/pen", t0: 15.0, vol: .55 }, { src: "gen/tick", t0: 16.5, vol: .5 },
+    { src: "gen/tick", t0: ZERO, vol: .8 }, { src: "gen/uiopen", t0: 13.05, vol: .8 }, { src: "gen/uitype", t0: 13.6, vol: .55 }, { src: "gen/uitype", t0: 15.15, vol: .5 }, { src: "gen/tick", t0: 15.7, vol: .6 },
+    { src: "gen/tick", t0: 16.4, vol: .45 }, { src: "gen/uitype", t0: 16.6, vol: .4 },
+    { src: "gen/uiopen", t0: 22.0, vol: .45 }, { src: "gen/uitype", t0: 22.4, vol: .35 }, { src: "gen/hpdown", t0: STR1 - .05, vol: .4 }, { src: "gen/glitch", t0: STR0 + .2, vol: .35 },
     { src: "gen/lanternhum", t0: 12, t1: 18.6, loop: true, vol: t => .22*fade(12, 12.6, 18.3, 18.6)(t) },
     { src: "gen/boom", t0: WAVE - .05, vol: .95 }, { src: "gen/pain", t0: WAVE + .1, vol: .7 }, { src: "gen/crash", t0: WAVE + 1.45 - .35, vol: .45 },
     { src: "gen/rebuild", t0: REP0 - .2, vol: .9 }, { src: "gen/popup", t0: RED + .25, vol: .8 }, { src: "gen/roar", t0: ROAR, vol: .95 },
@@ -292,20 +363,21 @@ EP.PARTS[7] = (ctx) => {
     { src: "gen/boom", t0: PIN + .18, vol: .7 },
     { src: "gen/groan", t0: PIN + .3, vol: .7 }, { src: "gen/ringing", t0: PIN + .2, t1: 48, vol: .35 },
     { src: "gen/breath", t0: 44, t1: 48, loop: true, vol: t => .3*fade(44, 44.6, 47.4, 48)(t) },
-    { src: "gen/pen", t0: 44.4, vol: .5 },
+    { src: "gen/uiopen", t0: 44.2, vol: .55 }, { src: "gen/levelup", t0: 45.4, vol: .75 },
     { src: "gen/bossbreath", t0: 48.0, t1: 51.4, vol: .9 },
-    { src: "gen/needle", t0: NEED, vol: .8 }, { src: "gen/pen", t0: 52.0, vol: .5 }, { src: "gen/pen", t0: 53.1, t1: 53.95, vol: .42 }];
+    { src: "gen/needle", t0: NEED, vol: .8 }, { src: "gen/uiopen", t0: 51.9, vol: .55 }, { src: "gen/uitype", t0: 52.2, vol: .5 }, { src: "gen/uitype", t0: 53.1, t1: 53.42, vol: .4 },
+    { src: "gen/glitch", t0: 53.45, vol: .3 }, { src: "gen/tick", t0: 53.62, vol: .35 }, { src: "gen/tick", t0: 53.78, vol: .4 }, { src: "gen/uiopen", t0: 58.1, vol: .35 }];
   const cues = [
     { t: 0, id: "7.1", label: "ticks: 0:03, 0:02, 0:01", hold: 3 }, { t: STR0, id: "7.2", label: "the Collector strikes", hold: 2 },
-    { t: 8.0, id: "7.3", label: "memory: his father's hand (0.4 s silence)", hold: 3 }, { t: 13.3, id: "7.4", label: "POP-UP: QUEST COMPLETE. REWARD: REDLINE", hold: 3 },
+    { t: 8.0, id: "7.3", label: "memory: his father's hand (0.4 s silence)", hold: 3 }, { t: 13.3, id: "7.4", label: "SCREEN: QUEST COMPLETE. REWARD: REDLINE", hold: 3 },
     { t: REP0, id: "7.5", label: "rebuild: metal un-crushes", hold: 2 }, { t: REP0 + 2, id: "7.6", label: "rebuild: glass flies back", hold: 2 },
     { t: RED - .2, id: "7.7", label: "amber cracks catch", hold: 2 }, { t: RED + .25, id: "7.8", label: "pop-up headlights flip up, blaze", hold: 2 },
     { t: ROAR, id: "7.9", label: "engine roar", hold: 2 }, { t: 18.4, id: "7.10", label: "the motif in full", hold: 3 },
     { t: LINE, id: "7.11", label: "KAGARI: My turn.", hold: 2 }, { t: GO, id: "7.12", label: "drive and rail clack", hold: 2 },
     { t: HITS[1], id: "7.13", label: "ram, door 1", hold: 1 }, { t: HITS[2], id: "7.14", label: "ram, door 2", hold: 1 }, { t: HITS[3], id: "7.15", label: "ram, door 3", hold: 1 },
-    { t: PIN, id: "7.16", label: "pinned to the end wall", hold: 2 }, { t: 44.4, id: "7.19", label: "POP-UP: LEVEL 1 → 2", hold: 3 },
+    { t: PIN, id: "7.16", label: "pinned to the end wall", hold: 2 }, { t: 44.4, id: "7.19", label: "SCREEN: LEVEL 1 → 2", hold: 3 },
     { t: EYES0, id: "7.20", label: "two yellow eyes", hold: 2 }, { t: NEED, id: "7.21", label: "the fuel needle falls", hold: 2 },
-    { t: 52.0, id: "7.22", label: "POP-UP: QUEST: Kill the boss. REWARD: ???", hold: 2 }, { t: EYEF, id: "7.23", label: "the sky eye, one frame", hold: 1 },
+    { t: 52.0, id: "7.22", label: "SCREEN: QUEST: Kill the boss. REWARD: ???", hold: 2 }, { t: EYEF, id: "7.23", label: "the sky eye, one frame", hold: 1 },
     { t: 58, id: "7.24", label: "end card", hold: 2 }];
 
   /* ---------- the shots ---------- */
@@ -318,11 +390,21 @@ EP.PARTS[7] = (ctx) => {
       K.grade({ ...GRADE, warm: -.04 + .06*sm(STR1, 8, t), con: .1 + .06*sm(STR0, STR1, t) }); },
     t => { const hd = wp(haru.bones.handL), pos = hd.clone().add(V(.2, .075, -.2)).add(V(.006*sm(8, 12, t), 0, .02*sm(8, 12, t))); K.look(pos, hd.clone().add(V(-.01, .01, 0)), 85, 0, .0005);
       K.focus(hd, .007, .014); K.grade({ con: -.04, warm: .14, sat: .55, vig: .34, lift: .03 }); },
-    t => { const h = head(), pos = h.clone().add(V(-.32, .07, .55)).add(V(0, .015*sm(12, 18, t), .03*sm(12, 18, t))); K.look(pos, h.clone().add(V(.07, .05, -.3)), 65, 0, .0005);
-      K.focus(h, .003, .01); K.grade({ ...GRADE, warm: .08, lift: -.01 }); },
+    // beside him, from the passenger seat: 0:00 at the top of his vision, then the screen opens in front of him and lights his face
+    t => { fixHead(); const u = sm(12, 18, t), pos = LW(-sg*(.46 - .03*u), .03, -.2 + .04*u), pw = PANW(), aim = t < 13.1 ? head().add(V(0, .02, -.1)) : pw.clone().lerp(head(), .55);
+      K.look(pos, aim, 24, 0, .0005); K.focus(t < 13.1 ? head() : pw, .003, .01); K.grade({ ...GRADE, warm: .08, lift: -.006 }); },
     t => { const pos = V(-2.5, .72, -2.7).lerp(V(-2.2, .7, -2.45), sm(18, 30, t)), aim = V(.05, .85, .2);
       K.look(pos, aim, 35, 0, .0007); K.shake(.012*Math.exp(-Math.max(0, t - WAVE)*3)*sm(WAVE - .05, WAVE, t) + .005*Math.exp(-Math.max(0, t - ROAR)*1.5)*sm(ROAR - .05, ROAR, t), 17);
       K.focus(carC(), .002, .008); K.grade({ ...GRADE, warm: .05 + .08*sm(RED, RED + 1, t), sat: .9 + .08*sm(RED, RED + 1, t), lift: .01*Math.exp(-Math.max(0, t - WAVE)*2) }); },
+    // close and low, circling the nose while it rebuilds: the debris spirals past the lens, the light lines run along the body
+    t => { const u = sm(21.4, 25.9, t)*.85 + .15*clamp((t - 21.4)/4.5), a = lerp(-2.75, -.45, u), R = lerp(3.5, 2.75, u), c = carC();
+      const pos = c.clone().add(V(Math.cos(a)*R, lerp(-.25, .1, u), Math.sin(a)*R*1.1)); K.look(pos, c.clone().add(V(0, .12, -.3)), 21, .04*sn(u*PI), .0008);
+      K.shake(.006*Math.exp(-Math.max(0, t - REP1)*4)*sm(REP1 - .05, REP1, t), 17); K.focus(c, .0015, .006);
+      K.grade({ ...GRADE, warm: .1, sat: .95, con: .14, lift: .004 + .02*Math.exp(-Math.max(0, t - REP1)*5)*sm(REP1 - .05, REP1, t) }); },
+    // the hero angle: at the bumper, almost on the floor; the lights come up into the lens and it roars
+    t => { const u = sm(25.9, 30, t), pos = V(1.25, .3, -3.05).lerp(V(.85, .26, -2.55), u), aim = V(-.05, .72, -.5).lerp(V(0, .8, -.2), u);
+      K.look(pos, aim, 20, -.03 + .02*u, .0008); K.shake(.004*Math.exp(-Math.max(0, t - RED - .3)*3)*sm(RED + .2, RED + .35, t) + .014*Math.exp(-Math.max(0, t - ROAR)*1.8)*sm(ROAR - .05, ROAR, t), 21);
+      K.focus(V(0, .75, -1.6), .0015, .006); K.grade({ ...GRADE, con: .16, warm: .08 + .06*sm(RED, RED + 1, t), sat: .96, vig: .34, lift: -.004 }); },
     t => { const h = head(), pos = h.clone().add(V(-.34, -.04, -.62)).add(V(.01*sm(30, 34, t), 0, .03*sm(30, 34, t))); K.look(pos, h.clone().add(V(0, -.08, 0)), 85, 0, .0004);
       K.focus(h, .004, .011); K.grade({ ...GRADE, warm: .12, sat: .94 }); },
     t => { const cz = carZ(t), hit = HITS.reduce((s, h) => { const u = t - h; return s + (u > 0 && u < 1 ? Math.exp(-u*5) : 0); }, 0);
@@ -346,18 +428,18 @@ EP.PARTS[7] = (ctx) => {
     if (memG.visible) memAt(t);
     if (eyesG.visible) bossAt(t, snap);
     if (sky.mesh.visible){ sky.U.uEye.value = t >= EYEF && t < EYEF + 1/24 ? 1 : .07 + .015*sn(t*1.7); city.update(t); }
-    CAMS[i](t); if (sky.mesh.visible){ sky.follow(cam); sky.update(t); } if (inCar) fxAt(t); hudAt(t);
+    panelAt(t); CAMS[i](t); if (sky.mesh.visible){ sky.follow(cam); sky.update(t); } if (inCar) fxAt(t); hudAt(t);
     const close = SH[i].mm >= 70;
     if (i === 1) K.lens({ wet: .35, sheet: .05, drops: .5, streak: .1, hal: .5, sun: null, shaft: 0 });
     else K.lens({ wet: inCar ? .06 : 0, sheet: 0, drops: 0, streak: inCar ? .25 : 0, hal: close ? .8 : .6, sun: null, shaft: 0 }); };
 
   const probe = id => { const T = K.T;
-    return ({ P7_S01: { collectorHead: wpH() }, P7_S02: { haruHand: wp(haru.bones.handL) }, P7_S03: { kagariHead: head() }, P7_S04: { car: carC() },
+    return ({ P7_S01: { collectorHead: wpH() }, P7_S02: { haruHand: wp(haru.bones.handL) }, P7_S03: T < 13.1 ? { kagariHead: head() } : { screen: PANW(), kagariHead: head() }, P7_S04: { car: carC() }, P7_S04b: { car: carC() }, P7_S04c: { car: carC(), lampR: car.lampWorld(1), lampL: car.lampWorld(-1) },
       P7_S05: { kagariHead: head() }, P7_S06: { car: carC(), collectorHead: wpH() }, P7_S07: { kagariHead: head() },
       P7_S08: T < NEED ? { bossEyes: EYEP() } : { fuelGauge: gaugeAt().p }, P7_S09: { skyEye: cam.position.clone().addScaledVector(sky.U.uEyeDir.value, 60) }, P7_S10: {} })[id] || {}; };
 
   // black: in from black at the top; 0.4 s of nothing at the memory cut (the score is silent there too); out at the end
   const black = t => (t < .5 ? 1 - sm(0, .5, t) : 0) + (t >= 8 && t < 8.4 ? 1 : 0) + (t > 59.7 ? sm(59.7, 60, t) : 0);
   return { title: "My turn", dur: 60, shots: SH, captions, cues, sounds, cards, black, apply, probe, root, kag, car, col, IN,
-    dispose(){ hud.dispose(); scene.remove(root); scene.fog = null; TK.LOOK.wet.value = 0; } };
+    dispose(){ hud.dispose(); PAN.dispose(); scene.remove(root); scene.fog = null; TK.LOOK.wet.value = 0; } };
 };
