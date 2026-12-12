@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · Trailer round 11: mix kept under full scale (hits lowered, master .85, a limiter live and in the MP4); the hook's train (three cars, arms down as it passes) and five people with umbrellas at the far barrier; film look (lens bend, soft corners, highlight roll-off, two-layer grain, flicker, gate weave, teal and warm split); trailer/js/score.js makes the whole score (36 s, D minor, ducked under the narration) and every effect in the page, used by the copy with no sound files (and by the repo page with ?made=1); the published page's Add narration takes the voice files
 - 2026-12-12 · Claude · trailer round 10: Lantern Crossing barrier arms (down from 5 s in T2) and red lamps flashing in turn on both faces, made in trailer.js on the town's crossing; audit A6 found to be a false alarm; headless and export dry run clean; not yet seen in a real browser
 
 - 2026-12-12 · Claude · trailer round 9 fixes: drone bed carried to the title (second copy, new `o` file offset), Lantern Crossing bell and phone buzz made in the page (`gen/` sounds, EP.GEN), Save as video (frame-exact 1080x1920 H.264+AAC MP4 via WebCodecs + mp4-muxer, overlays drawn in, sound mixed offline), trailer-dist stops on missing score files, export dry run in episode-check (EXPORT=1); not yet seen in a real browser

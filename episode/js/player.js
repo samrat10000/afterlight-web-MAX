@@ -66,20 +66,28 @@ const PLAYER = (() => {
      loop, lp, o (seconds into the file to start from) }], src as "vo/A01_v2.mp3" or "sfx/rain" (the extension is added: .wav in the repo, .mp3 in the published copy).
      Buffers are decoded once; while playing, each sound runs from the right offset, so scrubbing and shot jumps stay in sync ---------- */
   const AU = { ctx: null, master: null, buf: {}, live: new Map(), epoch: 0, on: window.AUDIO_BASE !== null, off: window.AUDIO_BASE === null }; // AUDIO_BASE null: this copy carries no audio
+  /* AUDIO_MADE: the page makes its own music and effects (EP.GEN), so a copy with no sound files still plays those; the file sounds (the narration) wait for "Add narration" */
+  AU.made = window.AUDIO_BASE === null && window.AUDIO_MADE === true; if (AU.made){ AU.on = true; AU.off = false; AU.nofiles = true; }
+  AU.genQ = []; // page-made sounds still to make: one per tick, so the page stays responsive while the score is built
   /* AU.local: File objects the viewer picked from their own device ("Add sound" on a copy without audio), keyed "vo/A01_v2" / "sfx/rain" */
   AU.local = null; const auKey = src => src.replace(/\.[a-z0-9]+$/i, "");
   const auURL = src => AU.local ? AU.local[auKey(src)] : (window.AUDIO_BASE || "audio/") + src + (/\.[a-z0-9]+$/.test(src) ? "" : (window.AUDIO_SFX || ".mp3"));
   function auPick(files){ const m = {}; let n = 0; for (const f of files){ if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) continue; const path = (f.webkitRelativePath || f.name).split("/"), dir = path.length > 1 ? path[path.length - 2] : (/^[AGKS]\d\d/.test(f.name) ? "vo" : "sfx");
       const base = f.name.replace(/\.[a-z0-9]+$/i, ""); if (path.length < 2){ for (const d of ["vo", "sfx", "tr"]) if (!m[d + "/" + base]) m[d + "/" + base] = f; n++; continue; } // loose files: any folder
       if (dir !== "vo" && dir !== "sfx" && dir !== "tr") continue; m[dir + "/" + base] = f; n++; }
-    if (!n) return 0; AU.local = m; AU.off = false; AU.on = true; AU.buf = {}; auAll(); if (G.part && G.part.sounds) auLoad(G.part.sounds); return n; }
+    if (!n) return 0; AU.local = m; AU.off = false; AU.on = true; AU.nofiles = false; for (const k in AU.buf) if (!/^gen\//.test(k)) delete AU.buf[k]; auAll(); if (G.part && G.part.sounds) auLoad(G.part.sounds); return n; }
   function auCtx(){ if (AU.off) return null; if (AU.ctx) return AU.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-    AU.ctx = new C(); AU.master = AU.ctx.createGain(); AU.master.gain.value = .9; AU.master.connect(AU.ctx.destination); return AU.ctx; }
+    AU.ctx = new C(); AU.master = AU.ctx.createGain(); AU.master.gain.value = .85; AU.master.connect(auLimit(AU.ctx)); return AU.ctx; }
+  /* a limiter after the master level, so stacked hits never go past full scale (live and in the MP4) */
+  function auLimit(c){ const l = c.createDynamicsCompressor(); l.threshold.value = -2; l.knee.value = 0; l.ratio.value = 20; l.attack.value = .002; l.release.value = .2; l.connect(c.destination); return l; }
   AU.bad = new Set(); // sounds that could not load (the MP4 export says which)
   function auLoad(list){ const c = auCtx(); if (!c) return; for (const s of list){ if (AU.buf[s.src] !== undefined) continue;
-      if (/^gen\//.test(s.src)){ const fn = EP.GEN[s.src.slice(4)]; try { AU.buf[s.src] = fn ? fn(c) : null; if (!fn) AU.bad.add(s.src); } catch (e) { console.warn("sound", s.src, e); AU.buf[s.src] = null; AU.bad.add(s.src); } continue; }
+      if (/^gen\//.test(s.src)){ const fn = EP.GEN[s.src.slice(4)]; if (!fn){ AU.buf[s.src] = null; AU.bad.add(s.src); continue; } AU.buf[s.src] = null; AU.genQ.push([s.src, fn, c]); if (AU.genQ.length === 1) setTimeout(auGen, 0); continue; }
+      if (AU.nofiles) continue; // no sound files in this copy yet
       const u = auURL(s.src); if (!u) continue; AU.buf[s.src] = null;
       (AU.local ? u.arrayBuffer() : fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => { AU.buf[s.src] = d; }).catch(e => { console.warn("sound", s.src, e); AU.bad.add(s.src); }); } }
+  function auGen(){ const q = AU.genQ.shift(); if (!q) return; const [src, fn, c] = q, next = () => { if (AU.genQ.length) setTimeout(auGen, 0); }, bad = e => { console.warn("sound", src, e); AU.bad.add(src); };
+    try { const r = fn(c); if (r && r.then){ r.then(b => { AU.buf[src] = b; }, bad).then(next); return; } AU.buf[src] = r; } catch (e) { bad(e); } next(); } // a maker may return a buffer or a promise of one
   function auStop(k){ const v = AU.live.get(k); if (!v) return; try { v.n.stop(); } catch (e) {} v.n.disconnect(); v.g.disconnect(); AU.live.delete(k); }
   function auAll(){ for (const k of [...AU.live.keys()]) auStop(k); }
   function auTick(){ const P = G.part, c = AU.ctx; if (!P || !P.sounds || !c) return; const t = G.t, run = G.playing && AU.on && c.state === "running";
@@ -189,9 +197,9 @@ const PLAYER = (() => {
   /* the part's whole sound list mixed offline, the same way the player plays it (start, end, file offset, loop, level over time, low-pass) */
   async function xpAudio(P, say){ const c = auCtx(); if (!c || !P.sounds || !P.sounds.length || !window.OfflineAudioContext) return null; auLoad(P.sounds);
     const w0 = performance.now(); while (P.sounds.some(s => AU.buf[s.src] === null && !AU.bad.has(s.src)) && performance.now() - w0 < 30000){ say("Loading the sound…"); await sleep(150); }
-    const SR = 48000, oc = new OfflineAudioContext(2, Math.ceil(P.dur*SR), SR), m = oc.createGain(); m.gain.value = AU.master ? AU.master.gain.value : .9; m.connect(oc.destination);
+    const SR = 48000, oc = new OfflineAudioContext(2, Math.ceil(P.dur*SR), SR), m = oc.createGain(); m.gain.value = AU.master ? AU.master.gain.value : .85; m.connect(auLimit(oc));
     const missing = [];
-    for (const s of P.sounds){ const b = AU.buf[s.src]; if (!b){ missing.push(s.src); continue; } const o = s.loop ? 0 : (s.o || 0), t1 = Math.min(P.dur, s.t1 ?? (s.t0 + b.duration - o)); if (t1 <= s.t0) continue;
+    for (const s of P.sounds){ const b = AU.buf[s.src]; if (!b){ if (!(AU.nofiles && !/^gen\//.test(s.src))) missing.push(s.src); continue; } const o = s.loop ? 0 : (s.o || 0), t1 = Math.min(P.dur, s.t1 ?? (s.t0 + b.duration - o)); if (t1 <= s.t0) continue;
       const n = oc.createBufferSource(), g = oc.createGain(); n.buffer = b; n.loop = !!s.loop;
       if (typeof s.vol === "function"){ const N = Math.max(2, Math.ceil((t1 - s.t0)*200)), cv = new Float32Array(N); for (let k = 0; k < N; k++) cv[k] = Math.max(0, s.vol(s.t0 + (t1 - s.t0)*k/(N - 1)) || 0);
         g.gain.value = cv[0]; g.gain.setValueCurveAtTime(cv, s.t0, t1 - s.t0); } else g.gain.value = s.vol ?? 1;
@@ -263,7 +271,7 @@ const PLAYER = (() => {
         const old = el.querySelector(".xsave"); if (old) old.remove();
         try { const r = await exportVideo({ fps, ss, say: (m, f) => { msg.textContent = m; if (f != null) bar.style.width = (f*100).toFixed(1) + "%"; } });
           if (r){ const b = document.createElement("button"); b.className = "xsave xgo"; b.textContent = `Save the MP4 (${(r.blob.size/1048576).toFixed(1)} MB)`;
-            b.onclick = () => xpSave(r, msg); msg.textContent = "Done." + (r.missing.length ? ` These sounds were missing: ${r.missing.join(", ")}.` : "") + (r.audio === "opus" ? " This browser wrote the sound as Opus, which some apps don't play; Chrome or Edge on Windows or Mac writes AAC." : ""); msg.after(b); } }
+            b.onclick = () => xpSave(r, msg); msg.textContent = "Done." + (r.missing.length ? ` These sounds were missing: ${r.missing.join(", ")}.` : "") + (AU.nofiles ? " The narration isn't in it yet: press Add narration first to include the voice." : "") + (r.audio === "opus" ? " This browser wrote the sound as Opus, which some apps don't play; Chrome or Edge on Windows or Mac writes AAC." : ""); msg.after(b); } }
         catch (e) { msg.textContent = /stopped/.test(e.message) ? "Stopped. Nothing was saved." : "It didn't work: " + e.message + (ss > 1 ? " Try Normal sharpness." : ""); console.error(e); }
         finally { go.disabled = false; el.querySelector(".xclose").textContent = "Close"; el.querySelectorAll("[data-fps],[data-ss]").forEach(b => b.disabled = false); } }; }
     xpDownloads(); el.querySelector(".xcap").textContent = G.caps ? "Captions are on, so they are drawn into the video. Turn Captions off first for a clean picture." : "Captions are off, so the video has none.";
@@ -275,7 +283,8 @@ const PLAYER = (() => {
     $("scrub").oninput = e => { seek(+e.target.value); };
     const tog = (id, k, fn) => { const b = $(id); const set = () => { b.classList.toggle("on", !!G[k]); b.setAttribute("aria-pressed", !!G[k]); }; b.onclick = () => { G[k] = !G[k]; set(); fn && fn(); }; set(); };
     const bs = $("bsound"), pick = $("pickaudio");
-    if (bs){ const set = () => { bs.textContent = AU.off ? "Add sound" : "Sound"; bs.title = AU.off ? "Pick the ep01 audio folder (ASSESTS-MAX audio/ep01) from this device to hear the voices and effects" : "Voices and sound effects. M to switch"; bs.classList.toggle("on", AU.on && !AU.off); bs.setAttribute("aria-pressed", AU.on && !AU.off); };
+    if (bs){ if (AU.made && pick && !$("bvoice")){ const bv = document.createElement("button"); bv.id = "bvoice"; bv.textContent = "Add narration"; bv.title = "The music and effects are made in the page. Pick the ep01 audio folder (ASSESTS-MAX audio/ep01) from this device to add the narrator's voice"; bv.onclick = () => pick.click(); bs.after(bv); }
+      const set = () => { const bv = $("bvoice"); if (bv) bv.hidden = !AU.nofiles; bs.textContent = AU.off ? "Add sound" : "Sound"; bs.title = AU.off ? "Pick the ep01 audio folder (ASSESTS-MAX audio/ep01) from this device to hear the voices and effects" : "Voices and sound effects. M to switch"; bs.classList.toggle("on", AU.on && !AU.off); bs.setAttribute("aria-pressed", AU.on && !AU.off); };
       bs.onclick = () => { if (AU.off){ if (pick) pick.click(); return; } AU.on = !AU.on; if (AU.on){ const c = auCtx(); if (c) c.resume(); } else auAll(); set(); }; set();
       if (pick) pick.onchange = () => { const n = auPick(pick.files); if (n){ const c = auCtx(); if (c) c.resume(); } bs.title = n ? n + " sound files from this device" : "No vo/ or sfx/ files in that folder"; set(); pick.value = ""; }; }
     tog("bcaps", "caps"); tog("bcues", "cues"); tog("bclean", "clean", clean); tog("blite", "lite", () => { layout(); });

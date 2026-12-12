@@ -65,14 +65,16 @@ TK.setFog = (on, density, falloff, base, start, sunDir, sunCol) => { const F = T
 TK.lensShader = {
   uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
     uSun: { value: new THREE.Vector3(.5, .5, 0) }, uSunCol: { value: new THREE.Color(1, .8, .6) }, uShaft: { value: 0 },
-    uHal: { value: .35 }, uCA: { value: .6 }, uWet: { value: 0 }, uStreak: { value: 0 }, uDrops: { value: 0 }, uSheet: { value: 0 }, uSheetCol: { value: new THREE.Color(.5, .55, .6) }, uFull: { value: 1 } },
+    uHal: { value: .35 }, uCA: { value: .6 }, uWet: { value: 0 }, uStreak: { value: 0 }, uDrops: { value: 0 }, uSheet: { value: 0 }, uSheetCol: { value: new THREE.Color(.5, .55, .6) }, uFull: { value: 1 }, uBarrel: { value: 0 }, uSoft: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }",
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime, uShaft, uHal, uCA, uWet, uStreak, uDrops, uSheet, uFull; uniform vec3 uSun, uSunCol, uSheetCol; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime, uShaft, uHal, uCA, uWet, uStreak, uDrops, uSheet, uFull, uBarrel, uSoft; uniform vec3 uSun, uSunCol, uSheetCol; varying vec2 vUv;
     float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
     float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
     vec3 hot(vec2 uv, float thr){ vec3 c = texture2D(tDiffuse, clamp(uv, vec2(.001), vec2(.999))).rgb; float l = dot(c, vec3(.2126, .7152, .0722)); return c*smoothstep(thr, thr*1.8 + .2, l); }
     void main(){
       vec2 uv = vUv, px = 1./uRes, q = uv - .5;
+      // a real lens: a little barrel bend (scaled so the corners stay in the picture)
+      if (uBarrel > 0.){ uv = .5 + q*(1. + uBarrel*dot(q, q))/(1. + uBarrel*.5); q = uv - .5; }
       // rain drops on the lens: each cell may hold a bead that bends the picture behind it, and some run down
       if (uDrops > 0.){ vec2 g = uv*vec2(uRes.x/uRes.y, 1.)*7.; vec2 id = floor(g), f = fract(g) - .5; float r = h21(id);
         float life = fract(uTime*.07 + r*7.); float slide = step(.75, r)*life*life*1.6; f.y += slide - .25*step(.75, r);
@@ -81,6 +83,8 @@ TK.lensShader = {
       // chromatic aberration at the frame edge
       vec2 ca = q*dot(q, q)*uCA*.018;
       vec3 col = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
+      // soft corners: the picture loses a little sharpness toward the edge, as a fast lens wide open does
+      if (uSoft > 0.){ float r = dot(q, q)*uSoft*10.; vec3 b = vec3(0.); for (int i = 0; i < 6; i++){ float a = float(i)*1.0472; b += texture2D(tDiffuse, uv + vec2(cos(a), sin(a))*px*r).rgb; } col = mix(col, b/6., clamp(r*.35, 0., .7)); }
       if (uFull > .5){
         // halation: a warm fringe sampled in a ring round the hottest pixels
         vec3 hal = vec3(0.); for (int i = 0; i < 8; i++){ float a = float(i)*.785398; hal += hot(uv + vec2(cos(a), sin(a))*px*7., 1.1); }
@@ -107,9 +111,9 @@ TK.lensShader = {
 /* ---------- 3. the grade (replaces Version 5's; same uniforms plus the new ones) ---------- */
 TK.gradeShader = {
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: .32 }, uGrain: { value: .035 }, uLift: { value: new THREE.Vector3(0, 0, 0) },
-    uCon: { value: 0 }, uSat: { value: 1 }, uShadowT: { value: new THREE.Vector3(0, 0, 0) }, uHighT: { value: new THREE.Vector3(0, 0, 0) }, uBox: { value: 0 }, uAspect: { value: 1.6 } },
+    uCon: { value: 0 }, uSat: { value: 1 }, uShadowT: { value: new THREE.Vector3(0, 0, 0) }, uHighT: { value: new THREE.Vector3(0, 0, 0) }, uBox: { value: 0 }, uAspect: { value: 1.6 }, uRoll: { value: 0 }, uGrainS: { value: 0 }, uFlick: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }",
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uCon, uSat, uBox, uAspect; uniform vec3 uLift, uShadowT, uHighT; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uCon, uSat, uBox, uAspect, uRoll, uGrainS, uFlick; uniform vec3 uLift, uShadowT, uHighT; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
     void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb;
       col = mix(vec3(1.055)*pow(max(col, vec3(0.)), vec3(1./2.4)) - vec3(.055), col*12.92, vec3(lessThanEqual(col, vec3(.0031308))));
@@ -119,7 +123,14 @@ TK.gradeShader = {
       vec3 s = col*col*(3. - 2.*col); col = mix(col, s, uCon);
       vec2 q = vUv - .5; float v = 1. - dot(q, q)*uVig*2.2; col *= clamp(v, 0., 1.);
       col += uLift*(1. - col);
-      col += (h(vUv*vec2(1717., 913.) + fract(uTime)*91.) - .5)*uGrain*(1. - l*.5);
+      // film highlights roll off instead of clipping; the exposure breathes a touch from frame to frame
+      if (uRoll > 0.){ vec3 o = max(col - .72, 0.); col -= o*o*uRoll*1.6; }
+      if (uFlick > 0.) col *= 1. + (h(vec2(floor(uTime*24.), 3.7)) - .5)*uFlick;
+      if (uGrainS > 0.){ float f = floor(uTime*24.); vec2 gp = floor(vUv*vec2(1080., 1920.)/uGrainS);
+        vec3 g = vec3(h(gp + f*1.31), h(gp + f*1.73 + 7.1), h(gp + f*2.17 + 13.3)) - .5; g = mix(vec3(g.x), g, .3);
+        vec3 g2 = vec3(h(floor(gp*.5) + f*.91 + 3.3) - .5);
+        col += (g*.75 + g2*.5)*uGrain*(.3 + 2.6*l*(1. - l)); }
+      else col += (h(vUv*vec2(1717., 913.) + fract(uTime)*91.) - .5)*uGrain*(1. - l*.5);
       if (uBox > 0.){ float bar = (1. - uAspect/2.39)*.5*uBox; col *= step(bar, vUv.y)*step(vUv.y, 1. - bar); }
       gl_FragColor = vec4(col, c.a); }` };
 

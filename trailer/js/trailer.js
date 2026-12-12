@@ -84,10 +84,34 @@ EP.PARTS[1] = (ctx) => {
           const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: TK.lin("#ff2a10"), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true })); s.position.copy(q); s.scale.setScalar(.9); tg.add(s);
           const d = new THREE.Mesh(new THREE.CircleGeometry(.17, 16), new THREE.MeshBasicMaterial({ color: TK.lin("#3a0a06"), toneMapped: false })); d.position.copy(q); d.rotation.y = X.ry + (back ? PI : 0); d.position.z += Math.sign(q.z - X.z)*.005; tg.add(d);
           XS.lamps.push({ s, d, i }); } }); }
-    XS.step = t => { const c = Math.floor(t*2), down = sm(5.0, 8.0, t);
+    XS.step = t => { const c = Math.floor(t*2), down = t < 3.0 ? 1 - sm(2.25, 2.95, t) : sm(5.0, 8.0, t);
       for (const L of XS.lamps){ const lit = (c + L.i) % 2 === 0; L.s.visible = lit; L.d.material.color.copy(TK.lin(lit ? "#ff3a1a" : "#3a0a06")).multiplyScalar(lit ? 3 : 1); }
       for (const A of XS.arms) A.piv.rotation.z = A.dir*(1 - down)*1.5; };
     CR.xs = XS; }
+  // the hook's train (audit B2: the crossing rang for nothing): three commuter cars on the far track (town z 18.5) running west past the
+  // lens, lit windows streaming in the rain; the tail clears just as the rift tears open. Arms down while it passes, up by 3.0 s.
+  CR.train = null; CR.folk = [];
+  if (CR.inTown && VEH.train){ const tr = new THREE.Group(), cars = [VEH.train({ cab: true }), VEH.train(), VEH.train({ cab: true })]; tr.name = "hookTrain";
+    cars.forEach((c, i) => { c.group.position.x = i*20.6; c.group.rotation.y = i === 2 ? PI/2 : -PI/2; c.setState("normal"); tr.add(c.group); });
+    const spill = new THREE.PointLight(TK.lin("#ffdcae"), 0, 18, 2); spill.position.set(20.6, 2.0, 3.4); tr.add(spill); // window light on the wet road, carried with the middle car
+    const cab = new THREE.SpotLight(TK.lin("#fff4dc"), 0, 60, .35, .5, 1.2); cab.position.set(-11, 1.4, 0); cab.target.position.set(-40, .2, 0); tr.add(cab); tr.add(cab.target);
+    tr.position.set(0, .06, TOWN.RAIL.z1 - 21); tr.visible = false; CR.group.add(tr); CR.train = { group: tr, cars, spill, cab, x: t => -19.8 - 15.2*t };
+    // people waiting behind the far barrier, under umbrellas, watching; the rift lights them from behind
+    const umb = col => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: TK.lin(col), roughness: .35, metalness: 0, side: THREE.DoubleSide });
+      const can = new THREE.Mesh(new THREE.ConeGeometry(.52, .26, 10, 1, true), m); can.position.y = .13; g.add(can);
+      const rib = new THREE.MeshStandardMaterial({ color: TK.lin("#2a2a2a"), roughness: .5, metalness: .6 }), sh = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, 1, 6), rib); sh.name = "shaft"; g.add(sh);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .08, 6), rib); tip.position.y = .3; g.add(tip); return g; };
+    [["suit", 1.15, -10.7, "#1b1d22", .15], ["laundry", 1.85, -11.3, "#7a2a2a", -.1], ["elder", .45, -11.6, "#2a3a5a", .3], ["varsity", 6.1, -10.8, "#e8e6e0", -.25], ["worker", 6.9, -11.5, "", -.4]].forEach(([kind, x, z, col, yaw], i) => {
+      const r = CAST.crowd(kind); r.group.traverse(o => { if (o.isMesh) o.castShadow = true; }); CR.group.add(r.group); r.group.position.set(x, 0, z); r.group.rotation.set(0, yaw, 0); const u = col ? umb(col) : null; if (u) CR.group.add(u);
+      CR.folk.push({ r, u, x, z, yaw, i }); r.group.visible = false; if (u) u.visible = false; }); }
+  CR.stepFolk = (t, dt, snap, on) => { for (const F of CR.folk){ F.r.group.visible = on; if (F.u) F.u.visible = on; if (!on) continue;
+      // umbrella holders: right forearm up, hand at chest height; the umbrella's shaft runs from the hand to the canopy over the head
+      pose(F.r, "idle", t + F.i*1.7, F.u ? { upperArmR: [-.35, 0, -.25], foreArmR: [-1.45, 0, .2] } : { head: [.05, .25, 0] }, null, snap, dt);
+      if (F.u){ const h = wp(F.r.bones.handR).sub(CR.group.position), top = wp(F.r.bones.head).sub(CR.group.position).add(V(.03 + .02*sn(t*1.3 + F.i), .34 + .015*sn(t*.9 + F.i*2), .08));
+        const d = top.clone().sub(h), L = Math.max(.3, d.length()); F.u.position.copy(top); F.u.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+        const sh = F.u.getObjectByName("shaft"); sh.scale.y = L; sh.position.y = -L/2; } } };
+  CR.stepTrain = (t, on) => { const T = CR.train; if (!T) return; T.group.visible = on; if (!on){ T.spill.intensity = T.cab.intensity = 0; return; }
+    T.group.position.x = T.x(t); T.cars.forEach(c => c.update(t)); T.spill.intensity = 6 + sn(t*23)*.8; T.cab.intensity = 14; };
   // Mina (S, STARLIGHT) and her spear, the small rift it kills, the burst
   const mina = CAST.mina(); mina.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const ST = { spear: FX.spear(2.2, "#cfe6ff"), rift: FXM.rift(), burst: FX.sprite(FX.glowTex(), "#cfe6ff", 1), light: new THREE.PointLight(TK.lin("#bcd8ff"), 0, 40, 1.6), glints: new THREE.Group(), hand: FX.sprite(FX.glowTex(), "#cfe6ff", .5) };
@@ -133,9 +157,17 @@ EP.PARTS[1] = (ctx) => {
   let T = 0;
   const look = (pos, at, mm, roll = 0, hh = 0) => { cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(at);
     if (hh){ cam.rotateY(hh*(sn(T*.83 + 1.1)*.55 + sn(T*1.91 + .3)*.3 + sn(T*4.7)*.08)); cam.rotateX(hh*(sn(T*1.07 + 2.2)*.5 + sn(T*2.33)*.28 + sn(T*5.9 + 1)*.07)); roll += hh*.6*(sn(T*.61 + .7)*.7 + sn(T*1.7)*.3); }
-    if (roll) cam.rotateZ(roll); if (mm){ cam.fov = EP.fov(mm); } cam.updateProjectionMatrix(); };
+    // gate weave: the frame sits a hair differently on each film frame (24 a second), as a print through a projector does
+    const fr = Math.floor(T*24), hw = k => (Math.sin(fr*12.9898 + k*78.233)*43758.5453 % 1); cam.rotateX(hw(1)*.00045); cam.rotateY(hw(2)*.00035);
+    if (roll) cam.rotateZ(roll); if (mm){ cam.fov = EP.fov(mm); } cam.updateProjectionMatrix();
+    // the lens: wider glass bends the frame a little more and softens its corners
+    const LP = PLAYER.post && PLAYER.post.lens; if (LP && LP.uniforms.uBarrel){ const f = mm || 35; LP.uniforms.uBarrel.value = .05 + .3*Math.max(0, Math.min(1, (40 - f)/20)); LP.uniforms.uSoft.value = f > 60 ? .35 : .6; } };
   const camDir = V(), focus = (p, ap = .003, mb = .01) => { if (!p){ PLAYER.dof(0); return; } cam.updateMatrixWorld(true); cam.getWorldDirection(camDir); PLAYER.dof(Math.max(.2, p.clone().sub(cam.position).dot(camDir)), ap, mb); };
-  const grade = o => PLAYER.grade(o);
+  // the film look on every shot (audit C4): highlights roll off, fine two-layer grain at 24 a second, a breath of flicker,
+  // teal in the shadows and warmth in the highlights on top of each shot's own grade
+  const grade = o => { PLAYER.grade(o); const P = PLAYER.post; if (!P || !P.grade) return; const R = P.grade.uniforms; if (!R.uRoll) return;
+    R.uRoll.value = .9; R.uGrainS.value = 1.6; R.uGrain.value = .05; R.uFlick.value = .016;
+    R.uShadowT.value.add(V(-.006, .004, .012)); R.uHighT.value.add(V(.014, .006, -.008)); };
   const wp = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V()); };
   const pose = (rig, name, t, bones, face, snap, dt) => { rig.exprLock = face || null; driveRig(rig, name, t, snap ? 1 : Math.max(dt, 1/60));
     if (bones) for (const n in bones){ const b = rig.bones[n]; if (!b) continue; const v = bones[n]; b.rotation.set(v[0], v[1], v[2]); } };
@@ -154,15 +186,15 @@ EP.PARTS[1] = (ctx) => {
     CR.sig.intensity = CR.xs ? (Math.floor(t*2) % 2 ? .6 : 3) : (sn(t*PI*2*1.1) > 0 ? 3 : .2); CR.col.group.visible = false; lens({ wet: .6, drops: .45, sheet: .2, streak: .4 }); };
   const apply = (t, dt, snap) => { T = t; if (CR.xs) CR.xs.step(t); const fl = flashAt(t); BOLT = false; STRIKES.forEach(s => { s.g.visible = boltOn(s, t); if (s.g.visible) BOLT = true; });
     flashL.intensity = fl*9; renderer.toneMappingExposure = 1.05 + fl*.6; kag.group.visible = false; card.visible = false; phone.visible = false; phoneLight.intensity = 0;
-    for (const c of [CR.car, heroCar, driveCar]) c.group.visible = false;
+    for (const c of [CR.car, heroCar, driveCar]) c.group.visible = false; CR.stepTrain(t, false); CR.stepFolk(t, dt, snap, false);
     /* 1 · 0-3: the hook. Low on the wet road; three strikes, the bells, the rift tears open on the third */
-    if (t < 3.0){ const k = t/3.0; crossNight(t, dt, snap, k);
+    if (t < 3.0){ const k = t/3.0; crossNight(t, dt, snap, k); CR.stepTrain(t, t < 2.9); CR.stepFolk(t, dt, snap, true);
       CR.rift.setState(t < 2.25 ? "hairline" : t < 2.6 ? "spreading" : "web"); const open = sm(2.2, 2.8, t); CR.tear.visible = open > .02; CR.tear.scale.set(.25 + open*1.6 + sn(t*11)*.08, open*1.3, 1); CR.tear.material.opacity = open*(.75 + sn(t*13)*.15);
       CR.rl.intensity = open*7 + fl*3; CR.hl.intensity = 0;
       const O = CR.group.position; look(V(1.0 - k*.3, .55 + k*.15, 9.5 - k*1.6).add(O), V(3.3, 2.5 + k*.6, -7).add(O), 24, -.02, .0018); grade({ con: .1, warm: -.6, sat: .9, vig: .2 });
       focus(V(2003.5, 1.5, -2), .0016, .006); return; }
     /* 2 · 3-7.6: ten years ago. The hatchback, lamps up, rolls over the tracks toward the tear and into it; white-violet at the end */
-    if (t < 7.6){ const lt = t - 3, k = lt/4.6; crossNight(t, dt, snap, k); CR.rift.setState("web");
+    if (t < 7.6){ const lt = t - 3, k = lt/4.6; crossNight(t, dt, snap, k); CR.stepFolk(t, dt, snap, true); CR.rift.setState("web");
       const c = CR.car, z = lerp(9.5, -6.6, ioS(k)*.88 + k*.12); c.group.visible = sm(.86, .97, k) < .95; c.group.position.set(3.75, 0, z); lights(c, true); c.update(t, snap ? 1 : Math.max(dt, .016));
       CR.tear.visible = true; CR.tear.scale.set(1.3 + sn(t*9)*.08 + k*.9, 1 + k*.3, 1); CR.tear.material.opacity = .8 + sn(t*13)*.15;
       CR.rl.intensity = 7 + sn(t*5)*2 + k*9; CR.hl.intensity = 9; CR.hl.position.set(3.75, .9, z - 1.6); CR.hl.target.position.set(3.6, .3, z - 9);
@@ -269,18 +301,43 @@ EP.PARTS[1] = (ctx) => {
     { src: "sfx/motif", t0: 2.5, vol: .5 },
     { src: "tr/rumble.mp3", t0: 2.4, vol: .6 },
     { src: "sfx/engine", t0: 3.0, t1: 7.4, loop: true, vol: t => .35*fade(3, 3.4, 6.8, 7.4)(t) },
-    { src: "tr/boom.mp3", t0: 7.5, vol: .5, lp: 900 }, { src: "tr/riser.mp3", t0: 11.0, vol: .3 }, { src: "tr/boom.mp3", t0: 12.05, vol: .7, lp: 2600 }, { src: "sfx/motif", t0: 12.3, vol: .4 },
+    { src: "tr/boom.mp3", t0: 7.5, vol: .5, lp: 900 }, { src: "tr/riser.mp3", t0: 11.0, vol: .3 }, { src: "tr/boom.mp3", t0: 12.05, vol: .3, lp: 2600 }, { src: "sfx/motif", t0: 12.3, vol: .4 },
     { src: "sfx/static", t0: 17.2, vol: .12, lp: 4000 },
     { src: "sfx/engine", t0: 18.6, t1: 21.8, loop: true, vol: t => .4*fade(18.6, 19, 21.4, 21.8)(t) },
     { src: "sfx/popup", t0: 20.95, vol: .7 },
-    { src: "gen/buzz", t0: 21.92, vol: .38, lp: 5000 }, // the phone vibrating (made in the page; it used to be the headlamp motor sound)
-    { src: "tr/thunder.mp3", t0: 23.15, vol: .9 }, { src: "tr/thunder.mp3", t0: 24.1, vol: .7 },
-    { src: "tr/riser.mp3", t0: 23.9, vol: .55 },
+    { src: "gen/buzz", t0: 21.92, vol: .3, lp: 5000 }, // the phone vibrating (made in the page; it used to be the headlamp motor sound)
+    { src: "tr/thunder.mp3", t0: 23.15, vol: .65 }, { src: "tr/thunder.mp3", t0: 24.1, vol: .7 },
+    { src: "tr/riser.mp3", t0: 23.9, vol: .4 },
     { src: "sfx/rain", t0: 24.8, t1: 30, loop: true, lp: 2000, vol: t => .12*fade(24.8, 25.2, 29, 30)(t) },
     { src: "sfx/popup", t0: 26.6, vol: .6 }, { src: "sfx/engine", t0: 26.65, t1: 30, loop: true, vol: t => .22*fade(26.45, 26.8, 29.2, 30)(t) },
     { src: "tr/thunder.mp3", t0: 25.95, vol: .45, lp: 900 },
-    { src: "tr/boom.mp3", t0: 27.6, vol: 1 }, { src: "sfx/motif", t0: 27.8, vol: .7 },
+    { src: "tr/boom.mp3", t0: 27.6, vol: .7 }, { src: "sfx/motif", t0: 27.8, vol: .5 }, // levels set so hits under the narration stay below full scale; the player's limiter catches the rest
   ];
+  /* the page-made mix (trailer/js/score.js): every note of music and every effect computed in the page. Used by the copy that carries no sound files,
+     and by the repo page with ?made=1 to compare. Same moments and levels as the list above; the score replaces the drone and the train joins the hook */
+  const MADE = window.AUDIO_BASE === null || /[?&]made=1/.test(location.search);
+  if (MADE){ sounds.length = 0; sounds.push(
+    { src: "gen/score", t0: 0, t1: 36.2, real: true, vol: .8 },
+    { src: "gen/train", t0: 0, t1: 4.6, vol: .85 },
+    { src: "gen/xbell", t0: 0, t1: 7.6, loop: true, lp: 6500, vol: t => (.3 - .12*sm(2.4, 2.9, t))*fade(0, .12, 6.9, 7.55)(t) },
+    { src: "gen/xbell", t0: 22.95, t1: 24.8, loop: true, lp: 3200, vol: t => .17*fade(22.95, 23.2, 24.3, 24.8)(t) },
+    { src: "gen/rain", t0: 0, t1: 7.6, loop: true, lp: 3000, vol: t => .3*fade(0, .2, 7.3, 7.6)(t) },
+    { src: "gen/rain", t0: 23.0, t1: 24.8, loop: true, lp: 3000, vol: .3 },
+    { src: "gen/thunder", t0: .12, vol: .6 }, { src: "gen/thunderFar", t0: 1.3, vol: .4, lp: 1200 }, { src: "gen/thunder2", t0: 2.2, vol: .55 },
+    { src: "gen/motif", t0: 2.5, vol: .45 },
+    { src: "gen/rumble", t0: 2.4, vol: .45 },
+    { src: "gen/engine", t0: 3.0, t1: 7.4, loop: true, vol: t => .35*fade(3, 3.4, 6.8, 7.4)(t) },
+    { src: "gen/boom", t0: 7.5, vol: .5, lp: 900 }, { src: "gen/riser", t0: 11.0, vol: .3 }, { src: "gen/boom", t0: 12.05, vol: .3, lp: 2600 }, { src: "gen/motif", t0: 12.3, vol: .4 },
+    { src: "gen/static", t0: 17.2, vol: .12, lp: 4000 },
+    { src: "gen/engine", t0: 18.6, t1: 21.8, loop: true, vol: t => .4*fade(18.6, 19, 21.4, 21.8)(t) },
+    { src: "gen/popup", t0: 20.95, vol: .7 },
+    { src: "gen/buzz", t0: 21.92, vol: .3, lp: 5000 },
+    { src: "gen/thunder", t0: 23.15, vol: .45 }, { src: "gen/thunder2", t0: 24.1, vol: .5 },
+    { src: "gen/riser2", t0: 23.9, vol: .4 },
+    { src: "gen/rain", t0: 24.8, t1: 30, loop: true, lp: 2000, vol: t => .12*fade(24.8, 25.2, 29, 30)(t) },
+    { src: "gen/popup", t0: 26.6, vol: .6 }, { src: "gen/engine", t0: 26.65, t1: 30, loop: true, vol: t => .22*fade(26.45, 26.8, 29.2, 30)(t) },
+    { src: "gen/thunderFar", t0: 25.95, vol: .35, lp: 900 },
+    { src: "gen/boomTitle", t0: 27.6, vol: .7 }, { src: "gen/motif", t0: 27.8, vol: .5 }); }
   VO.forEach(([t0], i) => sounds.push({ src: "tr/TN" + (i + 1) + ".mp3", t0, vol: 1, real: true }));
   const cues = [];
   const cards = [{ id: "title", t0: 27.6, t1: 30.2, fin: .08, fout: .01, cls: "tagcard trcard", html: `<div class="title"><i>AFTERLIGHT</i><span>Episode 1 · The Last Train</span></div>` }];
