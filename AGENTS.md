@@ -33,6 +33,8 @@ Add a model: builder in the matching js file (returns a THREE.Group in metres, b
 line in `catalog.js` with `status: "art"` (from Sam's sheets) or `"bible"` (from text only = proposal).
 
 ## Reference art for AFTERLIGHT (NOT in this repo, too big)
+- Every AFTERLIGHT image (sheets, blueprints, Ep1 references, site images): github.com/samrat10000/ASSESTS-MAX
+  (characters/ creatures/ props/ sets/ vehicles/ episodes/ site/ wip/, same layout as the old `assets/`).
 - Approved sheets, keyframes, `shots.json` (all 51 shots P1-P7): github.com/samrat10000/Hinterland- , folder `afterlight/`
   (`01-EP1-Keyframes-P1-P4/.../shots.json`, `03-EP1-Continuity`, `05-Kagari-Art-and-Head-Studies`, `06-CP01-02-Hatchback`).
 - Blender series repo `../afterlight/` has `BIBLE.md` and `assets/REGISTRY.md`. Bible tie-breaker: `docs/STORY-BIBLE.md`.
@@ -44,7 +46,7 @@ line in `catalog.js` with `status: "art"` (from Sam's sheets) or `"bible"` (from
   Example: `lab: Mina gets the STARLIGHT shield action (codex)`.
 - End of session: update STATE.md (status + Next) and add one line to docs/LOG.md. Push. Then from the studio root:
   `git add afterlight-web-MAX && git commit -m "afterlight-web-MAX: <what>" && git push` (moves the umbrella pointer).
-- Never commit renders, videos or .blend/.glb: they stay on disk (see .gitignore). All PNG/JPG images live in `assets/` (Sam 12-11), see assets/README.md.
+- Never commit renders, videos or .blend/.glb: they stay on disk (see .gitignore). All PNG/JPG images live in their own repo, github.com/samrat10000/ASSESTS-MAX (moved 12-12 from `assets/`, same layout, see its README.md). Never add images here.
 - Quality floor: equal to or better than the approved sheets and the current lab. Never a downgrade.
 - Hand-offs between agents go in STATE.md, not only in chat.
 - Write `awaiting Sam` in the Next line when the task needs Sam (the studio runner stops on it).

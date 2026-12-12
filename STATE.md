@@ -1,6 +1,6 @@
 # afterlight-web-MAX · STATE
 
-Updated: 2026-12-11 (Claude, Duet)
+Updated: 2026-12-12 (Claude, Duet)
 Working now: nobody
 
 ## Status
@@ -23,7 +23,8 @@ Working now: nobody
   Headless play test passes (boot, walk, drive, 60 s of rain at night, map jump, rift, low detail: 0 errors).
   NOT yet seen in a real browser (no WebGL here).
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
-- assets/ holds Sam's images (pushed 12-11), see assets/README.md.
+- Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX, same layout
+  as the old assets/ folder. assets/ was removed here with a normal commit; the old history still holds the images.
 
 ## Next
 Version 6 (only when Sam asks; Claude stopped after the Version 5 push as agreed): the screens pass once they can be seen in a
@@ -31,6 +32,7 @@ real browser, walk-in rooms in the Halcyon garage and the bathhouse, platform wa
 flags after seeing the pages.
 
 ## Open
+- The images are still in this repo's git history (about 1.4 GB). Rewriting history to drop them is Sam's call.
 - The studio umbrella pointer was not moved for this push (the umbrella repo isn't reachable from Claude Duet).
 - Missing art: approved sheets 19-36 (Collector, ledger, Mina/Nia/Sugi turnarounds, cockpit...), 77 keyframes,
   P5-P7 mood strips, CP03-CP09. Models from those are built from text and mood frames until the art arrives.

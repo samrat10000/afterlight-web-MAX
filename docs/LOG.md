@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · images moved out: assets/ (673 PNG/JPG + README, 1.4 GB) now lives in github.com/samrat10000/ASSESTS-MAX, same layout; removed here with a normal commit, history not rewritten
 - 2026-12-11 · Claude (Duet) · Version 5: the station hall dressed (departure board, ticket machines, fare chart, seats, clock, posters) with station staff and people waiting on both platforms; pushed to main, then stopped as Sam asked
 - 2026-12-11 · Claude (Duet) · Version 4: four new crowd kinds (lab 121 models, the town crowd now in nine outfits); the corner shop is a walk-in interior with a clerk at the till
 - 2026-12-11 · Claude (Duet) · Version 3: lab now 117 models (12 named places from town.js); five of the cast walk the town and show on the map; about 1,300 small things added at wall feet and kerbs (town.js buildSmall); town.js split so places, crossings, portals and track can be built alone.
