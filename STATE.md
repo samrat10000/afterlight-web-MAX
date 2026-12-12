@@ -23,8 +23,9 @@ Working now: nobody
   Headless play test passes (boot, walk, drive, 60 s of rain at night, map jump, rift, low detail: 0 errors).
   NOT yet seen in a real browser (no WebGL here).
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
-- Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX, same layout
-  as the old assets/ folder. assets/ was removed here with a normal commit; the old history still holds the images.
+- Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
+  as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
+  `git submodule update --init assets` = with the art.
 
 ## Next
 Version 6 (only when Sam asks; Claude stopped after the Version 5 push as agreed): the screens pass once they can be seen in a
@@ -33,6 +34,7 @@ flags after seeing the pages.
 
 ## Open
 - The images are still in this repo's git history (about 1.4 GB). Rewriting history to drop them is Sam's call.
+- ASSESTS-MAX's default branch on GitHub is still claude/project-thread-yynlj1 (same commit as main); Sam can set it to main in the repo's settings.
 - The studio umbrella pointer was not moved for this push (the umbrella repo isn't reachable from Claude Duet).
 - Missing art: approved sheets 19-36 (Collector, ledger, Mina/Nia/Sugi turnarounds, cockpit...), 77 keyframes,
   P5-P7 mood strips, CP03-CP09. Models from those are built from text and mood frames until the art arrives.

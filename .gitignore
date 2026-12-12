@@ -12,5 +12,4 @@ node_modules/
 Thumbs.db
 # reference art lives in github.com/samrat10000/Hinterland- (afterlight/)
 refs/
-# images moved 12-12 to github.com/samrat10000/ASSESTS-MAX; an old local assets/ (with the 11 GB Ep1 render frames) stays out of git
-assets/
+# images live in github.com/samrat10000/ASSESTS-MAX, checked out as the assets/ submodule (its own .gitignore keeps the 11 GB Ep1 render frames out)
