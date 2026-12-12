@@ -311,17 +311,20 @@ const LAB = (() => {
   return api;
 })();
 
-/* ---------- bloom (optional: needs the three.js examples to load) ---------- */
-const POST = (() => { let comp = null, bloom = null, grade = null;
-  try { if (THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass){
-    const hf = (renderer.capabilities && renderer.capabilities.isWebGL2 && renderer.extensions && renderer.extensions.has && (renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float")));
-    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
-    comp = new THREE.EffectComposer(renderer, rt); comp.addPass(new THREE.RenderPass(LAB.scene, LAB.cam));
-    if (THREE.UnrealBloomPass){ bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .5, .9); comp.addPass(bloom); }
-    grade = new THREE.ShaderPass(TK.gradeShader); comp.addPass(grade); } } catch (e) { comp = null; }
-  if (!comp || !bloom){ $("glowbtn").hidden = true; }
-  return { render(scene, cam){ if (comp){ if (bloom) bloom.enabled = !!APP.glow; grade.uniforms.uTime.value = APP.t || 0; grade.uniforms.uGrain.value = LAB.st.finish === "colour" ? .03 : 0; grade.uniforms.uVig.value = LAB.st.finish === "colour" ? .32 : 0; comp.render(); } else renderer.render(scene, cam); },
-    resize(w, h){ if (comp){ comp.setSize(w, h); comp.setPixelRatio && comp.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); } } };
+/* ---------- post (Version 6, js/post.js): MSAA or FXAA, bloom, the lens, the grade; the "colour" finish gets the film look ---------- */
+const POST = (() => { const P = TK.post(renderer, LAB.scene, LAB.cam, { quality: "high" }); P.scene = LAB.scene; let n = 0;
+  if (!P.comp || !P.bloom){ $("glowbtn").hidden = true; }
+  const TINT = { studio: [[-.006, 0, .012], [.01, .005, -.006], 1.02], rain: [[-.012, 0, .024], [.0, .006, .014], .88], rift: [[.008, -.006, .02], [.02, .0, .02], .96],
+    garage: [[.0, -.004, -.01], [.024, .01, -.016], 1.04], dusk: [[-.01, -.002, .018], [.03, .012, -.02], 1.08] };
+  return { render(scene, cam){ if (!P.comp){ renderer.render(scene, cam); return; } const col = LAB.st.finish === "colour", t = APP.t || 0, tn = TINT[APP.light] || TINT.studio, rain = APP.light === "rain";
+      if (P.bloom) P.bloom.enabled = !!APP.glow;
+      const R = P.grade.uniforms; R.uTime.value = t; R.uGrain.value = col ? .026 : 0; R.uVig.value = col ? .32 : 0; R.uCon.value = col ? .2 : 0; R.uSat.value = col ? tn[2] : 1;
+      R.uShadowT.value.set(...(col ? tn[0] : [0, 0, 0])); R.uHighT.value.set(...(col ? tn[1] : [0, 0, 0])); R.uBox.value = 0;
+      if (P.lens){ P.lens.enabled = col; const L = P.lens.uniforms; L.uTime.value = t; L.uHal.value = APP.light === "rift" || APP.light === "garage" ? .7 : .4; L.uCA.value = .5; L.uWet.value = rain ? .7 : 0;
+        L.uStreak.value = rain || APP.light === "rift" ? .5 : .15; L.uSheet.value = rain ? .6 : 0; L.uSheetCol.value.setRGB(.35, .42, .6); L.uShaft.value = 0; L.uDrops.value = 0; }
+      if (++n === 30 || n === 240) TK.checkPrograms(renderer, P, LAB.scene);
+      P.render(); },
+    resize(w, h){ P.setSize(w, h); } };
 })();
 
 /* ---------- shell: resize, modes, sheets on phones, lights, boot ---------- */

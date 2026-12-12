@@ -73,7 +73,7 @@ const KEYS = [ // hour, sky top, horizon, ground, sun colour, sun power, fog, ex
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function keyAt(h){ let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++; const a = KEYS[i], b = KEYS[i + 1], k = sm(0, 1, (h - a[0])/(b[0] - a[0]));
   const mix = j => _c1.copy(lin(a[j])).lerp(lin(b[j]), k).clone(); return { top: mix(1), hor: mix(2), bot: mix(3), sun: mix(4), pow: lerp(a[5], b[5], k), fog: mix(6), exp: lerp(a[7], b[7], k) }; }
-const sunDir = new V3(), moonDir = new V3();
+const sunDir = new V3(), moonDir = new V3(), _fogSun = new THREE.Color();
 function setSky(dt){
   const h = G.clock, a = (h - 6)/12*PI; sunDir.set(Math.cos(a)*.86, Math.sin(a), -.42 - Math.cos(a)*.1).normalize(); moonDir.set(-Math.cos(a)*.7, -Math.sin(a)*.9 + .15, .5).normalize();
   const K = keyAt(h), night = sm(.08, -.18, sunDir.y), wet = G.wetK, rift = G.riftK;
@@ -83,6 +83,10 @@ function setSky(dt){
   U.uBot.value.copy(K.bot); U.uSunCol.value.copy(K.sun);
   scene.fog.color.copy(K.fog).lerp(night > .5 ? new THREE.Color("#141820") : new THREE.Color("#7a8088"), wet*.7).lerp(new THREE.Color("#2a1440"), rift*.6);
   scene.fog.density = (G.quality === "low" ? .0022 : .0014) + wet*.0035 + rift*.0012;
+  // Version 6: height fog (thick in the valley, thin on the hills), the sun's colour in it when you look toward the sun
+  { const mist = sm(4.5, 5.8, h)*sm(7.8, 6.2, h); // a morning mist in the valley
+    const dens = .0009 + wet*.0042 + rift*.0016 + night*.0003 + mist*.0035, fall = .022 - wet*.008 + mist*.03;
+    _fogSun.copy(K.sun).multiplyScalar(sm(-.05, .1, sunDir.y)*(.55 - wet*.4)*(1 - rift*.7)); TK.setFog(true, dens, fall, -2, 6 - wet*3, sunDir, _fogSun); }
   const above = Math.max(0, sunDir.y); sun.intensity = K.pow*sm(-.02, .12, sunDir.y)*(1 - wet*.75)*(1 - rift*.6); sun.color.copy(K.sun);
   moon.intensity = night*.32*(1 - wet*.6); moon.color.set(rift > .5 ? 0x9a70e0 : 0x8aa0d8);
   hemi.color.copy(K.hor).lerp(K.top, .4).multiplyScalar(1.0); hemi.groundColor.copy(K.bot).multiplyScalar(1.4); hemi.intensity = .42 + (1 - night)*.18 - wet*.05 + night*.12;
@@ -209,11 +213,16 @@ function carStep(dt, input){
 
 /* ---------- the environment light for reflections, made from the current sky; remade when the hour moves ---------- */
 const ENV = (() => { let last = null, tex = null; const sc = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), cols = new Float32Array(g.attributes.position.count*3);
+  const skyCopy = new THREE.Mesh(SKY.mesh.geometry, SKY.mesh.material); skyCopy.scale.setScalar(50); skyCopy.frustumCulled = false; // Version 6: the env sees the real sky
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 24), new THREE.MeshBasicMaterial({ color: 0x3a342c })); ground.rotation.x = -Math.PI/2; ground.position.y = -1.5;
   g.setAttribute("color", new THREE.BufferAttribute(cols, 3)); const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }); sc.add(new THREE.Mesh(g, m));
-  return { update(force){ const key = Math.round(G.clock*3) + G.weather; if (!force && key === last) return; last = key; const U = SKY.U, p = g.attributes.position;
+  return { update(force){ const key = Math.round(G.clock*3) + G.weather + G.quality; if (!force && key === last) return; last = key; const U = SKY.U, p = g.attributes.position;
       for (let i = 0; i < p.count; i++){ const y = p.getY(i)/10; const c = y > 0 ? U.uHor.value.clone().lerp(U.uTop.value, Math.pow(y, .6)) : U.uHor.value.clone().lerp(U.uBot.value, Math.min(1, -y*4));
         const sd = Math.max(0, (p.getX(i)*sunDir.x + p.getY(i)*sunDir.y + p.getZ(i)*sunDir.z)/10); c.add(U.uSunCol.value.clone().multiplyScalar(Math.pow(sd, 6)*sun.intensity*.8)); cols.set([c.r, c.g, c.b], i*3); }
-      g.attributes.color.needsUpdate = true; const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, .04); pm.dispose(); if (tex) tex.dispose(); tex = rt.texture; scene.environment = tex; } }; })();
+      g.attributes.color.needsUpdate = true;
+      if (G.quality !== "low"){ if (!skyCopy.parent){ sc.children[0].visible = false; sc.add(skyCopy, ground); } ground.material.color.copy(U.uBot.value).multiplyScalar(1.6); }
+      else if (skyCopy.parent){ sc.remove(skyCopy, ground); sc.children[0].visible = true; }
+      const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, .04, .1, 1000); pm.dispose(); if (tex) tex.dispose(); tex = rt.texture; scene.environment = tex; } }; })();
 
 /* ---------- you: the player on foot ---------- */
 const PL = { rig: null, p: new V3(), y: 0, vy: 0, v: new V3(), yaw: 0, ta: 0, act: "idle", inCar: false, id: "kagari", spd: 0, emote: null, emoteT: 0 };
@@ -439,15 +448,47 @@ function tileStep(){ if (!TILES || !TILES.length){ TILES = []; scene.traverse(o 
 function forestStep(){ const cp = cam.position; for (const im of FOREST){ const c = im.userData.chunk, d = Math.hypot(c.x - cp.x, c.z - cp.z); im.visible = d < (c.lod ? 3400 : (G.quality === "low" ? 500 : 900)); im.castShadow = !c.lod && d < 260 && G.quality !== "low"; } }
 const FOREST = [];
 
-/* ---------- post: a little bloom on the lamps, then the lab's film grade (grain, vignette) ---------- */
-const POST = (() => { let comp = null, bloom = null, grade = null;
-  try { if (THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass){ const hf = renderer.capabilities.isWebGL2;
-      const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
-      comp = new THREE.EffectComposer(renderer, rt); comp.addPass(new THREE.RenderPass(scene, cam));
-      if (THREE.UnrealBloomPass){ bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .5, .55, .92); comp.addPass(bloom); }
-      grade = new THREE.ShaderPass(TK.gradeShader); comp.addPass(grade); } } catch (e) { comp = null; }
-  return { render(){ if (comp){ grade.uniforms.uTime.value = G.t; grade.uniforms.uGrain.value = .028; grade.uniforms.uVig.value = .3; if (bloom) bloom.strength = .32 + TOWN.U.uNight.value*.45 + G.riftK*.3; comp.render(); } else renderer.render(scene, cam); },
-    resize(w, h){ if (comp){ comp.setSize(w, h); } } }; })();
+/* ---------- post (Version 6): MSAA or FXAA, bloom, the lens (halation, shafts, wet streaks, drops, rain sheet), the grade ---------- */
+const POST = (() => { const P = TK.post(renderer, scene, cam, { quality: G.quality }); P.scene = scene; return P; })();
+const _sunScr = new V3(), _sheet = new THREE.Color();
+function postStep(dt){ const night = TOWN.U.uNight.value, wet = G.wetK, rift = G.riftK, hi = G.quality !== "low";
+  if (POST.bloom){ POST.bloom.strength = .32 + night*.45 + rift*.3 + wet*.08; POST.bloom.radius = .55 + wet*.15; }
+  const cine = G.cam === "low" || G.cam === "drone" || G.cam === "still";
+  if (POST.lens){ const L = POST.lens.uniforms; L.uTime.value = G.t; TK.sunOnScreen(cam, sunDir, _sunScr); L.uSun.value.copy(_sunScr); L.uSunCol.value.copy(SKY.U.uSunCol.value);
+    L.uShaft.value = hi ? sm(-.02, .08, sunDir.y)*(.35 + .65*sm(.5, .12, sunDir.y))*(1 - wet*.8)*(1 - rift) : 0;
+    L.uHal.value = .3 + night*.5 + rift*.4; L.uCA.value = cine ? 1.0 : .55; L.uWet.value = wet*(.45 + night*.55);
+    L.uStreak.value = (night*.55 + rift*.25)*(cine ? 1 : .6); L.uDrops.value += ((cine && G.mode === "play" ? wet : 0) - L.uDrops.value)*(1 - Math.exp(-dt*1.5));
+    L.uSheet.value = wet*(1 - rift*.5); _sheet.copy(scene.fog.color).multiplyScalar(1.6).addScalar(.06); L.uSheetCol.value.copy(_sheet); }
+  if (POST.grade){ const R = POST.grade.uniforms, gold = sm(15.5, 17.6, G.clock)*sm(19.6, 18.4, G.clock); R.uTime.value = G.t; R.uGrain.value = .026 + night*.012; R.uVig.value = .3 + (cine ? .08 : 0);
+    R.uCon.value = .22 - wet*.08; R.uSat.value = 1.04 + gold*.06 - wet*.16 - night*.05;
+    R.uShadowT.value.set(-.008 - night*.006, .002, .016 + night*.012 + wet*.008); R.uHighT.value.set(.012 + gold*.022, .006 + gold*.006, -.008 - gold*.014);
+    R.uBox.value += ((cine ? 1 : 0) - R.uBox.value)*(1 - Math.exp(-dt*3)); }
+  if (G.frameN === 30 || G.frameN === 240){ const bad = TK.checkPrograms(renderer, POST, scene); if (bad.length) console.warn("switched off after a shader failed on this device:", bad.join(", ")); }
+  // a phone that can't keep up drops to Lighter once, and says so
+  if (G.mode === "play" && hi && !G.autoDropped){ G.fpsAcc = (G.fpsAcc || 0) + dt; G.fpsN = (G.fpsN || 0) + 1;
+    if (G.fpsAcc > 6){ const fps = G.fpsN/G.fpsAcc; G.fpsAcc = 0; G.fpsN = 0; if (fps < 24){ G.autoDropped = true; setQuality("low"); G.noteTxt = "Switched to Lighter so it runs smoothly"; G.noteUntil = G.t + 5; } } } }
+
+/* ---------- light in the air (Version 6): a soft cone under every street lamp at night, thicker in rain ---------- */
+const CONES = (() => { const U = { uNight: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 } }; let mesh = null;
+  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 aCol; attribute float aH; varying vec3 vC; varying float vH; varying vec3 vW; varying vec3 vN;
+      void main(){ vC = aCol; vH = aH; vec4 wp = modelMatrix*vec4(position, 1.); vW = wp.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*wp; }`,
+    fragmentShader: `uniform float uNight, uWet, uTime; varying vec3 vC; varying float vH; varying vec3 vW; varying vec3 vN;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5); }
+      void main(){ vec3 V = normalize(cameraPosition - vW); float side = pow(abs(dot(normalize(vN), V)), 1.6);
+        float d = length(cameraPosition - vW); float far = 1. - smoothstep(60., 160., d); float near = smoothstep(.5, 3., d);
+        float fall = pow(vH, 1.4); // bright at the lamp, fading to the ground
+        float rain = 1.; if (uWet > 0.){ vec2 q = vec2(atan(vW.z, vW.x)*40., vW.y*6. + uTime*14.); rain = .7 + .6*step(.82, h21(floor(q)))*uWet; }
+        float a = side*fall*far*near*uNight*(.10 + uWet*.16)*rain; gl_FragColor = vec4(vC*a, 1.); }` });
+  return { U, build(lamps){ const P = [], N = [], C = [], H = [], I = []; const seg = 14;
+      for (const L of lamps){ const gy = TOWN.groundAt(L.x.x, L.x.z, L.x.y), hh = L.x.y - gy; if (hh < 4.2 || L.r < 8) continue; const c = lin(L.col), r0 = .18, r1 = Math.min(4.2, L.r*.42), b = P.length/3;
+        for (let k = 0; k <= seg; k++){ const a = k/seg*PI*2, cx = Math.cos(a), cz = Math.sin(a);
+          P.push(L.x.x + cx*r0, L.x.y - .25, L.x.z + cz*r0, L.x.x + cx*r1, gy + .05, L.x.z + cz*r1); N.push(cx, .3, cz, cx, .3, cz); for (let q = 0; q < 2; q++) C.push(c.r, c.g, c.b); H.push(1, 0); }
+        for (let k = 0; k < seg; k++){ const a = b + k*2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      if (!P.length) return null;
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("aCol", new THREE.Float32BufferAttribute(C, 3));
+      g.setAttribute("aH", new THREE.Float32BufferAttribute(H, 1)); g.setIndex(I); g.computeBoundingSphere(); mesh = new THREE.Mesh(g, m); mesh.renderOrder = 4; mesh.frustumCulled = false; scene.add(mesh); return mesh; },
+    step(){ U.uNight.value = sm(.25, .7, TOWN.U.uNight.value); U.uWet.value = G.wetK; U.uTime.value = G.t; if (mesh) mesh.visible = U.uNight.value > .01 && G.quality !== "low"; } }; })();
 
 /* ---------- places: what the map and the title cards call each part of town ---------- */
 const PLACES = [
@@ -507,7 +548,7 @@ function setHour(h){ G.clockTarget = h; G.clockFrom = G.clock; G.clockT = 0; mar
 function setWeather(w){ G.weather = w; mark("weather", w); store.set("weather", w); }
 function setCam(c){ G.cam = c; if (c === "still") CAMR.still = cam.position.clone(); mark("cam", c); }
 function setQuality(q){ G.quality = q; renderer.setPixelRatio(q === "low" ? 1 : Math.min(devicePixelRatio || 1, 1.75)); sun.shadow.mapSize.set(q === "low" ? 2048 : 4096, q === "low" ? 2048 : 4096); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
-  GRASS.reset(); resize(); mark("quality", q); store.set("quality", q); }
+  if (POST.quality !== q) POST.setQuality(q); ENV.update(true); GRASS.reset(); resize(); mark("quality", q); store.set("quality", q); }
 function mark(group, val){ document.querySelectorAll(`[data-${group}]`).forEach(b => b.classList.toggle("on", b.dataset[group] === String(val))); }
 function toggleUI(force){ G.ui = force ?? !G.ui; document.body.classList.toggle("clean", !G.ui); }
 function toggleGuide(){ G.guide = !G.guide; $("guide").hidden = !G.guide; }
@@ -553,7 +594,7 @@ async function boot(){ const list = $("steps"), add = (t) => { const li = docume
   try {
     for (const [name, fn] of TOWN.steps()){ const li = add(name); await tick(); fn(); li.classList.add("done"); }
     let li = add("Putting it all on the set"); await tick(); const town = TOWN.meshes(); scene.add(town); town.traverse(o => { if (o.isInstancedMesh && o.name === "forest") FOREST.push(o); }); COL.build(TOWN.coll); li.classList.add("done");
-    li = add("The water, the lamps and the sky"); await tick(); WATER.build(TOWN.water); POOLS.build(TOWN.lamps); SMOKE = makeSmoke(); CLOCK = makeClock(); li.classList.add("done");
+    li = add("The water, the lamps and the sky"); await tick(); WATER.build(TOWN.water); POOLS.build(TOWN.lamps); CONES.build(TOWN.lamps); SMOKE = makeSmoke(); CLOCK = makeClock(); li.classList.add("done");
     li = add("The hatchback and the town's cars"); await tick(); buildHero(); buildLoops(); buildTraffic(G.quality === "low" ? 12 : 20); li.classList.add("done");
     li = add("Trains and the crossings"); await tick(); buildTrains(); buildXings(); li.classList.add("done");
     li = add("People"); await tick(); buildCrowd(G.quality === "low" ? 24 : 44); li.classList.add("done");
@@ -563,7 +604,7 @@ async function boot(){ const list = $("steps"), add = (t) => { const li = docume
   } catch (e) { console.error(e); add("Something on the set broke: " + (e && e.message || e)).classList.add("err"); } }
 
 /* ---------- the loop ---------- */
-function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); POST.resize(w, h); }
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); POST.setSize(w, h); }
 addEventListener("resize", resize);
 let last = performance.now(), sunSnap = new V3();
 function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last)/1000)); last = now; G.t += dt;
@@ -574,7 +615,7 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   G.wetK += ((G.weather === "rain" ? 1 : 0) - G.wetK)*(1 - Math.exp(-dt*.8)); G.riftK += ((G.weather === "rift" ? 1 : 0) - G.riftK)*(1 - Math.exp(-dt*.6));
   setSky(dt); ENV.update(false);
   if (G.mode === "play"){ const input = readInput(); if ($("map").hidden){ if (PL.inCar){ carStep(dt, input); driveRig(PL.rig, "drive", G.t, dt); } else playerStep(dt, input); }
-    const near = !PL.inCar && Math.hypot(PL.p.x - CAR.p.x, PL.p.z - CAR.p.z) < 3.4; hint(PL.inCar ? (Math.abs(CAR.v) < 2 ? "E  get out" : "") : near ? "E  get in the hatchback" : "");
+    const near = !PL.inCar && Math.hypot(PL.p.x - CAR.p.x, PL.p.z - CAR.p.z) < 3.4; hint(G.noteUntil > G.t ? G.noteTxt : PL.inCar ? (Math.abs(CAR.v) < 2 ? "E  get out" : "") : near ? "E  get in the hatchback" : "");
     const me = PL.inCar ? CAR.p : PL.p, nm = placeAt(me.x, me.z); if (nm !== placeNow){ placeTimer += dt; if (placeTimer > 1.2 || !placeNow){ placeNow = nm; placeTimer = 0; titleCard(nm); } } else placeTimer = 0;
     $("clock").textContent = clockText(); }
   CAR.obj && CAR.obj.update(G.t, dt); if (CAR.obj){ const lit = TOWN.U.uNight.value > .45; }
@@ -584,7 +625,7 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   // the sun's shadow box follows the camera, snapped to its texels so edges don't crawl
   const f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, tx = 180/sun.shadow.mapSize.x; sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx);
   const L = sunDir.y > .02 ? sunDir : moonDir; sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); moon.position.copy(sunSnap).addScaledVector(moonDir, 400); moon.target.position.copy(sunSnap);
-  POST.render(); }
+  CONES.step(); postStep(dt); POST.render(); }
 
 /* ---------- wire the page ---------- */
 function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick = () => setHour(HOURS[b.dataset.hour]));
