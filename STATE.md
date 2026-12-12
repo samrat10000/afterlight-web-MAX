@@ -33,13 +33,23 @@ Working now: nobody
   ones arrive after it leaves. Street life: about 37 parked scooters, 10 utility cabinets, 40 netted rubbish points (own random stream).
   `tools/headless.js city|lab <three pkg>` runs the pages in Node with real three geometry (no GPU): 0 errors, paths through both rooms open,
   11 of 12 waiters board. Shaders are NOT compiled here and nothing is seen yet: first job is a real browser look.
+- Version 6 speed pass (12-12): the far view, resolution and look are unchanged. Town page (city/js/play.js): the sun's shadow map
+  keeps the town drawn in it and redraws the town only when the light moves (more than about 0.09 degree), the shadow box
+  re-centres (12 m), or hour/weather/detail change; people, cars and trains are redrawn over it each frame (SHADOW module).
+  People whose body and shadow can't reach the screen are not drawn, shadowed or posed (VIEW module, decided after the camera moves).
+  Both pages (look.js): the surface noise is read from a 1024 noise texture made once at load (about 40 ms) instead of being
+  worked out per pixel; post.js switches that off first if a scene shader fails on a device. Headless numbers, walking a street:
+  shadow work 1,431k -> 188k triangles a frame, 112 -> 15 meshes; people posed 58 -> 14; town shadow redraws 0 standing still,
+  31 in 10 s with the clock running, every frame while a new hour eases in. Pre-built town file: not done, the geometry is
+  722 MB in memory (13.3M vertices), about 300 MB even packed, over the 32 MB a page file can be. Frame rate, GPU time and
+  shader compile are NOT measured (no GPU here).
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
 ## Next
-awaiting Sam: open both pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow. Version 7, after that look:
+awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.
