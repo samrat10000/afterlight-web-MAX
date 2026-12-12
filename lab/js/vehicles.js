@@ -86,16 +86,25 @@ VEH.hatch = (o = {}) => {
     const pos = [], idx = []; rows.forEach(r => r.forEach(p => pos.push(...p))); for (let r = 0; r < 6; r++) for (let c = 0; c < 8; c++){ const a = r*9 + c; idx.push(a, a + 9, a + 1, a + 1, a + 9, a + 10); }
     const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(idx); q.computeVertexNormals(); return q; };
   const glass = (geo) => { const m = new THREE.Mesh(geo, GL); m.renderOrder = 3; windows.add(m); return m; };
-  glass(pane([.765, .965], .69, [.685, ROOF - .03], -.115, .03)); glass(pane([.735, 1.02], -1.965, [.68, ROOF - .03], -1.55, -.025));
+  glass(pane([.765, .965], .69, [.685, ROOF - .03], -.115, .03));
+  /* the hatch (tailgate): glass in a painted frame, hinged at the back of the roof, opening above the tail panel (the loading sill
+     sits at belt height, as on the old hatch). The parcel shelf rides up with it. api.tailgate(k): 0 shut, 1 open */
+  const HY = ROOF - .012, HZ = -1.548, gate = new THREE.Group(); gate.name = "hatch hinge"; gate.position.set(0, HY, HZ); gate.userData.part = "hatch"; gate.userData.ex = new THREE.Vector3(0, .6, -1.2); g.add(gate);
+  const gateIn = new THREE.Group(); gateIn.position.set(0, -HY, -HZ); gate.add(gateIn);
+  const gateGlass = new THREE.Mesh(pane([.735, 1.02], -1.965, [.68, ROOF - .03], -1.55, -.025), GL); gateGlass.renderOrder = 3; gateIn.add(gateGlass);
   for (const s of [-1, 1]) glass(VEH.sidePanel([[-.685, .975], [-.685, ROOF - .045], [-1.095, ROOF - .045], [-1.18, .975]], .006, y => hg(y) - .012, s));
   // the black rubber round the windscreen and the hatch glass, the cowl, wipers
   const trim = [];
   const ring = (b0, b1, t0, t1) => { for (const s of [-1, 1]) trim.push(strip([[s*b0[0], b0[1], b1], [s*t0[0], t0[1], t1]], .035, .02, "#141313", "", "rubber"));
     trim.push(strip([[-b0[0], b0[1], b1], [b0[0], b0[1], b1]], .035, .02, "#141313", "", "rubber"), strip([[-t0[0], t0[1], t1], [t0[0], t0[1], t1]], .035, .02, "#141313", "", "rubber")); };
-  ring([.77, .962], .695, [.69, ROOF - .025], -.12); ring([.74, 1.015], -1.97, [.685, ROOF - .025], -1.555);
+  ring([.77, .962], .695, [.69, ROOF - .025], -.12);
+  const trim0 = trim.length; ring([.74, 1.015], -1.97, [.685, ROOF - .025], -1.555); const gateTrim = trim.splice(trim0);
   trim.push([TK.at(TK.rbox(1.48, .03, .09, .012), [0, .945, .745]), "#151414", "s", "plastic"]);
   for (const x of [-.36, .3]) trim.push([TK.at(TK.rbox(.62, .012, .02, .005), [x, .975, .72], [-.6, 0, -.05]), "#151414", "s", "rubber"]);
-  trim.push([TK.at(TK.rbox(.5, .012, .02, .005), [0, 1.1, -1.88], [.35, 0, .08]), "#151414", "s", "rubber"]);
+  gateTrim.push([TK.at(TK.rbox(.5, .012, .02, .005), [0, 1.1, -1.88], [.35, 0, .08]), "#151414", "s", "rubber"],             // rear wiper
+    [TK.at(TK.rbox(1.5, .055, .045, .012), [0, .993, -1.988]), paintCol, "p"], [TK.at(TK.rbox(.16, .03, .03, .01), [0, 1.02, -2.0]), "#2a2826", "m", "metal"], // the hatch's painted lip and its lock
+    ...[-1, 1].map(s => [TK.at(TK.rbox(.035, .5, .03, .01), [s*.72, 1.27, -1.78], [.85, 0, 0]), paintCol, "p"]));                              // frame sides
+  gateIn.add(TK.model(gateTrim));
   // panel gaps: hood edges, the hatch, the tail panel
   const gap = (pts) => trim.push(strip(pts, .007, .004, "#1c0c0a", "", "paint"));
   for (const s of [-1, 1]) gap(stations(.74, 1.98, .1).map(z => [s*(hw(z) - .052), hoodY(z) - .028, z]));
@@ -173,7 +182,8 @@ VEH.hatch = (o = {}) => {
       [TK.at(TK.rbox(.42, .05, .44, .02), [x, .4, -.33], [-.08, 0, 0]), "#4a403c", "", "cloth"], [TK.at(TK.rbox(.28, .17, .1, .04), [x, 1.13, -.8], [-.3, 0, 0]), cloth, "", "cloth"],
       [TK.at(TK.rbox(.4, .07, .5, .02), [x, .245, -.33]), "#191716", "m"]); }
   ip.push([TK.at(TK.rbox(1.32, .14, .46, .05), [0, .36, -1.12]), cloth, "", "cloth"], [TK.at(TK.rbox(1.32, .56, .12, .05), [0, .7, -1.38], [-.22, 0, 0]), cloth, "", "cloth"],
-    [TK.at(TK.rbox(1.5, .02, .4, .01), [0, .985, -1.72]), "#1c1a19", "s", "plastic"]);
+  );
+  gateIn.add(TK.model([[TK.at(TK.rbox(1.46, .02, .38, .01), [0, .975, -1.74]), "#1c1a19", "s", "plastic"]]));   // parcel shelf, lifts with the hatch
   ip.push([TK.at(TK.rbox(1.56, .22, .36, .06), [0, .85, .55]), vinyl, "s", "plastic"], [TK.at(TK.rbox(1.52, .05, .42, .02), [0, .96, .58]), "#1f1b1a", "s", "plastic"],
     [TK.at(TK.rbox(.44, .13, .22, .04), [-.38, 1.0, .42]), "#1c1918", "s", "plastic"], [TK.at(TK.rbox(.36, .09, .02, .01), [-.38, .985, .308]), "#0c0b0b", "s"],
     [TK.at(TK.rbox(.24, .3, .5, .04), [0, .35, .22]), vinyl, "s", "plastic"], [TK.at(TK.rbox(.24, .12, .3, .03), [0, .62, .5]), vinyl, "s", "plastic"],
@@ -216,7 +226,7 @@ VEH.hatch = (o = {}) => {
     m.updateMatrixWorld(true); const M = m.matrixWorld, Mi = new THREE.Matrix4().copy(M).invert(), G = new THREE.Matrix4().copy(g.matrixWorld).invert(), Gw = g.matrixWorld;
     for (let i = 0; i < p.count; i++){ V.set(p0[i*3], p0[i*3 + 1], p0[i*3 + 2]).applyMatrix4(M).applyMatrix4(G); const r = k > 0 ? crushV(V, k) : [V.x, V.y, V.z]; V.set(r[0], r[1], r[2]).applyMatrix4(Gw).applyMatrix4(Mi); p.setXYZ(i, V.x, V.y, V.z); }
     p.needsUpdate = true; m.geometry.computeVertexNormals(); }); };
-  const S = { state: "normal", lights: false, glove: false, cur: 0, rebuild: 0, door: [0, 0] };
+  const S = { state: "normal", lights: false, glove: false, cur: 0, rebuild: 0, door: [0, 0], gate: 0 };
   const _a = new THREE.Vector3(), _b = new THREE.Vector3();
   const api = { group: g, states: ["normal", "crushed", "repairing", "redline", "lights", "glovebox"],
     stateLabels: { normal: "Rust-red (as found)", crushed: "Crushed wreck", repairing: "Repairing", redline: "REDLINE", lights: "Headlights up (bait)", glovebox: "Glovebox open" },
@@ -224,7 +234,8 @@ VEH.hatch = (o = {}) => {
     setState(s){ if (s === "lights"){ S.lights = !S.lights; return; } if (s === "glovebox"){ S.glove = !S.glove; return; } S.state = s; S.t0 = null;
       if (s === "normal"){ applyCrush(0); S.cur = 0; } if (s === "crushed"){ applyCrush(1); S.cur = 1; } if (s === "redline"){ applyCrush(0); S.cur = 0; S.lights = true; } },
     lightsOn(on){ S.lights = !!on; }, // set, not toggle
-    door(side, k){ S.door[side > 0 ? 1 : 0] = Math.max(0, Math.min(1, k)); }, // side +1 the car's left (passenger), -1 the right (driver); 0 shut, 1 open
+    door(side, k){ S.door[side > 0 ? 1 : 0] = Math.max(0, Math.min(1, k)); },
+    tailgate(k){ S.gate = Math.max(0, Math.min(1, k)); gate.rotation.x = 1.16*TK.sm(0, 1, S.gate); }, // 0 shut, 1 open (swings up over the roof's back edge) // side +1 the car's left (passenger), -1 the right (driver); 0 shut, 1 open
     lampWorld(s, out = new THREE.Vector3()){ const h = pods[s > 0 ? 1 : 0]; h.userData.lamp.updateMatrixWorld(true); return h.userData.lamp.getWorldPosition(out); },
     /* sit a rig in the driver's seat: the hips (the midpoint of the thigh joints) land on the seat's hip point. The "drive" action is
        measured to it: Kagari's head clears the headliner by about 4 cm and his hands close on the wheel rim */
@@ -238,7 +249,7 @@ VEH.hatch = (o = {}) => {
       fis.visible = red || (rep && S.cur < .6); fMat.color.copy(TK.lin("#f3b665")).multiplyScalar(red ? 2.2 + sn(t*4)*.6 : 1.6*(1 - S.cur));
       sparks.visible = rep; if (rep) sp.forEach((s, i) => { const ph = (t*1.3 + i/40) % 1, a = i*2.4; s.position.set(cs(a)*(1.2 - ph*.6), .4 + ph*1.4 + sn(i)*.3, sn(a)*2.1*(1 - ph*.3)); s.material.opacity = 1 - ph; });
       auraR.visible = red; auraR.userData.vis0 = red; auraR.material.opacity = red ? .12 + sn(t*2)*.04 : 0;
-      const wreck = S.state === "crushed"; shards.visible = wreck || (rep && S.cur > .5); windows.visible = !wreck; doors.forEach(d => { d.userData.glass.visible = !wreck; });
+      const wreck = S.state === "crushed"; shards.visible = wreck || (rep && S.cur > .5); windows.visible = !wreck; gateGlass.visible = !wreck; doors.forEach(d => { d.userData.glass.visible = !wreck; });
       const up = S.lights && !wreck, col = TK.lin(red ? "#f3b665" : "#fff4dc");
       pods.forEach(h => { h.rotation.x += ((up ? POD_UP : POD_REST) - h.rotation.x)*(dt >= 1 ? 1 : k); const on = up && h.rotation.x < -.6; h.userData.lit.visible = on; h.userData.glow.visible = on; h.userData.glow.material.opacity = on ? .65 : 0;
         h.userData.lit.material.color.copy(col).multiplyScalar(2.6); h.userData.glow.material.color.copy(col); });

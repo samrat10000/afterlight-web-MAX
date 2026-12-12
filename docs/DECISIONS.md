@@ -4,7 +4,7 @@
 - Build from the art in the Hinterland- repo now; Sam pushes more art later and says when to update.
 - No ink outlines (AFTERLIGHT sheets have none; the Konoha kit's outlines are off here).
 - Skip Ren, Hannah and anyone with no art.
-- No sound in the pages for now (Sam adds sound in his editor).
+- Sound: the Episode 1 player plays Sam's voices and effects from ASSESTS-MAX audio/ep01 (Sam 12-12: "It has the voices now. Need to cover that also"). Final voice takes are the _v2 files; casting auditions stay out of the episode. The lab and town pages stay silent.
 - Keep the town's name off screen.
 - UI kit / model lab comes before the city; the city is a separate build.
 - "Similar or better" than the Hinterland/Konoha work: no downgrades.

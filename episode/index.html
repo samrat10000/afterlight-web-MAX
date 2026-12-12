@@ -116,7 +116,7 @@ body.clean #stage{border-radius:0;box-shadow:none}
     <div id="tag"></div>
     <div id="fade"></div>
     <div id="prog"></div>
-    <div id="endcard" hidden><b>END OF PART 1</b><span>Part 2, Dims carry, is next.</span><button id="again">Watch again</button></div>
+    <div id="endcard" hidden><b>END OF PART 1</b><span id="endnext">Part 2, Dims carry, is next.</span><button id="again">Watch again</button></div>
     <div id="loading">Building the laundromat and the street…</div>
   </main>
   <section id="controls" aria-label="Player controls">
@@ -124,7 +124,7 @@ body.clean #stage{border-radius:0;box-shadow:none}
     <div class="row"><button id="play" aria-pressed="false">Play</button><button id="back" title="Back to the start">Start</button><input id="scrub" type="range" min="0" max="55" step="0.01" value="0" aria-label="Time"><span id="time">0:00.0</span></div>
     <div id="chips" aria-label="Shots"></div>
     <div id="shotinfo"></div>
-    <div class="toggles"><button id="bcaps">Captions</button><button id="bcues">Sound cues</button><button id="bclean" title="Only the picture, for screen recording. H or Esc to leave">Clean frame</button><button id="blite" title="Lighter look for slower devices">Lighter</button></div>
+    <div class="toggles"><button id="bsound" title="Voices and sound effects. M to switch">Sound</button><button id="bcaps">Captions</button><button id="bcues">Sound cues</button><button id="bclean" title="Only the picture, for screen recording. H or Esc to leave">Clean frame</button><button id="blite" title="Lighter look for slower devices">Lighter</button></div>
   </section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -146,6 +146,7 @@ body.clean #stage{border-radius:0;box-shadow:none}
 <script src="../lab/js/vehicles.js"></script>
 <script src="../lab/js/creatures.js"></script>
 <script src="../lab/js/world.js"></script>
+<script>window.AUDIO_BASE = "../assets/audio/ep01/"; window.AUDIO_SFX = ".wav"; // the voices and sound files live in ASSESTS-MAX (the assets/ submodule); the published copy carries its own audio/ folder</script>
 <script src="data/shots.js"></script>
 <script src="js/sets.js"></script>
 <script src="js/player.js"></script>

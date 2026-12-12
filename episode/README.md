@@ -25,7 +25,7 @@ URL: `?clean=1`, `?caps=0`, `?cues=0`, `?lite=1`.
 The bible wins on text and names (DECISIONS).
 - Sam in shots.json is Kagari Ishida here, everywhere.
 - The CRT reads "204 DEAD AT LANTERN CROSSING", not "200 DEAD · LANTERN CROSSING": the bible's number, and no dot-separated label.
-- No sound in the page (DECISIONS). The shot pack's cues 1.1 to 1.16 show as small violet marks at their time; captions carry the lines.
+- Sound: Sam's voices and effects play from the assets/ submodule (audio/ep01; the published copy has its own audio/ folder). M or the Sound button switches it. The narrator is not recorded yet, so those lines are captions only. The shot pack's cue marks still show (S).
 - Lens: the mm values from shots.json are read against a 45 mm tall film back, so each frame is a little wider than a strict
   full-frame conversion. That matches the width of the keyframes.
 - Cameras that the plan arrows can't give literally: P1_S05 sits in front of Kagari on the TV side (the plan arrow sees the back of his

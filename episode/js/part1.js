@@ -82,14 +82,31 @@ EP.PARTS[1] = (ctx) => {
     { id: "tag", t0: .25, t1: 3.4, fin: .45, fout: .6, cls: "tagcard", html: `<div class="ptag"><b>PART 1</b><span>The Butcher of Lantern Crossing</span></div><div class="title"><i>AFTERLIGHT</i><span>Episode 1</span><b>The Last Train</b></div>` },
   ];
   const captions = [
-    { t0: 3.5, t1: 9.7, who: "NEWS ANCHOR", line: "Ten years ago tonight, Haru Ishida drove into the Lantern Crossing rift." },
-    { t0: 10.5, t1: 13.5, who: "NEWS ANCHOR", line: "Two hundred and four people died." },
-    { t0: 13.6, t1: 17.6, who: "NEWS ANCHOR", line: "Police still list Ishida as missing." },
+    { t0: 3.5, t1: 9.0, who: "NEWS ANCHOR", line: "Ten years ago tonight, Haru Ishida drove into the Lantern Crossing rift." },
+    { t0: 10.5, t1: 13.1, who: "NEWS ANCHOR", line: "Two hundred and four people died." },
+    { t0: 13.1, t1: 16.6, who: "NEWS ANCHOR", line: "Police still list Ishida as missing." },
     { t0: 18.4, t1: 20.9, who: "NARRATOR", line: "He got tested at thirteen, same as everybody." },
     { t0: 21.0, t1: 23.9, who: "NARRATOR", line: "Stood in line behind a girl who set her own sleeve on fire." },
     { t0: 24.6, t1: 28.2, who: "NARRATOR", line: "The machine gave him a card with nothing on it." },
     { t0: 28.4, t1: 31.7, who: "NARRATOR", line: "He still keeps it in his wallet." },
     { t0: 55.5, t1: 58.9, who: "NEWS ANCHOR, FROM THE TV INSIDE", line: "…the vehicle was never recovered." }];
+  /* the sound (Sam's files, ASSESTS-MAX audio/ep01): the news anchor's three lines from the TV, the laundromat bed (rain on the glass,
+     washers, the tube hum), the remote, the static, the keys; outside the rain opens up, the car door, the engine, the motif. The
+     narrator's lines are not recorded yet (Sam 12-06), so they stay as captions. lp = a low-pass, for a TV speaker or a closed window */
+  const fade = (a, b, c, d) => t => sm(a, b, t)*(1 - sm(c, d, t));
+  const sounds = [
+    { src: "sfx/rain", t0: 0, t1: 44.5, loop: true, lp: 1400, vol: t => .55*fade(0, 1.2, 43.9, 44.5)(t) },
+    { src: "sfx/washer", t0: 0, t1: 44.5, loop: true, vol: t => .3*fade(.6, 2.5, 43.9, 44.5)(t) },
+    { src: "sfx/hum", t0: 0, t1: 44.5, loop: true, vol: t => .16*fade(.3, 1.6, 43.9, 44.5)(t) },
+    { src: "sfx/static", t0: .2, vol: .22, lp: 5000 },                                   // the CRT warming up
+    { src: "vo/A01_v2.mp3", t0: 3.5, vol: 1, lp: 4200 }, { src: "vo/A02_v2.mp3", t0: 10.5, vol: 1, lp: 4200 },
+    { src: "sfx/click", t0: 35.4, vol: .8 }, { src: "sfx/static", t0: 35.42, vol: .45, lp: 5000 },
+    { src: "sfx/keys", t0: 41.45, vol: .85 },
+    { src: "sfx/rain", t0: 44.5, t1: 59.5, loop: true, vol: t => .8*fade(44.5, 44.9, 58.7, 59.5)(t) },
+    { src: "sfx/door", t0: 47.0, vol: .7 }, { src: "sfx/door", t0: 49.4, vol: .55, lp: 2500 },
+    { src: "sfx/engine", t0: 50.0, t1: 59.5, loop: true, vol: t => .5*fade(50, 50.3, 58.7, 59.5)(t) },
+    { src: "sfx/motif", t0: 52.1, vol: .55 },
+    { src: "vo/A03_v2.mp3", t0: 55.5, vol: .55, lp: 2000 }];                              // faint, from the TV inside
   const cues = [ // sound cues from shots.json (ids as in the shot pack); shown as marks, the page plays no sound (DECISIONS: no sound)
     { t: 0, id: "1.1", label: "rain on the window", hold: 3 }, { t: .4, id: "1.16", label: "title sting", hold: 2 }, { t: 1.2, id: "1.2", label: "laundromat hum", hold: 2.5 },
     { t: 3, id: "1.3", label: "news room tone" }, { t: 10, id: "1.4", label: "archive footage audio" }, { t: 15.2, id: "1.5", label: "pop-up headlights drive into the rift", hold: 2.6 },
@@ -189,6 +206,6 @@ EP.PARTS[1] = (ctx) => {
     sp.position.sub(ST.group.position); sp.target.position.sub(ST.group.position); sp.intensity = on ? 7 : 0; }); }
 
   const black = t => (t < .15 ? 1 : 0) + (t > 58.7 ? sm(58.7, 59.5, t) : 0);
-  return { title: "The Butcher of Lantern Crossing", dur: 59.5, shots: SH, captions, cues, cards, black, apply, root, LA, ST, ARC, POR, kag, wkr, keys,
+  return { title: "The Butcher of Lantern Crossing", dur: 59.5, shots: SH, captions, cues, sounds, cards, black, apply, root, LA, ST, ARC, POR, kag, wkr, keys,
     dispose(){ scene.remove(root); } };
 };

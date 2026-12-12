@@ -4,7 +4,7 @@
    where part = { title, dur, shots: [{ id, t0, t1, label }], captions: [{ t0, t1, who, line }], cues: [{ t, id, label }],
    cards: [{ t0, t1, html }], apply(t, dt, snap) }.  apply() poses everything for time t (seconds into the part);
    snap = true after a jump (scrub, shot chip, part change) so actors and lamps land without easing.
-   Keys: Space play/pause, Left/Right 1 s, , and . one frame, [ ] previous/next shot, C captions, S sound cues,
+   Keys: Space play/pause, Left/Right 1 s, , and . one frame, [ ] previous/next shot, C captions, S sound cues, M sound,
    H clean frame (only the 9:16 picture, for screen recording), L lighter look, Home back to the start.
 ============================================================ */
 EP.PARTS = EP.PARTS || {};
@@ -43,6 +43,26 @@ const PLAYER = (() => {
     R.uLift.value.copy(GRADE0.lift).add(new THREE.Vector3(o.lift || 0, o.lift || 0, (o.lift || 0)*1.25)); };
   const ctx = { scene, cam, renderer, G };
 
+  /* ---------- sound: Sam's voices and effects (ASSESTS-MAX audio/ep01). A part lists sounds: [{ src, t0, t1?, vol (number or fn(t)),
+     loop }], src as "vo/A01_v2.mp3" or "sfx/rain" (the extension is added: .wav in the repo, .mp3 in the published copy).
+     Buffers are decoded once; while playing, each sound runs from the right offset, so scrubbing and shot jumps stay in sync ---------- */
+  const AU = { ctx: null, master: null, buf: {}, live: new Map(), epoch: 0, on: true };
+  const auURL = src => (window.AUDIO_BASE || "audio/") + src + (/\.[a-z0-9]+$/.test(src) ? "" : (window.AUDIO_SFX || ".mp3"));
+  function auCtx(){ if (AU.ctx) return AU.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+    AU.ctx = new C(); AU.master = AU.ctx.createGain(); AU.master.gain.value = .9; AU.master.connect(AU.ctx.destination); return AU.ctx; }
+  function auLoad(list){ const c = auCtx(); if (!c) return; for (const s of list){ if (AU.buf[s.src] !== undefined) continue; AU.buf[s.src] = null;
+      fetch(auURL(s.src)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => { AU.buf[s.src] = d; }).catch(e => { console.warn("sound", s.src, e); }); } }
+  function auStop(k){ const v = AU.live.get(k); if (!v) return; try { v.n.stop(); } catch (e) {} v.n.disconnect(); v.g.disconnect(); AU.live.delete(k); }
+  function auAll(){ for (const k of [...AU.live.keys()]) auStop(k); }
+  function auTick(){ const P = G.part, c = AU.ctx; if (!P || !P.sounds || !c) return; const t = G.t, run = G.playing && AU.on && c.state === "running";
+    P.sounds.forEach((s, i) => { const b = AU.buf[s.src], t1 = s.t1 ?? (b ? s.t0 + b.duration : s.t0 + .01), want = run && b && t >= s.t0 && t < t1, v = AU.live.get(i);
+      const vol = typeof s.vol === "function" ? s.vol(t) : (s.vol ?? 1);
+      if (!want){ if (v) auStop(i); return; }
+      const off = s.loop ? (t - s.t0) % b.duration : t - s.t0;
+      if (v){ const at = s.loop ? ((c.currentTime - v.c0) + v.o0) % b.duration : (c.currentTime - v.c0) + v.o0; if (v.ep === AU.epoch && Math.abs(at - off) < .3){ v.g.gain.setTargetAtTime(vol, c.currentTime, .06); return; } auStop(i); }
+      const n = c.createBufferSource(), g = c.createGain(); n.buffer = b; n.loop = !!s.loop; g.gain.value = vol; if (s.lp){ const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = s.lp; n.connect(fl); fl.connect(g); } else n.connect(g); g.connect(AU.master); // lp: heard through glass or a TV speaker
+      n.start(0, Math.max(0, off)); AU.live.set(i, { n, g, c0: c.currentTime, o0: off, ep: AU.epoch }); }); }
+
   /* ---------- layout: the 9:16 frame as big as the window allows ---------- */
   function layout(){
     const clean = G.clean, ctrl = clean ? 0 : ($("controls").offsetHeight || 150) + 24, top = clean ? 0 : ($("bar").offsetHeight || 44);
@@ -66,12 +86,14 @@ const PLAYER = (() => {
   /* ---------- load a part ---------- */
   function load(n){ if (!EP.PARTS[n]) return; G.n = n;
     if (G.part && G.part.dispose) G.part.dispose();
-    G.part = EP.PARTS[n](ctx); $("ptitle").textContent = `Part ${n}`; $("psub").textContent = G.part.title;
+    auAll(); G.part = EP.PARTS[n](ctx); if (G.part.sounds) auLoad(G.part.sounds); $("ptitle").textContent = `Part ${n}`;
+    const nx = EP.INFO.find(p => p.n === n + 1); if ($("endnext")) $("endnext").textContent = nx ? `Part ${nx.n}, ${nx.title}, is ${EP.PARTS[nx.n] ? "ready" : "next"}.` : "That's the end of Episode 1.";
+    if ($("endcard").firstChild) $("endcard").firstChild.textContent = `END OF PART ${n}`; $("psub").textContent = G.part.title;
     $("scrub").max = G.part.dur; shelf(); chips(); seek(0); }
 
   /* ---------- time ---------- */
-  function seek(t){ G.t = Math.max(0, Math.min(G.part.dur, t)); G.snap = true; G.ended = false; $("endcard").hidden = true; }
-  function play(on){ G.playing = on ?? !G.playing; if (G.playing && G.t >= G.part.dur - .01) seek(0); $("play").textContent = G.playing ? "Pause" : "Play"; $("play").setAttribute("aria-pressed", G.playing); G.last = performance.now(); }
+  function seek(t){ G.t = Math.max(0, Math.min(G.part.dur, t)); G.snap = true; AU.epoch++; G.ended = false; $("endcard").hidden = true; }
+  function play(on){ G.playing = on ?? !G.playing; if (G.playing){ const c = auCtx(); if (c && c.state !== "running") c.resume(); } else auAll(); if (G.playing && G.t >= G.part.dur - .01) seek(0); $("play").textContent = G.playing ? "Pause" : "Play"; $("play").setAttribute("aria-pressed", G.playing); G.last = performance.now(); }
   const fmt = t => { const s = Math.max(0, t); return Math.floor(s/60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") + "." + Math.floor((s % 1)*10); };
 
   /* ---------- overlays: captions, sound cue marks, title cards ---------- */
@@ -100,7 +122,7 @@ const PLAYER = (() => {
     if (G.playing){ G.t += dt; if (G.t >= G.part.dur){ G.t = G.part.dur; G.playing = false; G.ended = true; $("play").textContent = "Play"; $("endcard").hidden = false; } }
     const shotNow = G.part.shots.find(s => G.t >= s.t0 && G.t < s.t1); if (shotNow && shotNow !== G.shot){ G.shot = shotNow; G.snap = true; }
     try { G.part.apply(G.t, G.playing ? dt : 0, G.snap); } catch (e) { console.error(e); }
-    G.snap = false; overlays();
+    G.snap = false; overlays(); auTick();
     if (POST && POST.lens){ POST.lens.uniforms.uTime.value = G.t; } if (POST && POST.grade) POST.grade.uniforms.uTime.value = G.t;
     if (POST && !G.lite){ DOF.fit(); POST.render(); } else renderer.render(scene, cam);
   }
@@ -110,6 +132,7 @@ const PLAYER = (() => {
     $("play").onclick = () => play(); $("back").onclick = () => seek(0);
     $("scrub").oninput = e => { seek(+e.target.value); };
     const tog = (id, k, fn) => { const b = $(id); const set = () => { b.classList.toggle("on", !!G[k]); b.setAttribute("aria-pressed", !!G[k]); }; b.onclick = () => { G[k] = !G[k]; set(); fn && fn(); }; set(); };
+    const bs = $("bsound"); if (bs){ const set = () => { bs.classList.toggle("on", AU.on); bs.setAttribute("aria-pressed", AU.on); }; bs.onclick = () => { AU.on = !AU.on; if (AU.on){ const c = auCtx(); if (c) c.resume(); } else auAll(); set(); }; set(); }
     tog("bcaps", "caps"); tog("bcues", "cues"); tog("bclean", "clean", clean); tog("blite", "lite", () => { layout(); });
     $("again").onclick = () => { seek(0); play(true); };
     addEventListener("keydown", e => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range") return; const P = G.part; if (!P) return;
@@ -117,7 +140,7 @@ const PLAYER = (() => {
       if (k === " "){ e.preventDefault(); play(); } else if (k === "arrowleft"){ seek(G.t - 1); } else if (k === "arrowright"){ seek(G.t + 1); }
       else if (k === ","){ seek(G.t - 1/24); } else if (k === "."){ seek(G.t + 1/24); }
       else if (k === "["){ seek(shots[Math.max(0, (i < 0 ? shots.length : i) - 1)].t0 + .001); } else if (k === "]"){ const s = shots[Math.min(shots.length - 1, i + 1)]; seek(s.t0 + .001); }
-      else if (k === "c") $("bcaps").click(); else if (k === "s") $("bcues").click(); else if (k === "h" || (k === "escape" && G.clean)) $("bclean").click(); else if (k === "l") $("blite").click(); else if (k === "home") seek(0); });
+      else if (k === "m"){ if ($("bsound")) $("bsound").click(); } else if (k === "c") $("bcaps").click(); else if (k === "s") $("bcues").click(); else if (k === "h" || (k === "escape" && G.clean)) $("bclean").click(); else if (k === "l") $("blite").click(); else if (k === "home") seek(0); });
     stage.addEventListener("click", () => { if (G.clean) play(); });
   }
   function clean(){ document.body.classList.toggle("clean", G.clean); layout(); }
