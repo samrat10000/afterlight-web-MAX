@@ -43,6 +43,10 @@ Working now: nobody
   31 in 10 s with the clock running, every frame while a new hour eases in. Pre-built town file: not done, the geometry is
   722 MB in memory (13.3M vertices), about 300 MB even packed, over the 32 MB a page file can be. Frame rate, GPU time and
   shader compile are NOT measured (no GPU here).
+- Black town fix (12-12): Version 6 made every lit surface render black in the town at Full detail. Cause: the env's copy of the
+  sky shader wrote plain linear colour into PMREM's RGBE target, read back about 2^127 times too bright. ENV now uses its own sky
+  material that writes linearToOutputTexel. New PROBE in play.js renders a white test ball into a 4 x 4 target after load and after
+  env rebuilds; if it reads black it switches off the sky env, then baked surfaces, then height fog. Sam checked the fix: looks right.
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
