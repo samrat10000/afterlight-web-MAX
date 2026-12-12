@@ -45,6 +45,8 @@ Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.j
   depth), a per-shot grade (PLAYER.grade), handheld camera sines in look(), two passing cars whose lights sweep the room (S04, S06),
   a fuller CRT tube (convergence, grille, refresh band, glass sheen), breathing and weight shifts, Kagari looks up into the rain in S07.
   Not yet looked at in a browser.
+- Sam's rule (12-12): every shot must read on its own, lengthen or add a cover shot if needed. P1_S06 is now a wide with the
+  whole worker changing the channel (static, CH 03 on screen) and P1_S06b, Kagari taking the keys; Part 1 runs 59.5 s.
 - Hatchback Version 7 (12-12, Sam's Part 1 notes; lab/js/vehicles.js = city/js/vehicles.js, drive action in anim.js): the body is
   curved sheet panels with thickness (hood, fenders with real wheel arches and wheelhouses, sill, rear quarters, roof with headliner),
   panel gaps, hinged doors with handles, mirrors and window frames, a hollow cabin behind clear glass, full interior (bucket seats,
