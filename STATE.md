@@ -39,6 +39,12 @@ Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.j
   `episode/js/sets.js`: the laundromat inside, the street outside it, the CRT news screen, the archive crossing footage. Departures from
   the shot pack are listed in `episode/README.md`. `node tools/episode-check.js <three pkg>`: 0 errors, every shot's subject in frame,
   plays through to the end. Published as "AFTERLIGHT Episode 1" (docs/ARTIFACTS.md). NOT seen in a real browser yet.
+- Episode 1 Part 1 polish (12-12, Sam: "more like a $2 billion episode"; episode/js): the street across the laundromat window is now
+  real 3D buildings (storeys, framed lit windows, shopfronts with awnings and lightboxes, balconies, vertical signs, poles and wires,
+  far skyline, haze cards) with a glossy wet road and its own rain; focus blur per shot (BokehPass, rain and glass kept out of the
+  depth), a per-shot grade (PLAYER.grade), handheld camera sines in look(), two passing cars whose lights sweep the room (S04, S06),
+  a fuller CRT tube (convergence, grille, refresh band, glass sheen), breathing and weight shifts, Kagari looks up into the rain in S07.
+  Not yet looked at in a browser.
 - Hatchback Version 7 (12-12, Sam's Part 1 notes; lab/js/vehicles.js = city/js/vehicles.js, drive action in anim.js): the body is
   curved sheet panels with thickness (hood, fenders with real wheel arches and wheelhouses, sill, rear quarters, roof with headliner),
   panel gaps, hinged doors with handles, mirrors and window frames, a hollow cabin behind clear glass, full interior (bucket seats,
@@ -68,7 +74,7 @@ Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.j
   `git submodule update --init assets` = with the art.
 
 ## Next
-Episode, awaiting Sam: look at the new hatchback in Part 1 (and the lab and town) and say what still looks wrong, then sound notes; Parts 2 to 7 held until then (each part is one
+Episode, awaiting Sam: look at the polished Part 1 (window street, focus, grade, handheld) and say what still looks wrong, then sound notes; Parts 2 to 7 held until then (each part is one
 `episode/js/partN.js` registering `EP.PARTS[N]`; Parts 2 to 7 need the school roof, the guild office, the station tracks and the
 train interior as episode sets, the Collector, and the missing keyframes for P5 to P7).
 

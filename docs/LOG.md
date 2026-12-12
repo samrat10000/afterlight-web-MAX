@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · Episode 1 Part 1 polish: real street across the window, focus blur, per-shot grade, handheld camera, passing cars, CRT detail, acting beats; page republished
 - 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished
 - 2026-12-12 · Claude (Duet) · Hatchback rebuilt (panels, hollow cabin, clear glass, doors, interior, pop-up lenses and beams), driver seated inside with hands on the wheel; lab, town and Episode 1 republished
 - 2026-12-12 · Claude (Duet) · Version 6 speed pass: town shadow kept until the light moves, out-of-view people skipped, surface noise baked to a texture (lab and town); pre-built town ruled out on size
