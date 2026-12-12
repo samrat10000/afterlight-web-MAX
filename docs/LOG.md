@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished
 - 2026-12-12 · Claude (Duet) · Hatchback rebuilt (panels, hollow cabin, clear glass, doors, interior, pop-up lenses and beams), driver seated inside with hands on the wheel; lab, town and Episode 1 republished
 - 2026-12-12 · Claude (Duet) · Version 6 speed pass: town shadow kept until the light moves, out-of-view people skipped, surface noise baked to a texture (lab and town); pre-built town ruled out on size
 - 2026-12-12 · Claude (Duet) · Episode 1 player in episode/ and Part 1 (P1_S01 to P1_S08: laundromat, CRT news, archive crossing, match cut, keys, the hatchback in the rain), shots.json copied in, headless shot check, published as AFTERLIGHT Episode 1
