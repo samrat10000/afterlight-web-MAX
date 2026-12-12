@@ -63,7 +63,8 @@ for (const s of srcs){ let file;
     P1_S01: () => ({ tv: ndc(scr()) }), P1_S02: () => ({ tv: ndc(scr()) }), P1_S03: () => ({ tv: ndc(scr()) }),
     P1_S04: () => ({ kagariHead: ndc(head()), kagariVisible: K.group.visible }),
     P1_S05: t => t < 25.7 ? ({ tvGlassesLead: ndc(cam.getWorldDirection(V()).multiplyScalar(1).add(cam.position)) }) : ({ kagariGlasses: ndc(gl()), camToGlasses: +cam.position.distanceTo(gl()).toFixed(2), kagariVisible: K.group.visible }),
-    P1_S06: () => ({ keys: ndc(wp(part.keys)), remote: ndc(wp(part.wkr.bones.handR)), workerHead: ndc(wp(part.wkr.bones.head)), tv: ndc(scr()), kagariHead: ndc(head()), kagariChest: ndc(wp(K.bones.chest)), kagariHandR: ndc(wp(K.bones.handR)), keysInHand: part.keys.parent === K.bones.handR }),
+    P1_S06: () => ({ workerHead: ndc(wp(part.wkr.bones.head)), workerFeet: ndc(wp(part.wkr.group)), remote: ndc(wp(part.wkr.bones.handR)), tv: ndc(scr()), kagariHead: ndc(head()) }),
+    P1_S06b: () => ({ keys: ndc(wp(part.keys)), kagariHead: ndc(head()), kagariChest: ndc(wp(K.bones.chest)), kagariHandR: ndc(wp(K.bones.handR)), keysInHand: part.keys.parent === K.bones.handR }),
     P1_S07: () => ({ kagariHead: ndc(head()), headInCar: inCar(), car: ndc(wp(ST.car.group).add(V(0, .8, 0))), podL: ndc(ST.car.lampWorld(1)), lights: ST.car.pods[1].rotation.x < -.9 }),
     P1_S08: () => ({ podL: ndc(ST.car.lampWorld(1)), headInCar: inCar(), lights: ST.car.pods[1].rotation.x < -.9 }) };
   // Kagari's head top in the car's own space: under the headliner (inner roof about 1.53) and inside the cabin's width when seated
@@ -76,7 +77,7 @@ for (const s of srcs){ let file;
       rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...subjects[s.id](t), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
     out.shots[s.id] = rows; }
   // play straight through once at 30 fps to catch anything that only breaks while easing
-  P.seek(0); P.play(true); for (let i = 0; i < 55*30 + 20; i++) await frame(1/30);
+  P.seek(0); P.play(true); for (let i = 0; i < Math.ceil(part.dur*30) + 20; i++) await frame(1/30);
   out.playedTo = +P.G.t.toFixed(2); out.ended = P.G.ended; out.ms = Date.now() - t0;
   let meshes = 0, tris = 0; P.ctx.scene.traverse(o => { if (o.isMesh){ meshes++; const q = o.geometry; tris += (q.index ? q.index.count : (q.attributes.position ? q.attributes.position.count : 0))/3; } });
   Object.assign(out, { meshes, triangles: Math.round(tris) });
