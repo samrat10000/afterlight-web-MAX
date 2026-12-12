@@ -147,7 +147,7 @@ EP.PARTS[1] = (ctx) => {
       const pod = podPos(1); const lt = t - 50; look(toST(.42 - lt*.012, .44, -1.08), V(pod.x, pod.y - .04, pod.z), SH[7].mm); }
   };
   const podPos = s => { ST.car.group.updateMatrixWorld(true); return ST.car.lampWorld(s, V()); }; // the lit lamp's centre, in world space
-  // where Kagari's rig stands once she is in the driver's seat, in the street set's space (the walk-in eases to it, then the car holds her)
+  // where Kagari's rig stands once he is in the driver's seat, in the street set's space (the walk-in eases to it, then the car holds him)
   const seatST = (() => { ST.group.updateMatrixWorld(true); ST.car.seatRig(kag, "drive", 0); kag.group.updateMatrixWorld(true);
     const p = ST.group.worldToLocal(kag.group.getWorldPosition(V())); ST.car.group.remove(kag.group); return p; })();
   function headlamps(on, snap){ ST.L.head.forEach((sp, i) => { const s = i ? 1 : -1, p = podPos(s); sp.position.copy(p); const f = V(s*.5, .7, 9).applyMatrix4(ST.car.group.matrixWorld); sp.target.position.copy(f); sp.target.updateMatrixWorld();

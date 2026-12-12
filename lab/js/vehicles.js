@@ -227,7 +227,7 @@ VEH.hatch = (o = {}) => {
     door(side, k){ S.door[side > 0 ? 1 : 0] = Math.max(0, Math.min(1, k)); }, // side +1 the car's left (passenger), -1 the right (driver); 0 shut, 1 open
     lampWorld(s, out = new THREE.Vector3()){ const h = pods[s > 0 ? 1 : 0]; h.userData.lamp.updateMatrixWorld(true); return h.userData.lamp.getWorldPosition(out); },
     /* sit a rig in the driver's seat: the hips (the midpoint of the thigh joints) land on the seat's hip point. The "drive" action is
-       measured to it: Kagari's head clears the headliner by about 4 cm and her hands close on the wheel rim */
+       measured to it: Kagari's head clears the headliner by about 4 cm and his hands close on the wheel rim */
     seatRig(rig, pose = "drive", t = 0){ if (rig.group.parent !== g) g.add(rig.group); rig.group.position.set(0, 0, 0); rig.group.rotation.set(0, 0, 0); rig.group.scale.setScalar(1);
       if (pose) driveRig(rig, pose, t, 1); g.updateMatrixWorld(true);
       const hip = g.worldToLocal(rig.bones.thighL.getWorldPosition(_a).add(rig.bones.thighR.getWorldPosition(_b)).multiplyScalar(.5));
