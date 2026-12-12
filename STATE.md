@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: (nobody)
+Working now: nobody (12-12 Claude Duet handed off; hill country NOT started in code, plan in docs/HILL-COUNTRY-PLAN.md)
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
@@ -33,6 +33,11 @@ Working now: (nobody)
   ones arrive after it leaves. Street life: about 37 parked scooters, 10 utility cabinets, 40 netted rubbish points (own random stream).
   `tools/headless.js city|lab <three pkg>` runs the pages in Node with real three geometry (no GPU): 0 errors, paths through both rooms open,
   11 of 12 waiters board. Shaders are NOT compiled here and nothing is seen yet: first job is a real browser look.
+- Overland cars (12-12, this branch claude/project-thread-dxhled, which also merges claude/project-thread-7j0jmd): Sam's TREX_HILL Hill Kit
+  copied in as `lab/js/hillkit.js` (as it is; r147 code that runs on r128), and `lab/js/overland.js` turns 11 cars + the caravan into AFTERLIGHT
+  models V-05 to V-16 (new names, car space nose +z, AFTERLIGHT colours and look layer, clear glass, interiors with RHD dash and seats,
+  lamps off/lit, wheels as own groups). Badge "From TREX HILL". Kit page published as its own artifact (docs/ARTIFACTS.md).
+  Headless: 136 models, 0 errors, all 12 build, head lamps in front. NOT seen in a real browser.
 - Episode 1 player (`episode/`, 12-12, branch claude/project-thread-7j0jmd): 9:16 frame, part shelf, play, pause, scrub, shot chips,
   captions, sound cue marks (no audio, per DECISIONS), clean frame for screen recording. Part 1, "The Butcher of Lantern Crossing",
   is built: 55 s, shots P1_S01 to P1_S08 from `episode/data/shots.json`, bible text and names (Kagari, 204 DEAD). New sets in
@@ -98,6 +103,10 @@ Working now: (nobody)
 Episode, awaiting Sam: hand-off to another Claude (Sam 12-12). Read docs/HANDOFF-EPISODE.md first: Part 1 done; sound plays from the repo
 and through Add sound on the page (no audio files in the published page); Part 2 sets and shots written but not wired in or run;
 Parts 3 to 7 not started. Sam called a 30-second video of the episode "crap" and wants real enhancement: ask what.
+
+Hill country (Sam said yes, 12-12): NOT built. Design and measurements are in docs/HILL-COUNTRY-PLAN.md; build from there.
+Also awaiting Sam: look at the overland cars test lab (docs/ARTIFACTS.md) and say what to change.
+Sam's note at hand-off (12-12): the 30-second video looks bad and needs a real enhancement. Sound: see docs/HANDOFF.md.
 
 awaiting Sam: walk the home test page (rooms, stair, balcony, the 8 views, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
