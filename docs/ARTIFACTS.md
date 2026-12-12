@@ -7,6 +7,7 @@
 | AFTERLIGHT town set (walk and drive the town) | https://claude.ai/artifact/Rg2iPDxe4APUfr24kdRzCD | `city/` | c7ce640e-f733-4551-ac71-cb4286c3b1ae |
 | AFTERLIGHT UI kit and model lab (current, Version 6) | https://claude.ai/artifact/JiR8r1TXXAaZ3owTePE87r | `lab/` | 8f73b9c5-938a-427c-a1c2-598e9235e491 |
 | AFTERLIGHT town set (current, Version 6) | https://claude.ai/artifact/WygmhjkvTJHAvv4Z74Kv4b | `city/` | f2c32e8d-45d3-4b90-b9ec-233f51cb4b84 |
+| AFTERLIGHT Episode 1 (player, Part 1) | https://claude.ai/artifact/8QJeUtM5QYTngJTnhu6Sv2 | `episode/` (build with `sh tools/episode-dist.sh <dir>`) | 3bf0f3c3-5a77-4e86-a41c-423ef81744cf |
 | Hinterland: Day 1 reel (original cast) | https://claude.ai/artifact/CgXLSdiYPhip5Q29MVvmmn | `reference/hinterland/reels/hinterland-reel.html` | 5e993a1e-4c68-4e58-bee7-0d61d418745d |
 | Konoha Village: Day 1 reel | https://claude.ai/artifact/J4784aM8uNQ7j5ypydbudB | `reference/hinterland/reels/konoha-reel.html` | 8a1a5c77-31a7-4636-ab0d-81b4e7b4d7d2 |
 

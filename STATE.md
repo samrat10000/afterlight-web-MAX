@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: Claude (Duet, Episode 1 thread), the Episode 1 player: episode/ only
+Working now: nobody
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
@@ -33,12 +33,22 @@ Working now: Claude (Duet, Episode 1 thread), the Episode 1 player: episode/ onl
   ones arrive after it leaves. Street life: about 37 parked scooters, 10 utility cabinets, 40 netted rubbish points (own random stream).
   `tools/headless.js city|lab <three pkg>` runs the pages in Node with real three geometry (no GPU): 0 errors, paths through both rooms open,
   11 of 12 waiters board. Shaders are NOT compiled here and nothing is seen yet: first job is a real browser look.
+- Episode 1 player (`episode/`, 12-12, branch claude/project-thread-7j0jmd): 9:16 frame, part shelf, play, pause, scrub, shot chips,
+  captions, sound cue marks (no audio, per DECISIONS), clean frame for screen recording. Part 1, "The Butcher of Lantern Crossing",
+  is built: 55 s, shots P1_S01 to P1_S08 from `episode/data/shots.json`, bible text and names (Kagari, 204 DEAD). New sets in
+  `episode/js/sets.js`: the laundromat inside, the street outside it, the CRT news screen, the archive crossing footage. Departures from
+  the shot pack are listed in `episode/README.md`. `node tools/episode-check.js <three pkg>`: 0 errors, every shot's subject in frame,
+  plays through to the end. Published as "AFTERLIGHT Episode 1" (docs/ARTIFACTS.md). NOT seen in a real browser yet.
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
 ## Next
+Episode, awaiting Sam: watch Part 1 of "AFTERLIGHT Episode 1" and say what to change before Parts 2 to 7 (each part is one
+`episode/js/partN.js` registering `EP.PARTS[N]`; Parts 2 to 7 need the school roof, the guild office, the station tracks and the
+train interior as episode sets, the Collector, and the missing keyframes for P5 to P7).
+
 awaiting Sam: open both pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the

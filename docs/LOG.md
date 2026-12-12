@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · Episode 1 player in episode/ and Part 1 (P1_S01 to P1_S08: laundromat, CRT news, archive crossing, match cut, keys, the hatchback in the rain), shots.json copied in, headless shot check, published as AFTERLIGHT Episode 1
 - 2026-12-12 · Claude (Duet) · Version 6 realism pass: research file, shared post.js (height fog, MSAA/FXAA, halation, shafts, wet streaks, lens rain, graded film look, auto drop to Lighter), walk-in garage and bathhouse, waiters board the train, street life, Node headless test harness
 - 2026-12-12 · Claude (Duet) · ASSESTS-MAX added back as the assets/ submodule (tracks main), so the art sits at the same paths and studio's --recursive clone still pulls it
 - 2026-12-12 · Claude (Duet) · images moved out: assets/ (673 PNG/JPG + README, 1.4 GB) now lives in github.com/samrat10000/ASSESTS-MAX, same layout; removed here with a normal commit, history not rewritten
