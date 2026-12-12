@@ -61,13 +61,18 @@ Working now: (nobody)
   (easy to remove), the empty glasses case, the calendar's run days, the empty carport spot, Kagari downstairs and Mina upstairs.
   No mother, no butsudan, no handwriting of Haru's. Headless: 0 errors, a 26-point walk through every room, up the stair, onto the
   balcony. Not seen in a browser. Test page "AFTERLIGHT town set · home test" (docs/ARTIFACTS.md) starts at the gate; the main town and lab pages are not republished yet.
+  12-12 later: every window and glass door is clear from inside (a plaster lining upstairs covered them all, now gone; kitchen cupboards,
+  balcony towel and Kagari's shoji moved off the glass; balcony door framed). Way out: hall, stair, Mina's room, glass door by her bed.
+  Play mode has 8 views (play.js VIEWS, keys 1-8 or V, buttons): follow, shoulder, low, drone, tripod, first person (head shrunk away,
+  drag or R/C to look up/down, wheel = field of view, arrows turn), high over the room, room corner (TOWN.home.rooms, 8 again = next corner).
+  Headless checks: homeWindows (13 rays out through the glass) and homeViews (each view in 3 rooms).
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
 ## Next
-awaiting Sam: walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
+awaiting Sam: walk the home test page (rooms, stair, balcony, the 8 views, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.

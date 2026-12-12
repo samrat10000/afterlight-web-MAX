@@ -271,6 +271,7 @@ function playerStep(dt, input){
   else { PL.y += (g - PL.y)*(1 - Math.exp(-dt*18)); PL.vy = 0; }
   const sp = Math.hypot(PL.v.x, PL.v.z); PL.spd = sp;
   if (sp > .15){ const ty = Math.atan2(PL.v.x, PL.v.z); let d = ty - PL.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); PL.yaw += d*(1 - Math.exp(-dt*9)); }
+  if (G.cam === "eyes") PL.yaw = CAMR.yaw; // in first person the body faces where you look
   let act = sp < .25 ? "idle" : sp < 2.6 ? "walk" : "run"; if (act === "idle" && PL.emote){ act = PL.emote; }
   if (act !== "idle" && act !== PL.emote) PL.emote = null;
   PL.ta += act === "walk" ? dt*sp/1.45 : act === "run" ? dt*sp/4.4 : dt; PL.act = act;
@@ -278,16 +279,41 @@ function playerStep(dt, input){
 }
 
 /* ---------- the camera: follows like a camera operator would, with a few set-ups for filming ---------- */
-const CAMR = { yaw: 0, pitch: .22, dist: 5.2, tgt: new V3(), pos: new V3(), drag: false, lastDrag: -9, shake: 0, still: null, orbit: 0 };
+const CAMR = { yaw: 0, pitch: .22, dist: 5.2, tgt: new V3(), pos: new V3(), drag: false, lastDrag: -9, shake: 0, still: null, orbit: 0, look: .1, eye: null, fov: 72, corner: null, shrunk: null };
+// the views: number keys 1-8 or V to step through, and the camera buttons on the page
+const VIEWS = ["follow", "shoulder", "low", "drone", "still", "eyes", "high", "corner"];
+const VIEW_NAMES = { follow: "Follow", shoulder: "Over the shoulder", low: "Low", drone: "Drone", still: "Tripod", eyes: "First person", high: "High over the room", corner: "Room corner" };
+function roomAt(x, z, y){ const R = (TOWN.home && TOWN.home.rooms) || []; for (const r of R) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y > r.y0 - .35 && y < r.y1) return r; return null; }
+function shrinkHead(on){ const h = PL.rig && PL.rig.bones && PL.rig.bones.head; if (CAMR.shrunk && CAMR.shrunk !== h){ CAMR.shrunk.scale.setScalar(1); CAMR.shrunk = null; }
+  if (!h) return; if (on){ h.scale.setScalar(.001); CAMR.shrunk = h; } else if (CAMR.shrunk === h){ h.scale.setScalar(1); CAMR.shrunk = null; } }
 function shake(k){ CAMR.shake = Math.max(CAMR.shake, k); }
 const CAMS = { follow: { d: 5.2, h: 1.45, p: .2, side: 0 }, shoulder: { d: 2.4, h: 1.55, p: .08, side: .55 }, low: { d: 3.6, h: .45, p: -.12, side: .2 }, drone: { d: 26, h: 2, p: .62, side: 0 }, still: {} };
 function cameraStep(dt){
   const inCar = PL.inCar, base = inCar && (G.cam === "follow" || G.cam === "shoulder") ? { d: 7.2, h: 1.3, p: .16, side: 0 } : inCar && G.cam === "low" ? { d: 5.2, h: .5, p: -.1, side: 1.1 } : CAMS[G.cam] || CAMS.follow;
   const tp = inCar ? new V3(CAR.p.x, CAR.y, CAR.p.z) : new V3(PL.p.x, PL.y, PL.p.z), heading = inCar ? CAR.yaw : PL.yaw;
+  const fov = G.cam === "eyes" && !inCar ? CAMR.fov : G.cam === "corner" || G.cam === "high" ? 62 : 50; if (Math.abs(cam.fov - fov) > .01){ cam.fov = fov; cam.near = G.cam === "eyes" ? .04 : .1; cam.updateProjectionMatrix(); }
+  shrinkHead(G.cam === "eyes" && !inCar);
+  if (G.cam === "eyes"){ // first person: the camera at eye height, the head shrunk away so nothing gets in the way; drag to look round and up
+    const H = (PL.rig && PL.rig.H) || 1.7, eyeY = inCar ? CAR.y + 1.15 : PL.y + H*.93, fx = Math.sin(CAMR.yaw), fz = Math.cos(CAMR.yaw);
+    const e = new V3(tp.x + fx*.1, eyeY, tp.z + fz*.1); if (!CAMR.eye || CAMR.eye.distanceTo(e) > 3) CAMR.eye = e.clone(); else { CAMR.eye.x = e.x; CAMR.eye.z = e.z; CAMR.eye.y += (e.y - CAMR.eye.y)*(1 - Math.exp(-dt*14)); }
+    const tk = G.keys || keys; if (!inCar) CAMR.yaw += ((tk.ArrowLeft ? 1 : 0) - (tk.ArrowRight ? 1 : 0))*dt*1.9;
+    if (inCar){ let d = heading - CAMR.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAMR.yaw += d*(1 - Math.exp(-dt*4)); }
+    const q = clamp(CAMR.look, -1.25, 1.4); cam.position.copy(CAMR.eye); cam.lookAt(CAMR.eye.x + fx*Math.cos(q), CAMR.eye.y + Math.sin(q), CAMR.eye.z + fz*Math.cos(q)); return; }
+  const room = inCar ? null : roomAt(tp.x, tp.z, tp.y);
+  if (G.cam === "high"){ // up under the ceiling (or eight metres up outdoors), a little behind, looking down on him
+    const top = room ? room.y1 - .2 : tp.y + 8, b = room ? .9 : 3.5; const w = new V3(tp.x - Math.sin(CAMR.yaw)*b, top, tp.z - Math.cos(CAMR.yaw)*b);
+    if (room){ w.x = clamp(w.x, room.x0 + .3, room.x1 - .3); w.z = clamp(w.z, room.z0 + .3, room.z1 - .3); }
+    CAMR.pos.lerp(w, 1 - Math.exp(-dt*5)); cam.position.copy(CAMR.pos); const l = tp.clone(); l.y += .9; cam.lookAt(l); return; }
+  if (G.cam === "corner" && room){ // a fixed camera high in a corner of whichever room he is in; it moves only when he changes rooms (press 8 again for the next corner)
+    if (!CAMR.corner || CAMR.corner.room !== room){ const cs = [[room.x0, room.z0], [room.x1, room.z0], [room.x1, room.z1], [room.x0, room.z1]]; let best = 0, bd = -1;
+      cs.forEach(([x, z], i) => { const d = Math.hypot(x - tp.x, z - tp.z); if (d > bd){ bd = d; best = i; } }); CAMR.corner = { room, i: best }; G.noteTxt = room.n; G.noteUntil = G.t + 2; }
+    const r = CAMR.corner.room, k = CAMR.corner.i % 4, cx = k === 0 || k === 3 ? r.x0 + .32 : r.x1 - .32, cz = k < 2 ? r.z0 + .32 : r.z1 - .32;
+    cam.position.set(cx, r.y1 - .25, cz); const l = tp.clone(); l.y += 1.0; cam.lookAt(l); CAMR.pos.copy(cam.position); return; }
+  if (G.cam === "corner") CAMR.corner = null; // outside the house the corner view acts like Follow
   if (G.cam === "still" && CAMR.still){ cam.position.copy(CAMR.still); const l = tp.clone(); l.y += 1.3; cam.lookAt(l); return; }
   if (G.cam === "drone"){ CAMR.orbit += dt*.05; }
   const moving = inCar ? Math.abs(CAR.v) > 1 : PL.spd > .3;
-  if (!CAMR.drag && moving && G.t - CAMR.lastDrag > 1.2 && G.cam !== "drone"){ let d = heading - CAMR.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAMR.yaw += d*(1 - Math.exp(-dt*(inCar ? 2.6 : 1.1))); }
+  if (!CAMR.drag && moving && G.t - CAMR.lastDrag > 1.2 && G.cam !== "drone" && G.cam !== "high"){ let d = heading - CAMR.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); CAMR.yaw += d*(1 - Math.exp(-dt*(inCar ? 2.6 : 1.1))); }
   const yaw = CAMR.yaw + (G.cam === "drone" ? CAMR.orbit : 0), pitch = clamp(CAMR.pitch + base.p - .2, -.35, 1.2), dist = (CAMR.dist/5.2)*base.d;
   const tgt = tp.clone(); tgt.y += base.h; const sx = Math.cos(yaw)*base.side, sz = -Math.sin(yaw)*base.side; tgt.x -= sx; tgt.z -= sz;
   CAMR.tgt.lerp(tgt, 1 - Math.exp(-dt*(inCar ? 10 : 8)));
@@ -635,18 +661,19 @@ const JOY = { on: false, x: 0, y: 0, id: null, sx: 0, sy: 0 };
 canvas.addEventListener("pointerdown", e => { if (e.pointerType === "touch" && e.clientX < innerWidth*.45){ JOY.on = true; JOY.id = e.pointerId; JOY.sx = e.clientX; JOY.sy = e.clientY; JOY.x = JOY.y = 0; showJoy(true, e.clientX, e.clientY); return; }
   CAMR.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener("pointermove", e => { if (JOY.on && e.pointerId === JOY.id){ JOY.x = clamp((e.clientX - JOY.sx)/60, -1, 1); JOY.y = clamp((e.clientY - JOY.sy)/60, -1, 1); moveJoy(JOY.x, JOY.y); return; }
-  const d = CAMR.drag; if (!d || d.id !== e.pointerId) return; CAMR.yaw -= (e.clientX - d.x)*.0055; CAMR.pitch = clamp(CAMR.pitch + (e.clientY - d.y)*.004, -.45, 1.15); d.x = e.clientX; d.y = e.clientY; CAMR.lastDrag = G.t; });
+  const d = CAMR.drag; if (!d || d.id !== e.pointerId) return; CAMR.yaw -= (e.clientX - d.x)*.0055; if (G.cam === "eyes") CAMR.look = clamp(CAMR.look - (e.clientY - d.y)*.0045, -1.25, 1.4); else CAMR.pitch = clamp(CAMR.pitch + (e.clientY - d.y)*.004, -.45, 1.15); d.x = e.clientX; d.y = e.clientY; CAMR.lastDrag = G.t; });
 const endPtr = e => { if (JOY.on && e.pointerId === JOY.id){ JOY.on = false; JOY.x = JOY.y = 0; showJoy(false); } if (CAMR.drag && CAMR.drag.id === e.pointerId){ CAMR.drag = false; CAMR.lastDrag = G.t; } };
 canvas.addEventListener("pointerup", endPtr); canvas.addEventListener("pointercancel", endPtr);
-canvas.addEventListener("wheel", e => { e.preventDefault(); CAMR.dist = clamp(CAMR.dist*(1 + Math.sign(e.deltaY)*.08), 1.6, 16); }, { passive: false });
+canvas.addEventListener("wheel", e => { e.preventDefault(); if (G.cam === "eyes") CAMR.fov = clamp(CAMR.fov + Math.sign(e.deltaY)*4, 40, 100); else CAMR.dist = clamp(CAMR.dist*(1 + Math.sign(e.deltaY)*.08), 1.6, 16); }, { passive: false });
 function showJoy(on, x, y){ const j = $("joy"); if (!j) return; j.hidden = !on; if (on){ j.style.left = x + "px"; j.style.top = y + "px"; moveJoy(0, 0); } }
 function moveJoy(x, y){ const k = $("joyk"); if (k) k.style.transform = `translate(${x*34}px, ${y*34}px)`; }
-function readInput(){ const k = keys; let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+function readInput(){ const k = keys; const ar = G.cam !== "eyes"; let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), s = (k.KeyD || (ar && k.ArrowRight) ? 1 : 0) - (k.KeyA || (ar && k.ArrowLeft) ? 1 : 0);
   if (JOY.on){ f = -JOY.y; s = JOY.x; } return { f, s, run: !!(k.ShiftLeft || k.ShiftRight) || (JOY.on && Math.hypot(JOY.x, JOY.y) > .92) || G.runLatch, brake: !!k.Space }; }
 function onKey(code, e){ if (G.mode !== "play") return;
   if (code === "KeyE") toggleCar(); else if (code === "KeyM") toggleMap(); else if (code === "KeyH") toggleUI(); else if (code === "KeyG") toggleGuide();
   else if (code === "KeyL" && PL.inCar){ CAR.obj.setState("lights"); } else if (code === "KeyT"){ const order = [7, 12, 17.6, 18.7, 22]; const i = order.findIndex(h => h > G.clock + .05); setHour(order[i < 0 ? 0 : i]); }
-  else if (/^Digit[1-5]$/.test(code)){ setCam(["follow", "shoulder", "low", "drone", "still"][+code.slice(5) - 1]); }
+  else if (/^Digit[1-8]$/.test(code)){ setCam(VIEWS[+code.slice(5) - 1]); } else if (code === "KeyV"){ setCam(VIEWS[(VIEWS.indexOf(G.cam) + 1) % VIEWS.length]); }
+  else if (G.cam === "eyes" && (code === "KeyR" || code === "PageUp")){ CAMR.look = clamp(CAMR.look + .35, -1.25, 1.4); } else if (G.cam === "eyes" && (code === "KeyC" || code === "PageDown")){ CAMR.look = clamp(CAMR.look - .35, -1.25, 1.4); }
   else if (!PL.inCar && code === "KeyF"){ const em = ["wave", "phone", "look", "point", "talk"]; PL.emote = em[(em.indexOf(PL.emote) + 1) % em.length]; } }
 function toggleCar(){ if (PL.inCar){ if (Math.abs(CAR.v) > 2) return; PL.inCar = false; unseatPlayer(); hint(""); return; }
   const d = Math.hypot(PL.p.x - CAR.p.x, PL.p.z - CAR.p.z); if (d < 3.4){ PL.inCar = true; CAR.v = 0; seatPlayer(); driveRig(PL.rig, "drive", 0, 1); CAMR.yaw = CAR.yaw; } }
@@ -655,7 +682,10 @@ function toggleCar(){ if (PL.inCar){ if (Math.abs(CAR.v) > 2) return; PL.inCar =
 const HOURS = { Morning: 7.2, Noon: 12.5, "Golden hour": 17.4, Dusk: 18.75, Night: 22.3 };
 function setHour(h){ SHADOW.dirty = true; G.clockTarget = h; G.clockFrom = G.clock; G.clockT = 0; mark("hour", Object.keys(HOURS).find(k => Math.abs(HOURS[k] - h) < .01)); store.set("hour", h); }
 function setWeather(w){ SHADOW.dirty = true; G.weather = w; mark("weather", w); store.set("weather", w); }
-function setCam(c){ G.cam = c; if (c === "still") CAMR.still = cam.position.clone(); mark("cam", c); }
+function setCam(c){ if (!VIEW_NAMES[c]) c = "follow"; const again = G.cam === c; G.cam = c;
+  if (c === "still") CAMR.still = cam.position.clone(); if (c === "eyes" && !again){ CAMR.look = .1; CAMR.eye = null; if (!PL.inCar) CAMR.yaw = PL.yaw; }
+  if (c === "corner"){ if (again && CAMR.corner) CAMR.corner.i++; else CAMR.corner = null; } if (c === "high" || c === "eyes") CAMR.pos.copy(cam.position);
+  if (G.mode === "play"){ G.noteTxt = VIEW_NAMES[c] + (c === "eyes" ? "  ·  drag to look, R up, C down" : c === "corner" ? "  ·  press 8 again for another corner" : ""); G.noteUntil = G.t + 2.5; } mark("cam", c); }
 function setQuality(q){ SHADOW.dirty = true; G.quality = q; renderer.setPixelRatio(q === "low" ? 1 : Math.min(devicePixelRatio || 1, 1.75)); sun.shadow.mapSize.set(q === "low" ? 2048 : 4096, q === "low" ? 2048 : 4096); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
   if (POST.quality !== q) POST.setQuality(q); ENV.update(true); GRASS.reset(); resize(); mark("quality", q); store.set("quality", q); }
 function mark(group, val){ document.querySelectorAll(`[data-${group}]`).forEach(b => b.classList.toggle("on", b.dataset[group] === String(val))); }
