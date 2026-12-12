@@ -68,6 +68,26 @@ EP.PARTS[1] = (ctx) => {
   // the crossing shots happen at the real Lantern Crossing (town.js, lane x -150 over the line at z 21) inside the lookout's town
   if (LK.town && LK.town.group && LK.town.group.name === "town"){ const tp = LK.town.group.position, gy = TOWN.groundAt ? TOWN.groundAt(-150, 21) : 0;
     CR.group.position.copy(LK.group.position).add(tp).add(V(-150 - 3.5, gy, 21)); CR.own.visible = false; CR.inTown = true; }
+  // the Lantern Crossing's barrier arms and red lamps (audit A3), made here because the town's own arms and blinking live in city/js/play.js,
+  // which the trailer doesn't load. The lamps flash in turn with the bell, on both faces of each post. The arms stand up in the hook and
+  // come down from 5.0 s (design clock) in T2, once the car and the lens are past the near arm, and stay down for the rest of the film.
+  CR.xs = null;
+  if (CR.inTown && TOWN.xings){ const tg = LK.town.group, glowT = FX.glowTex(), XS = { arms: [], lamps: [] };
+    const stripe = TK.canvas(256, 16, (x, w, h) => { for (let i = 0; i < 8; i++){ x.fillStyle = i % 2 ? "#1a1a1a" : "#f2c230"; x.beginPath(); x.moveTo(i*32, 0); x.lineTo(i*32 + 32, 0); x.lineTo(i*32 + 24, h); x.lineTo(i*32 - 8, h); x.fill(); } });
+    stripe.encoding = THREE.sRGBEncoding; const armM = new THREE.MeshStandardMaterial({ map: stripe, roughness: .5 }), tipM = new THREE.MeshBasicMaterial({ color: TK.lin("#ff2a1a"), toneMapped: false });
+    const houseM = new THREE.MeshStandardMaterial({ color: TK.lin("#1d1d1d"), roughness: .6, metalness: .3 });
+    for (const X of TOWN.xings.filter(X => X.x === -150)){
+      const piv = new THREE.Group(); piv.name = "xingArm"; piv.position.copy(X.pivot); const arm = new THREE.Mesh(new THREE.BoxGeometry(X.len, .07, .07), armM); arm.position.x = X.len/2*X.dir; arm.castShadow = true; piv.add(arm);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(.4, .14, .02), tipM); tip.position.set((X.len - .2)*X.dir, 0, .05); piv.add(tip); tg.add(piv); XS.arms.push({ piv, dir: X.dir });
+      X.lamps.forEach((p, i) => { const dz = p.z - X.z; // the town gives the front lamps; the back face gets its own housing and lamp here
+        for (const back of [0, 1]){ const q = p.clone(); if (back){ q.z = X.z - dz*(.19/.22); const h = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .1, 16), houseM); h.position.set(q.x, q.y, X.z - dz*(.13/.22)); h.rotation.x = PI/2; tg.add(h); }
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: TK.lin("#ff2a10"), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true })); s.position.copy(q); s.scale.setScalar(.9); tg.add(s);
+          const d = new THREE.Mesh(new THREE.CircleGeometry(.17, 16), new THREE.MeshBasicMaterial({ color: TK.lin("#3a0a06"), toneMapped: false })); d.position.copy(q); d.rotation.y = X.ry + (back ? PI : 0); d.position.z += Math.sign(q.z - X.z)*.005; tg.add(d);
+          XS.lamps.push({ s, d, i }); } }); }
+    XS.step = t => { const c = Math.floor(t*2), down = sm(5.0, 8.0, t);
+      for (const L of XS.lamps){ const lit = (c + L.i) % 2 === 0; L.s.visible = lit; L.d.material.color.copy(TK.lin(lit ? "#ff3a1a" : "#3a0a06")).multiplyScalar(lit ? 3 : 1); }
+      for (const A of XS.arms) A.piv.rotation.z = A.dir*(1 - down)*1.5; };
+    CR.xs = XS; }
   // Mina (S, STARLIGHT) and her spear, the small rift it kills, the burst
   const mina = CAST.mina(); mina.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const ST = { spear: FX.spear(2.2, "#cfe6ff"), rift: FXM.rift(), burst: FX.sprite(FX.glowTex(), "#cfe6ff", 1), light: new THREE.PointLight(TK.lin("#bcd8ff"), 0, 40, 1.6), glints: new THREE.Group(), hand: FX.sprite(FX.glowTex(), "#cfe6ff", .5) };
@@ -131,8 +151,8 @@ EP.PARTS[1] = (ctx) => {
 
   /* ---------- the shots ---------- */
   const crossNight = (t, dt, snap, k) => { setLoc(CR, fogs.cr, "#070a12"); if (LK.town.rift) LK.town.rift.group.visible = false; if (LK.stars) LK.stars.visible = false; far(400); CR.cross.update(t); CR.rift.update(t); CR.rain.tick(t);
-    CR.sig.intensity = (sn(t*PI*2*1.1) > 0 ? 3 : .2); CR.col.group.visible = false; lens({ wet: .6, drops: .45, sheet: .2, streak: .4 }); };
-  const apply = (t, dt, snap) => { T = t; const fl = flashAt(t); BOLT = false; STRIKES.forEach(s => { s.g.visible = boltOn(s, t); if (s.g.visible) BOLT = true; });
+    CR.sig.intensity = CR.xs ? (Math.floor(t*2) % 2 ? .6 : 3) : (sn(t*PI*2*1.1) > 0 ? 3 : .2); CR.col.group.visible = false; lens({ wet: .6, drops: .45, sheet: .2, streak: .4 }); };
+  const apply = (t, dt, snap) => { T = t; if (CR.xs) CR.xs.step(t); const fl = flashAt(t); BOLT = false; STRIKES.forEach(s => { s.g.visible = boltOn(s, t); if (s.g.visible) BOLT = true; });
     flashL.intensity = fl*9; renderer.toneMappingExposure = 1.05 + fl*.6; kag.group.visible = false; card.visible = false; phone.visible = false; phoneLight.intensity = 0;
     for (const c of [CR.car, heroCar, driveCar]) c.group.visible = false;
     /* 1 · 0-3: the hook. Low on the wet road; three strikes, the bells, the rift tears open on the third */
@@ -281,6 +301,6 @@ EP.PARTS[1] = (ctx) => {
   const shotsR = SH.map(x => Object.assign({}, x, { t0: Winv(x.t0), t1: Winv(x.t1) }));
   const soundsR = sounds.map(x => x.real ? x : Object.assign({}, x, { t0: Winv(x.t0), t1: x.t1 != null ? Winv(x.t1) : undefined, vol: typeof x.vol === "function" ? (f => t => f(W(t)))(x.vol) : x.vol }));
   const cardsR = cards.map(c => Object.assign({}, c, { t0: Winv(c.t0), t1: Winv(Math.min(30, c.t1)) + .2 }));
-  return { title: "Trailer", dur: 36, shots: shotsR, captions, cues, sounds: soundsR, cards: cardsR, black: t => black(W(t)), apply: (t, dt, snap) => apply(W(t), dt, snap), probe, root, kag,
+  return { title: "Trailer", dur: 36, shots: shotsR, captions, cues, sounds: soundsR, cards: cardsR, black: t => black(W(t)), apply: (t, dt, snap) => apply(W(t), dt, snap), probe, root, kag, CR,
     dispose(){ scene.remove(root); scene.remove(flashL); scene.fog = null; } };
 };

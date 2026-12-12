@@ -21,6 +21,11 @@ no narration). This trailer replaces it as the first thing Sam posts. Published:
 - **Still open (audit order):** score files onto ASSESTS-MAX main, barriers and lamps at the crossing, lens pass, town life, the 204 beat, ending, retime, close-ups, set polish. Not yet seen in a real browser.
 - hillkit's dangling-charm sway now follows the film clock instead of the wall clock, so it matches in the export.
 
+## Round 10 (12-12): Lantern Crossing barrier arms and lamps (audit A3)
+- `trailer.js`, right after the crossing is moved into the town: when `CR.inTown`, it builds the two barrier arms of the crossing at x -150 (`TOWN.xings`, same stripe arm and red tip as `city/js/play.js`) and red lamps on both faces of each post (the town gives the front housings; the back housings are added here). All of it is parented to the town root, in town coordinates.
+- `CR.xs.step(t)` runs at the top of `apply` on the design clock: lamps of a pair alternate twice a second (the bell's rate), `CR.sig` follows the same beat, arms stand up in the hook and come down on `sm(5.0, 8.0, t)`, so in T2 the far arm visibly lowers on the left while the car runs at the rift, and the near arm only starts once the car and the lens are past it (lens passes the near arm at about 4.9 design s). Down for the rest of the film.
+- Probe numbers (real s): far arm tip in frame through T1 and T2 (NDC x -0.5 to -0.76), lamps in frame in T1 and T2, 4 of 8 lamps lit at any time; nothing in T6b's telephoto view. Audit A6 was a false alarm (the probe's ray hits the car's own back).
+
 ## Round 7-8 (12-12): what changed, read first
 - Length 36 s real. Shots are designed on a 30 s clock and stretched by piecewise-linear knots `KN` at the end of trailer.js
   (`W(t)` real -> design) so each shot holds under its narration line. Edit shot times in design seconds; VO times are real seconds.
