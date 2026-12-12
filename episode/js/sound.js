@@ -205,4 +205,104 @@ G.p4score = async c => { const sr = c.sampleRate, D = 55, B = bus(sr, D);
   for (let j = 0; j < B.n; j++){ const f = 1 - sm(53.8, 55, j/sr); B.L[j] *= f; B.R[j] *= f; }
   bassHarm(B, .5, 4); return out(c, B, .6, .14); };
 
+
+/* ============================ PART 5 · Bait ============================ */
+
+/* the hatch's driver door: the latch, a dry hinge, the door's weight settling */
+G.cardoor = c => { const sr = c.sampleRate, B = bus(sr, 1.6), r = rng(1501), lat = biq("bp", 2600, 3, sr), hin = biq("bp", 1350, 14, sr), lo = biq("lp", 180, 1, sr);
+  for (let j = 0; j < Math.round(.08*sr); j++){ const u = j/sr; pan(B, j, run(lat, r())*exp(-u/.006)*2.4 + sin(TAU*210*u)*exp(-u/.02)*.4, .2); }
+  { const a0 = Math.round(.1*sr); for (let j = 0; j < Math.round(.7*sr); j++){ const u = j/sr, e = sm(0, .05, u)*(1 - sm(.45, .7, u)), sq = 1 + .5*sin(TAU*9*u); pan(B, a0 + j, run(hin, r())*e*sq*1.6, .25); } }
+  { const a0 = Math.round(.78*sr); for (let j = 0; j < Math.round(.5*sr); j++){ const u = j/sr; pan(B, a0 + j, (run(lo, r())*exp(-u/.04)*3 + sin(TAU*85*u)*exp(-u/.08)*.6)*.6, .25); } }
+  mixIn(B, hall(B, { room: .9, damp: .35 }), .7); return out(c, B, .75, .2); };
+
+/* a car key ring: the key turned back and drawn out of the ignition, then the bunch jingling in a hand */
+G.keys = c => { const sr = c.sampleRate, B = bus(sr, 1.4), r = rng(1511);
+  const ting = (t0, f, g, p) => { const a0 = Math.round(t0*sr); for (let j = 0; j < Math.round(.35*sr) && a0 + j < B.n; j++){ const u = j/sr; pan(B, a0 + j, (sin(TAU*f*u) + .5*sin(TAU*f*2.76*u + 1) + .3*sin(TAU*f*5.4*u))*exp(-u/.07)*g, p); } };
+  { const bp = biq("bp", 1800, 2, sr); for (let j = 0; j < Math.round(.12*sr); j++){ const u = j/sr; pan(B, j, run(bp, r())*exp(-u/.01)*2 + sin(TAU*420*u)*exp(-u/.015)*.5, 0); } } // the click of the barrel
+  { const bp = biq("bp", 3400, 1.2, sr); for (let j = Math.round(.16*sr); j < Math.round(.42*sr); j++){ const u = j/sr - .16; pan(B, j, run(bp, r())*sm(0, .04, u)*(1 - sm(.18, .26, u))*.7, 0); } } // drawn out
+  for (let k = 0; k < 16; k++){ const t0 = .38 + k*.042 + r()*.02; ting(t0, 2900 + (r()*.5 + .5)*3800, .12 + .1*(r()*.5 + .5), (r() - 0)*.3); }
+  mixIn(B, hall(B, { room: .85, damp: .3 }), .5); return out(c, B, .7, .18); };
+
+/* keys dropped into a coat pocket: a muffled chink through cloth, the cloth's rustle */
+G.pocket = c => { const sr = c.sampleRate, B = bus(sr, .9), r = rng(1521), cl = biq("bp", 1500, .9, sr), mu = biq("lp", 2200, .8, sr);
+  for (let j = 0; j < Math.round(.45*sr); j++){ const u = j/sr; pan(B, j, run(cl, r())*sm(0, .05, u)*exp(-u/.15)*.9, -.1); }
+  for (let k = 0; k < 6; k++){ const a0 = Math.round((.16 + k*.03)*sr), f = 2400 + k*530; for (let j = 0; j < Math.round(.2*sr) && a0 + j < B.n; j++){ const u = j/sr; pan(B, a0 + j, run(mu, sin(TAU*f*u)*exp(-u/.04))*.25, -.1); } }
+  mixIn(B, hall(B, { room: .8, damp: .4 }), .35); return out(c, B, .7, .16); };
+
+/* the hatch's horn, held down: two cheap disc horns a third apart, a little rough, the voltage sagging at first; it rings down the
+   carriage in a long echo. D = the held time; it lets go at D */
+G.carhorn = c => { const sr = c.sampleRate, D = 4.2, B = bus(sr, D + 2.4), r = rng(1531), hs = [[415, -.15], [520, .15]].map(([f, p]) => ({ f, p, ph: 0, bp: biq("bp", f*2.2, 1.2, sr), bp2: biq("bp", f*4.1, 2, sr) }));
+  for (let j = 0; j < Math.round(D*sr); j++){ const u = j/sr, e = sm(0, .025, u)*(1 - sm(D - .04, D, u)), sag = 1 - .04*exp(-u/.25) + .004*sin(TAU*5.5*u);
+    for (const h of hs){ h.ph += h.f*sag/sr; const x = (h.ph % 1)*2 - 1, sq = tanh(x*3 + .3*sin(TAU*h.ph*2)); const v = (sq*.35 + run(h.bp, sq)*.9 + run(h.bp2, sq)*.5 + r()*.01)*e; pan(B, j, v*.45, h.p); } }
+  mixIn(B, hall(B, { room: .96, damp: .25, pre: .05, lo: 150 }), 1.2); return out(c, B, .8, .24); };
+
+/* five people running away down the carriage floor: quick, uneven, going off into the dark (getting quieter, more room) */
+G.runsteps = c => { const sr = c.sampleRate, D = 5.2, B = bus(sr, D), r = rng(1541);
+  for (let w = 0; w < 5; w++){ const per = .29 + w*.018, p = -.5 + w*.25, t1 = 3.6 + w*.3; let t = .05 + w*.09;
+    while (t < t1){ const far = clamp(t/t1, 0, 1), g = (w === 1 ? .9 : .6)*(1 - .75*far), a0 = Math.round(t*sr), lo = biq("lp", 220, .9, sr), sc = biq("bp", 1100 + r()*400, 1.4, sr), pl = biq("bp", 600, 3, sr);
+      for (let j = 0; j < Math.round(.18*sr) && a0 + j < B.n; j++){ const u = j/sr; pan(B, a0 + j, (run(lo, r())*exp(-u/.014)*7 + run(sc, r())*exp(-u/.035)*1.2 + run(pl, r())*exp(-u/.05)*1.4)*g*.4, p*(1 - far*.4)); }
+      t += per + r()*.03; } }
+  mixIn(B, hall(B, { room: .94, damp: .35, pre: .03 }), 1.3); return out(c, B, .7, .2); };
+
+/* the Collector's lanterns waking: six warm hums slightly out of tune with each other, beating, with a buzzing edge like a
+   filament; swells over ~10 s. Loops */
+G.lanternhum = c => { const sr = c.sampleRate, D = 10, B = bus(sr, D), r = rng(1551), fs = [110, 110.7, 164.8, 165.9, 220.6, 329.2];
+  const bz = biq("bp", 1900, 4, sr), bz2 = biq("bp", 2100, 4, sr);
+  for (let j = 0; j < B.n; j++){ const u = j/sr; let L = 0, R = 0; fs.forEach((f, i) => { const v = sin(TAU*f*u + i)*(1 + .3*sin(TAU*(.13 + i*.05)*u + i))/(1 + i*.35); if (i % 2) L += v; else R += v; });
+    const fil = (.5 + .5*sin(TAU*120*u))**6*.6; B.L[j] += L*.16 + run(bz, r())*fil*.5; B.R[j] += R*.16 + run(bz2, r())*fil*.5; }
+  mixIn(B, hall(B, { room: .9, damp: .4, lo: 60 }), .9); return out(c, loopify(B, 1.2), .6, .16); };
+
+/* hooks on metal: the Collector's claws setting down on the floor panels, one by one, steel on steel, a ring after each */
+G.hooks = c => { const sr = c.sampleRate, D = 8, B = bus(sr, D), r = rng(1561);
+  const hits = []; let t = .2; for (let k = 0; k < 14; k++){ hits.push([t, k % 2 ? .4 : -.4, .6 + .4*(r()*.5 + .5)]); t += .38 + (r()*.5 + .5)*.3; }
+  for (const [t0, p, g] of hits){ const a0 = Math.round(t0*sr), modes = [[1120, .25], [1730, .18], [2650, .12], [3920, .08], [610, .3]].map(([f, d]) => [f*(1 + (r()*.04)), d]), lo = biq("lp", 300, 1, sr), tk = biq("bp", 4200, 2, sr);
+    for (let j = 0; j < Math.round(1.4*sr) && a0 + j < B.n; j++){ const u = j/sr; let v = run(tk, r())*exp(-u/.003)*2 + run(lo, r())*exp(-u/.02)*4;
+      for (const [f, d] of modes) v += sin(TAU*f*u)*exp(-u/d)*.22; pan(B, a0 + j, v*g*.4, p); } }
+  mixIn(B, hall(B, { room: .95, damp: .3, pre: .04, lo: 80 }), 1.4); return out(c, B, .85, .26); };
+
+/* the hit: a breath of nothing (the swing), then steel through a small car: a huge low thump, the roof folding with a metal
+   crunch, every window bursting, glass raining, the horn's last bark, metal settling. HIT at .35 s */
+G.crash = c => { const sr = c.sampleRate, D = 6, HIT = .35, B = bus(sr, D), r = rng(1571), bl = brown(rng(1572)), a0 = Math.round(HIT*sr);
+  { let ph = 0; for (let j = 0; j < Math.round(1.6*sr); j++){ const u = j/sr, f = 32 + 70*exp(-u/.06); ph += TAU*f/sr; pan(B, a0 + j, (sin(ph)*exp(-u/.35)*1.3 + bl()*exp(-u/.25)*5), 0); } }
+  { const mm = [[190, 12], [287, 10], [431, 14], [655, 16], [940, 20], [1430, 22]].map(([f, q]) => [biq("bp", f, q, sr), biq("bp", f*1.02, q, sr)]), cr = biq("bp", 2400, .8, sr);
+    for (let j = 0; j < Math.round(1.8*sr); j++){ const u = j/sr, e = exp(-u/.22) + .25*exp(-u/.9)*(.5 + .5*sin(TAU*13*u)), x = r()*(1 + 2*(r() > .97)); let L = 0, R = 0; mm.forEach(([a, b], i) => { L += run(a, x); R += run(b, x); });
+      B.L[a0 + j] += (L*.5 + run(cr, x)*.8)*e; B.R[a0 + j] += (R*.5 + run(cr, x)*.8)*e; } }
+  for (let k = 0; k < 220; k++){ const t0 = HIT + .005 + Math.pow(r()*.5 + .5, 2.2)*2.2, b0 = Math.round(t0*sr), f = 3000 + (r()*.5 + .5)*7000, p = r()*.9, g = .05 + .2*(r()*.5 + .5)*exp(-(t0 - HIT)/.7);
+    for (let j = 0; j < Math.round(.08*sr) && b0 + j < B.n; j++){ const u = j/sr; pan(B, b0 + j, (sin(TAU*f*u)*.6 + sin(TAU*f*1.62*u)*.4 + r()*.4)*exp(-u/.012)*g, p); } }
+  { const hn = Math.round((HIT + .03)*sr); let ph = 0; for (let j = 0; j < Math.round(.32*sr); j++){ const u = j/sr, f = 470*(1 - .25*u/.32); ph += f/sr; pan(B, hn + j, tanh(((ph % 1)*2 - 1)*3)*sm(0, .01, u)*(1 - sm(.2, .32, u))*.3, .1); } }
+  for (const [t0, f] of [[2.1, 160], [2.9, 230], [3.6, 120]]){ const b0 = Math.round(t0*sr), bp = biq("bp", f, 8, sr); for (let j = 0; j < Math.round(1.2*sr) && b0 + j < B.n; j++){ const u = j/sr; pan(B, b0 + j, run(bp, bl())*sm(0, .2, u)*exp(-u/.4)*6, -.2); } }
+  mixIn(B, hall(B, { room: .95, damp: .3, pre: .03, lo: 60 }), 1.2); bassHarm(B, 1.1, 5); return out(c, B, .95, .32); };
+
+/* the ringing after: a high whine in the ears (slightly different in each, beating), the world under it muffled away; it thins
+   over 8 s and at 5.6 s turns into the motif's first note, soft */
+G.ringing = c => { const sr = c.sampleRate, D = 11, B = bus(sr, D);
+  for (let j = 0; j < B.n; j++){ const u = j/sr, e = sm(0, .08, u)*(.35 + .65*exp(-u/1.6))*(1 - sm(5.4, 7.2, u)); B.L[j] += sin(TAU*3980*u)*e*.16 + sin(TAU*7960*u)*e*.03; B.R[j] += sin(TAU*3993*u)*e*.16 + sin(TAU*7986*u)*e*.03; }
+  bell(B, 5.6, 74, .32, 0, 2.6); bell(B, 5.62, 62, .1, 0, 3.2);
+  mixIn(B, hall(B, { room: .9, damp: .3, pre: .03 }), .8); return out(c, B, .7, .22); };
+
+/* the glovebox lid dropping open slowly: a catch letting go, the hinge, the lid's bump at the stop */
+G.glove = c => { const sr = c.sampleRate, B = bus(sr, 2.4), r = rng(1581), ca = biq("bp", 3000, 4, sr), hi = biq("bp", 950, 16, sr), lo = biq("lp", 240, 1, sr);
+  for (let j = 0; j < Math.round(.05*sr); j++){ const u = j/sr; pan(B, j, run(ca, r())*exp(-u/.004)*1.8, .15); }
+  for (let j = Math.round(.08*sr); j < Math.round(1.5*sr); j++){ const u = j/sr - .08; pan(B, j, run(hi, r())*sm(0, .2, u)*(1 - sm(1.1, 1.42, u))*(1 + .6*sin(TAU*4*u))*.7, .15); }
+  { const a0 = Math.round(1.5*sr); for (let j = 0; j < Math.round(.4*sr); j++){ const u = j/sr; pan(B, a0 + j, (run(lo, r())*exp(-u/.03)*3 + sin(TAU*140*u)*exp(-u/.05)*.3)*.5, .15); } }
+  mixIn(B, hall(B, { room: .5, damp: .5 }), .3); return out(c, B, .6, .16); };
+
+/* Part 5's score. 0-8: a soft low cluster under the dark, the horn takes over. 8-14: one sad chord under "Sorry, kid" (D minor, high
+   and thin). 14-20: the script's "silence on music". 20-30: a dark low swell rising under the lantern hum, a slow pulse that quickens;
+   30-32.5: everything leans in and cuts on the hit. 32.5-38: nothing (the ringing carries it). 38-48: one soft motif note (in
+   G.ringing) and a held amber pad that warms; 48-55: under the narrator, the pad and a low D, fading */
+G.p5score = async c => { const sr = c.sampleRate, D = 55, B = bus(sr, D);
+  strings(B, [[0, 8.2, 26, .26, 0, 2.4, 1.2], [.4, 8.2, 33, .18, .2, 2.4, 1.2]], { bright: .5 }); await tick();
+  strings(B, [[8.6, 14.2, 74, .12, .2, 1.4, 1.6], [8.7, 14.2, 77, .1, -.2, 1.6, 1.6], [8.9, 14.2, 81, .08, .35, 1.8, 1.6], [8.6, 14.2, 50, .22, 0, 1.4, 1.6]]); await tick();
+  strings(B, [[20.2, 32.5, 25, .4, -.2, 3.2, .05], [20.4, 32.5, 26, .38, .2, 3.4, .05], [24.0, 32.5, 32, .3, 0, 3.0, .05], [27.2, 32.5, 37, .26, .3, 2.4, .05], [29.4, 32.5, 85, .07, -.35, 1.6, .05]], { bright: .7 }); await tick();
+  strings(B, [[40.2, 54.4, 62, .12, -.25, 3.2, 1.6], [40.6, 54.4, 69, .1, .25, 3.2, 1.6], [41.2, 54.4, 74, .07, 0, 3.4, 1.6], [47.6, 54.4, 38, .22, 0, 2.6, 1.4]], { bright: .7 }); await tick();
+  sub(B, 20.2, 32.6, 25, .55); sub(B, 47.8, 55, 26, .3);
+  { let t = 22.0, per = 1.2; while (t < 32.2){ const a0 = Math.round(t*sr); let ph = 0; for (let j = 0; j < Math.round(.45*sr) && a0 + j < B.n; j++){ const u = j/sr, f = 42 + 32*exp(-u/.05); ph += TAU*f/sr; const v = sin(ph)*exp(-u/.16)*.55; B.L[a0 + j] += v; B.R[a0 + j] += v; }
+      t += per; per = Math.max(.34, per*.9); } }
+  bell(B, 11.6, 86, .04, .4, 2.4); bell(B, 44.0, 81, .06, -.3, 3); bell(B, 46.2, 77, .05, .3, 3);
+  await tick(); for (let j = 0; j < B.n; j++){ const u = j/sr; if (u > 32.5 && u < 40.2){ const cut = u < 32.56 ? 1 - (u - 32.5)/.06 : 0; B.L[j] *= cut; B.R[j] *= cut; } }
+  mixIn(B, hall(B, { room: .93, damp: .3, pre: .035, lo: 100 }), 1.4);
+  for (let j = 0; j < B.n; j++){ const f = 1 - sm(53.6, 55, j/sr); B.L[j] *= f; B.R[j] *= f; }
+  bassHarm(B, .5, 4); return out(c, B, .6, .14); };
+
 })();

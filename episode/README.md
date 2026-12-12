@@ -1,6 +1,6 @@
 # episode/ · the Episode 1 player
 
-Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 4 are built; Parts 5 to 7 show on the shelf as next. `#part4` in the address opens on Part 4.
+Plays Episode 1, "The Last Train", part by part in a 9:16 frame. Parts 1 to 5 are built; Parts 6 and 7 show on the shelf as next. `#part5` in the address opens on Part 5.
 Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the CDN, then the shared kit from `../lab/js/`).
 
 ## Files
@@ -11,11 +11,12 @@ Open `episode/index.html` in Chrome (it loads three r128 and the fonts from the 
 | `js/sets.js` | episode sets built from the shared kit: laundromat (inside), the street outside it, the CRT screen shader, the news overlay, the archive crossing, Haru's archive photo |
 | `js/part1.js` | Part 1, "The Butcher of Lantern Crossing", 59.5 s, shots P1_S01 to P1_S08 (S06 in two) |
 | `js/kit3.js` | shared by Parts 3-7: `EP.K3` (camera, handheld, gate weave, focus, film-look grade, lens with rain and light shafts, poses, walks), `EP.hud` (Haru's amber handwriting drawn in 3D so it reaches the MP4), `EP.skyDome` (clouds that can open, a night glow, the violet eye), `EP.cityRing` (the city in the haze, day or night) |
-| `js/sound.js` | the music and effects of Parts 3-7, made in the page with the trailer's toolkit (`../trailer/js/score.js`, `EP.SND`): Part 3's score, roof wind, starfall, decline tone, voicemail chime; Part 4's score, the winding-down crossing bell, the train's hum dying, door, footsteps, the tear, the car going through, rain falling backwards, the scrape, breathing, flashlight clicks |
+| `js/sound.js` | the music and effects of Parts 3-7, made in the page with the trailer's toolkit (`../trailer/js/score.js`, `EP.SND`): Part 3's score, roof wind, starfall, decline tone, voicemail chime; Part 4's score, the winding-down crossing bell, the train's hum dying, door, footsteps, the tear, the car going through, rain falling backwards, the scrape, breathing, flashlight clicks; Part 5's score, car door, keys, pocket, horn, running, the lantern hum, hooks on metal, the crash, the ringing, the glovebox |
 | `js/sets3.js` | `EP.roofDay` (the school roof on a grey afternoon: SET.roof, the school below, the city, the sky's light, the spear, shaft and crystals, the stair door, rain), Mina's phone screens |
 | `js/part3.js` | Part 3, "Starlight", 54 s, shots P3_S01 to P3_S06 plus added S02b, S03b, S04a, S04b, S06b (every shot reads on its own) |
 | `js/sets4.js` | `EP.trackNight` (the crossing at 11:58 pm in the rain: track, wires, four cars going violet, the open door, the tear in the air, the city), `EP.riftCarriage` (the carriage that goes on forever, upside down: seats on the ceiling, broken windows onto violet nothing, rain falling up, three gangway doors) |
 | `js/part4.js` | Part 4, "The last train", 55 s, 13 shots (the script's beats P4_S01 to S07 plus S02b, S03b, S05b, S06b, S06c, S07b) |
+| `js/part5.js` | Part 5, "Bait", 55 s, shots P5_S01 to P5_S07 as in the shot pack (uses `EP.riftCarriage` from sets4.js) |
 | `data/shots.json`, `data/SHOTS.md` | Sam's shot pack (from the Hinterland- repo, `afterlight/01-EP1-Keyframes-P1-P4/.../`), copied as is. Keyframe images stay out of this repo |
 | `data/shots.js` | `window.SHOTS`, made from shots.json by `tools/shots2js.py` (keyframe paths dropped) |
 
@@ -58,3 +59,11 @@ The bible wins on text and names (DECISIONS).
 - Added shots so each reads alone: S02b (the car into the tear), S03b (Kade's briefing), S05b (the beam finds it), S06c (Nia in the dark), S06b (all of them behind the car, it waits), S07b (Kade looks at the car, focus racks to Kagari).
 - The narrator's line (N05, "Nobody counts how many runners go in. Somebody should.") is a caption; its file slot is `vo/N05_v2.mp3`, not recorded yet.
 - Everything else you hear is made in the page.
+
+## Part 5 against the script (Claude, 12-12)
+- Picks up where Part 4 ends. Kade opens the driver's door, takes the keys, puts the pop-up lights up (real light down the car) and leans on the horn; the keys go into his pocket; K06_v2 at 10.6 s.
+- The team runs for the gangway door in the end wall, which swings open on darkness; Nia stops halfway and looks back (15.2-17.1 s).
+- The Collector turns into the headlights, its lanterns wake, its head lowers, it comes, rears and hits the car at 32.2 s: the car goes to its crushed state, the lights die, glass, ringing.
+- From 38 s everything runs slow; the glovebox drops open (38.95-40.5 s) on the amber book with the "For Kagari." tag. His left hand (the glovebox is on his left) comes off his lap toward it and doesn't touch it.
+- P5_S07 is shot at 65 mm, not the pack's 75 mm, so the book and the hand both fit the 9:16 frame.
+- The narrator's line (N06) is a caption; its file slot is `vo/N06_v2.mp3`, not recorded yet.
