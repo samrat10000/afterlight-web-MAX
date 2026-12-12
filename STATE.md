@@ -99,6 +99,27 @@ Working now: nobody (12-12 Claude Duet handed off; hill country NOT started in c
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
+- Showcase film (12-12, `showcase/`, research in `docs/RESEARCH-SHOWCASE.md`): a 30-second film of the town that plays itself on
+  load, for Sam's first post. 8 shots: a bolt hits the pagoda in a storm (hook at 0.14 s), dawn mist on the river, the train at
+  golden hour, the lamps come on (camera rises up the main street), rain on a low car shot with Kagari driving, a warehouse fire
+  in the yards, lightning overhead from the plaza, Kagari on the north hill as the rift opens, then the title. New effects in
+  `showcase/js/film.js`: branching lightning with return strokes and a flash that lights sky, fog, water and town; sheet lightning;
+  fire (flame cards, embers, smoke, firelight); thunder shake. 9:16 reel and 16:9 switch, replay, pause, hide controls. No sound
+  (voice comes later, from Sam). play.js gets a film mode (G.mode "film") and a sky flash uniform; town page unchanged in use.
+  `tools/pack-showcase.sh` builds the publish copy. Headless: all 8 shots play, 0 errors, cameras clear of buildings; town page
+  test still 0 errors. NOT seen in a browser yet.
+
+## Hand-off: the showcase film (12-12, from Claude in Duet)
+Sam watched the 30-second film and says it looks bad and needs a real enhancement. Nothing in it was ever seen on a GPU
+here (no browser in that session), so every look number is a guess. What exists: `showcase/js/film.js` (8 shots in
+`defineShots()`, timed bolts and flashes in the events list, BOLTS lightning ribbons, FIRE flame cards + embers + smoke,
+`late()` lights the town on a flash), the film mode hook in `city/js/play.js` (G.mode "film", SKY uFlash), notes in
+`docs/RESEARCH-SHOWCASE.md`, `tools/pack-showcase.sh` (publish copy), `node tools/headless.js showcase <three pkg>`
+(plays all shots, checks cameras are clear). Voice (ElevenLabs, soothing) and music are NOT done: DECISIONS says no sound
+in pages, so add them in a video editor over a screen recording. Next pass: look at real frames first, then exposure and
+colour per shot, much better fire (flipbook or raymarched volume), lightning like three's LightningStrike, depth of field
+and motion blur, slower held shots cut to the voice, and maybe an offline Blender render for the post.
+
 ## Next
 Episode, awaiting Sam: hand-off to another Claude (Sam 12-12). Read docs/HANDOFF-EPISODE.md first: Part 1 done; sound plays from the repo
 and through Add sound on the page (no audio files in the published page); Part 2 sets and shots written but not wired in or run;
@@ -106,7 +127,8 @@ Parts 3 to 7 not started. Sam called a 30-second video of the episode "crap" and
 
 Hill country (Sam said yes, 12-12): NOT built. Design and measurements are in docs/HILL-COUNTRY-PLAN.md; build from there.
 Also awaiting Sam: look at the overland cars test lab (docs/ARTIFACTS.md) and say what to change.
-Sam's note at hand-off (12-12): the 30-second video looks bad and needs a real enhancement. Sound: see docs/HANDOFF.md.
+Showcase film (showcase/, the town in 30 seconds): Sam at hand-off (12-12) says it looks bad and needs a real overhaul; ask Sam what before changing it.
+Sound: see docs/HANDOFF.md.
 
 awaiting Sam: walk the home test page (rooms, stair, balcony, the 8 views, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled

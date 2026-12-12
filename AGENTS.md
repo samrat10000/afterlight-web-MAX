@@ -25,6 +25,7 @@ Lives in the studio umbrella at `studio/afterlight-web-MAX/` (git submodule). Pu
 | `lab/js/catalog.js` | AK9 every model's file card (`rigDef`/`TK.def` calls with num, name, src, status, palette, parts) | 17 KB |
 | `lab/js/screens.js` | 19 in-show 2D screens (system plates, phones, CRT news, title cards, rank badges, fuel gauge), HTML/CSS | 22 KB |
 | `lab/js/app.js` | AL0 lab UI: views, turnaround/blueprint sheets, finishes, exploded view, states, lights, bloom | 38 KB |
+| `showcase/` | 30-second town film: `index.html` loads `js/film.js` (shots, lightning, fire) then the town scripts from `../city/js/` | 48 KB |
 | `reference/hinterland/` | Sam's earlier Hinterland + Konoha work, the code base the lab forks from. Read-only reference; its README maps it | 38 MB |
 | `docs/ARTIFACTS.md` | published pages (links) and how to republish | small |
 | `docs/LOG.md` | dated one-line history, newest first | small |

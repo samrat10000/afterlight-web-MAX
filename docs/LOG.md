@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · 30-second town film (showcase/): 8 shots, lightning, fire, storm, rift, title; research notes; film mode in play.js; published
 - 2026-12-12 · Claude (Duet) · handed off: hill country stopped at the design stage (docs/HILL-COUNTRY-PLAN.md), no hill code written
 - 2026-12-12 · Claude (Duet) · TREX_HILL analysed; its Hill Kit page published as is; all 11 cars + caravan in the lab as V-05 to V-16 (hillkit.js + overland.js), renamed, clear glass, interiors, lamps; headless 0 errors
 - 2026-12-12 · Claude (Duet) · Episode sound (Part 1 voices and effects, Add sound button), hatchback opening hatch, Part 2 garage, inserts and shots written but not wired in; hand-off in docs/HANDOFF-EPISODE.md

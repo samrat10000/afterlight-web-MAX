@@ -21,10 +21,10 @@ const lin = h => TK.lin(h), sm = TK.sm, lerp = TK.lerp, clamp = (v, a, b) => Mat
 /* ---------- the sky: gradient by sun height, the sun and its glow, the moon with its dark side, stars that twinkle, slow clouds, the rift ---------- */
 const SKY = (() => {
   const U = { uSun: { value: new V3(0, 1, 0) }, uMoon: { value: new V3(0, 1, 0) }, uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uBot: { value: new THREE.Color() },
-    uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uCloud: { value: .45 }, uTime: { value: 0 }, uRift: { value: 0 }, uRain: { value: 0 } };
+    uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uCloud: { value: .45 }, uTime: { value: 0 }, uRift: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new V3(0, 1, 0) } };
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U,
     vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); vec4 p = modelViewMatrix*vec4(position, 1.0); gl_Position = projectionMatrix*p; gl_Position.z = gl_Position.w*.99999; }",
-    fragmentShader: `uniform vec3 uSun, uMoon, uTop, uHor, uBot, uSunCol; uniform float uNight, uCloud, uTime, uRift, uRain; varying vec3 vP;
+    fragmentShader: `uniform vec3 uSun, uMoon, uTop, uHor, uBot, uSunCol; uniform float uNight, uCloud, uTime, uRift, uRain, uFlash; uniform vec3 uFlashDir; varying vec3 vP;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a*n2(p); p = p*2.03 + 7.1; a *= .5; } return s; }
@@ -51,6 +51,9 @@ const SKY = (() => {
           float edge = smoothstep(.16, 0., abs(lid))*step(abs(p.x), 1.1)*step(0., a); float pupil = smoothstep(.12, .05, length(p*vec2(1., .55)));
           vec3 rc = mix(vec3(.45, .12, .8), vec3(.95, .7, 1.), fbm(p*3. + uTime*.2))*eye*1.8 + vec3(.7, .35, 1.)*edge*1.2; rc = mix(rc, vec3(.03, 0., .05), pupil*eye);
           c = mix(c, c*.55 + vec3(.06, .01, .1), uRift*.6); c += rc*uRift; }
+        // lightning: the sky and the cloud bellies light up round the strike (0 unless a storm is playing)
+        if (uFlash > 0.){ float fd = max(dot(d, normalize(uFlashDir)), 0.); float cb = h > 0. ? fbm(d.xz/(h + .12)*1.7 + 3.1) : .5;
+          c += vec3(.72, .78, 1.)*uFlash*(.16 + 2.2*pow(fd, 6.)*(.45 + cb) + .5*pow(fd, 40.))*(.35 + .65*smoothstep(-.06, .25, h)); }
         gl_FragColor = vec4(c, 1.); }` });
   m.toneMapped = true; const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), m); mesh.scale.setScalar(8000); mesh.frustumCulled = false; mesh.renderOrder = -10; scene.add(mesh);
   return { U, mesh };
@@ -738,13 +741,14 @@ async function boot(){ const list = $("steps"), add = (t) => { const li = docume
     li = add("The hatchback and the town's cars"); await tick(); buildHero(); buildLoops(); buildTraffic(G.quality === "low" ? 12 : 20); li.classList.add("done");
     li = add("Trains and the crossings"); await tick(); buildTrains(); buildXings(); li.classList.add("done");
     li = add("People"); await tick(); buildCrowd(G.quality === "low" ? 24 : 44); li.classList.add("done");
-    li = add("Developing the cast photos"); await tick(); G.clock = +(store.get("hour") || 17.4); setSky(0); ENV.update(true); const pics = await portraits(); li.classList.add("done");
+    li = add("Developing the cast photos"); await tick(); G.clock = +(store.get("hour") || 17.4); setSky(0); ENV.update(true); const pics = window.FILM ? {} : await portraits(); li.classList.add("done");
     setWeather(store.get("weather") || "dry"); setQuality(store.get("quality") || "high"); mark("hour", Object.keys(HOURS).find(k => Math.abs(HOURS[k] - G.clock) < .01)); mark("cam", "follow");
+    if (window.FILM){ G.who = "kagari"; G.mode = "film"; window.FILM.ready(window.TOWNPLAY); return; } // the showcase page: no cast photos, no chooser
     G.who = store.get("who") || "kagari"; chooser(pics); $("load").classList.add("gone"); $("choose").hidden = false; G.mode = "choose";
   } catch (e) { console.error(e); add("Something on the set broke: " + (e && e.message || e)).classList.add("err"); } }
 
 /* ---------- the loop ---------- */
-function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); POST.setSize(w, h); }
+function resize(){ const [w, h] = window.FILM && window.FILM.view ? window.FILM.view() : [innerWidth, innerHeight]; renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); POST.setSize(w, h); }
 addEventListener("resize", resize);
 let last = performance.now(), sunSnap = new V3();
 function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last)/1000)); last = now; G.t += dt;
@@ -753,6 +757,7 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   if (G.clockTarget !== undefined){ G.clockT = Math.min(1, G.clockT + dt/3.5); let d = G.clockTarget - G.clockFrom; if (d < 0) d += 24; G.clock = (G.clockFrom + d*sm(0, 1, G.clockT)) % 24; if (G.clockT >= 1){ G.clock = G.clockTarget; G.clockTarget = undefined; } }
   else if (G.timeRuns) G.clock = (G.clock + dt/60) % 24;
   G.wetK += ((G.weather === "rain" ? 1 : 0) - G.wetK)*(1 - Math.exp(-dt*.8)); G.riftK += ((G.weather === "rift" ? 1 : 0) - G.riftK)*(1 - Math.exp(-dt*.6));
+  if (G.mode === "film") window.FILM.pre(dt); // the showcase film sets the hour, the weather and the action before the sky is worked out
   setSky(dt); ENV.update(false);
   if (G.mode === "play"){ const input = readInput(); if ($("map").hidden){ if (PL.inCar){ carStep(dt, input); driveRig(PL.rig, "drive", G.t, dt); } else playerStep(dt, input); }
     const near = !PL.inCar && Math.hypot(PL.p.x - CAR.p.x, PL.p.z - CAR.p.z) < 3.4; hint(G.noteUntil > G.t ? G.noteTxt : PL.inCar ? (Math.abs(CAR.v) < 2 ? "E  get out" : "") : near ? "E  get in the hatchback" : "");
@@ -761,12 +766,12 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   CAR.obj && CAR.obj.update(G.t, dt); if (CAR.obj){ const lit = TOWN.U.uNight.value > .45; }
   trainStep(G.t, dt); xingStep(G.t, dt); trafficStep(dt); crowdStep(dt); RAIN.step(dt); ASH.step(dt); GRASS.step(G.t); SMOKE.step(G.t); CLOCK.step();
   if ((G.frameN = (G.frameN || 0) + 1) % 20 === 0){ lampStep(); forestStep(); tileStep(); }
-  if (G.mode === "play") cameraStep(dt); else { const a = G.t*.04; cam.position.set(Math.sin(a)*60, 24, -40 + Math.cos(a)*60); cam.lookAt(0, 4, 0); }
+  if (G.mode === "play") cameraStep(dt); else if (G.mode === "film") window.FILM.camera(dt); else { const a = G.t*.04; cam.position.set(Math.sin(a)*60, 24, -40 + Math.cos(a)*60); cam.lookAt(0, 4, 0); }
   VIEW.flush();
   // the sun's shadow box follows the camera, snapped to its texels so edges don't crawl
   const f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, tx = 180/sun.shadow.mapSize.x; if (!SHADOW.on) sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx);
   const L = sunDir.y > .02 ? sunDir : moonDir; if (!SHADOW.on){ sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); } moon.position.copy(sunSnap).addScaledVector(moonDir, 400); moon.target.position.copy(sunSnap);
-  CONES.step(); postStep(dt); SHADOW.update(); POST.render(); PROBE.step(); }
+  CONES.step(); postStep(dt); if (G.mode === "film") window.FILM.late(dt); SHADOW.update(); POST.render(); PROBE.step(); }
 
 /* ---------- wire the page ---------- */
 function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick = () => setHour(HOURS[b.dataset.hour]));
@@ -781,5 +786,5 @@ function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick
   $("unhide").onclick = () => toggleUI(true); }
 wire(); resize(); requestAnimationFrame(frame); boot();
 // a handle for tests and for the console
-window.TOWNPLAY = { G, sun, SHADOW, VIEW, PROBE, ENV, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
+window.TOWNPLAY = { G, sun, SHADOW, VIEW, PROBE, ENV, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, SKY, POST, WATER, CONES, GRASS, moon, hemi, sunDir, moonDir, setPlayer, lampStep, tileStep, forestStep, resize, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
 })();
