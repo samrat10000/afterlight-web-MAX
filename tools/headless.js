@@ -60,6 +60,21 @@ for (const s of srcs){ let file;
     const t0 = g.__hr(); TKg._noiseTex = null; const tx = TKg.noiseTex(), ms = Math.round(g.__hr() - t0), d = tx.image.data; let s0 = 0, s1 = 0; for (let i = 0; i < d.length; i += 4){ s0 += d[i]; s1 += d[i + 1]; }
     const inc = ["lk_surface(cc)", "lk_perturb(", "roughnessFactor = clamp(gR"]; report.bake = { bakedDefine: a.fragmentShader.includes("#define LK_BAKED"), plainHasNoDefine: !b0.fragmentShader.includes("#define LK_BAKED"),
       patchesApplied: inc.every(s => a.fragmentShader.includes(s) && b0.fragmentShader.includes(s)), uniform: !!a.uniforms.uLkNoise, cacheKeys: [k1, k0], textureMs: ms, meanR: +(s0/(d.length/4)/255).toFixed(3), meanG: +(s1/(d.length/4)/255).toFixed(3) }; }
+  if (T && which === "showcase"){ // the 30-second film: it starts itself; run it through at 30 fps, then check every shot's view
+    const FM = g.FILM, TH = g.THREE; for (let i = 0; i < 600 && FM.phase !== "play"; i++) await frame();
+    const seen = [], flashMax = {}, at = {}; let last = null, fr = 0;
+    for (let i = 0; i < 31*30; i++){ await frame(1/30); fr++; const s = FM.cur; if (s && s.id !== last){ seen.push([s.id, +FM.t.toFixed(2)]); last = s.id; } if (s) flashMax[s.id] = Math.max(flashMax[s.id] || 0, +FM.flash.toFixed(2));
+      if (s && !at[s.id + "mid"] && FM.k > .5){ at[s.id + "mid"] = 1; const c = T.cam; at[s.id] = { cam: [c.position.x, c.position.y, c.position.z].map(v => +v.toFixed(1)), fov: +c.fov.toFixed(1), clock: +T.G.clock.toFixed(2), wet: T.G.wetK, rift: +T.G.riftK.toFixed(2),
+        fireOn: !!(g.scene0 = 0) || FM.dbg.fires().some(f => f.g.parent && f.g.parent.visible), kagari: T.PL.rig ? T.PL.rig.group.visible : null, train: T.TRAINS[0] ? +T.TRAINS[0].x.toFixed(1) : null, car: T.CAR.obj ? [T.CAR.obj.group.position.x, T.CAR.obj.group.position.z].map(v => +v.toFixed(1)) : null }; } }
+    // line of sight: from the camera to what the shot looks at, at three points in each shot; and the camera never inside a building's footprint
+    const TW = vm.runInContext("TOWN", g), town = T.scene.getObjectByName("town"), meshes = []; town.traverse(o => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); T.scene.updateMatrixWorld(true);
+    const rc = new TH.Raycaster(), sight = {};
+    for (const s of FM.dbg.shots()){ sight[s.id] = []; for (const k of [.05, .5, .95]){ FM.t = s.t0 + k*(s.t1 - s.t0); FM.k = k; const p = s.cam(k), l = s.look(k), d = l.clone().sub(p), L = d.length(); d.normalize();
+        rc.set(p, d); rc.far = Math.min(L, 260); const h = rc.intersectObjects(meshes, false)[0]; const inside = (TW.coll || []).some(b => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < Math.min(b.y1, 12));
+        sight[s.id].push({ k, cam: [p.x, p.y, p.z].map(v => +v.toFixed(1)), ground: +TW.groundAt(p.x, p.z, p.y + 1).toFixed(1), look: +L.toFixed(0), firstHit: h ? +h.distance.toFixed(1) : "clear", insideBuilding: inside }); } }
+    if (process.env.NEAR){ const [x0, x1, z0, z1] = process.env.NEAR.split(",").map(Number); report.near = (TW.coll || []).filter(b => b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1).map(b => [b.x0, b.x1, b.z0, b.z1, b.y0, b.y1].map(v => +(+v).toFixed(1))); }
+    Object.assign(report, { film: { phase: FM.phase, t: FM.t, frames: fr, shots: seen, fired: FM.dbg.fired, flashMax, mid: at, roof: FM.dbg.roof, sight } });
+    console.log(JSON.stringify(report, null, 1)); process.exit(errors.length ? 1 : 0); }
   if (T){ // play: walk, run the clock, rain at night, map jump, drive, rift, lighter quality, cinematic cameras
     T.startPlay(); for (let i = 0; i < 60; i++) await frame();
     T.G.keys.KeyW = true; let pd = 0, ps = 0; for (let i = 0; i < 120; i++){ await frame(); if (T.VIEW){ pd += T.VIEW.drawn; ps += T.VIEW.skipped; } } T.G.keys.KeyW = false;
