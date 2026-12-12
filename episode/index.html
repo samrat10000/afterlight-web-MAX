@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>AFTERLIGHT Episode 1</title>
-<meta name="claude:search" content="Episode 1 of the animated series AFTERLIGHT, The Last Train, played part by part in a vertical 9:16 frame like a reel. A 3D night laundromat in the rain, a CRT news report and a red hatchback with pop-up headlights, with captions, sound cue marks, shot chips and a clean frame for screen recording.">
+<meta name="claude:search" content="Episode 1 of the animated series AFTERLIGHT, The Last Train, played part by part in a vertical 9:16 frame like a reel. A 3D night laundromat and garage in the rain, and a grey school roof where a girl calls down a spear of starlight, with captions, sound cue marks, shot chips, a clean frame for screen recording and a Save as video button.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -100,6 +100,13 @@ body.clean #bar, body.clean #controls{display:none}
 body.clean #app{padding:0;justify-content:center;background:#000}
 body.clean #stage{border-radius:0;box-shadow:none}
 @media (max-width:560px){ .keys{display:none} #brand span{display:none} }
+#xp{position:absolute;left:12px;right:12px;bottom:12px;z-index:5;background:rgba(14,13,20,.94);border:1px solid var(--line2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--cream)}
+#xp[hidden]{display:none} #xp b{font:600 14px/1.2 var(--sans)} #xp p{margin:0;color:var(--cream2);line-height:1.4}
+#xp .xrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap} #xp .xrow span{min-width:82px;color:var(--cream3)}
+#xp button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--cream2)} #xp button.on{border-color:var(--amber);color:var(--amber)}
+#xp .xgo{background:var(--amber);color:var(--ink);border-color:var(--amber);font-weight:600} #xp button:disabled{opacity:.5}
+#xp .xbar{height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden} #xp .xbar i{display:block;height:100%;width:0;background:var(--amber)}
+#xp .xsave{color:var(--amber);font-weight:600;word-break:break-all}
 </style>
 </head>
 <body>
@@ -124,7 +131,7 @@ body.clean #stage{border-radius:0;box-shadow:none}
     <div class="row"><button id="play" aria-pressed="false">Play</button><button id="back" title="Back to the start">Start</button><input id="scrub" type="range" min="0" max="55" step="0.01" value="0" aria-label="Time"><span id="time">0:00.0</span></div>
     <div id="chips" aria-label="Shots"></div>
     <div id="shotinfo"></div>
-    <div class="toggles"><button id="bsound" title="Voices and sound effects. M to switch">Sound</button><input id="pickaudio" type="file" multiple webkitdirectory accept="audio/*" hidden><button id="bcaps">Captions</button><button id="bcues">Sound cues</button><button id="bclean" title="Only the picture, for screen recording. H or Esc to leave">Clean frame</button><button id="blite" title="Lighter look for slower devices">Lighter</button></div>
+    <div class="toggles"><button id="bsound" title="Voices and sound effects. M to switch">Sound</button><input id="pickaudio" type="file" multiple webkitdirectory accept="audio/*" hidden><button id="bcaps">Captions</button><button id="bcues">Sound cues</button><button id="bclean" title="Only the picture, for screen recording. H or Esc to leave">Clean frame</button><button id="blite" title="Lighter look for slower devices">Lighter</button><button id="bexport" title="Save a smooth 1080×1920 MP4 with the sound, made frame by frame. E">Save as video</button></div>
   </section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -146,13 +153,19 @@ body.clean #stage{border-radius:0;box-shadow:none}
 <script src="../lab/js/vehicles.js"></script>
 <script src="../lab/js/creatures.js"></script>
 <script src="../lab/js/world.js"></script>
-<script>window.AUDIO_BASE = "../assets/audio/ep01/"; window.AUDIO_SFX = ".wav"; // the voices and sound files live in ASSESTS-MAX (the assets/ submodule); the published copy carries its own audio/ folder</script>
+<script>window.AUDIO_BASE = "../assets/audio/ep01/"; window.AUDIO_SFX = ".wav"; window.AUDIO_MADE = true; // the voices and sound files live in ASSESTS-MAX (the assets/ submodule); the published copy carries its own audio/ folder</script>
 <script src="data/shots.js"></script>
 <script src="js/sets.js"></script>
 <script src="js/sets2.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js" onerror="void 0"></script>
 <script src="js/player.js"></script>
 <script src="js/part1.js"></script>
 <script src="js/part2.js"></script>
+<script src="../trailer/js/score.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/kit3.js"></script>
+<script src="js/sets3.js"></script>
+<script src="js/part3.js"></script>
 <script>
 // start after the fonts land (the canvas textures draw text), but never wait more than 2.5 s
 (function(){ let go = false; const run = () => { if (go) return; go = true; setTimeout(() => { try { PLAYER.start(); } catch (e) { console.error(e); document.getElementById("loading").textContent = "The episode could not start here: " + e.message; } }, 30); };

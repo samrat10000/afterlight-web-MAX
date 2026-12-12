@@ -9,7 +9,7 @@
 ============================================================ */
 EP.PARTS = EP.PARTS || {};
 EP.INFO = [ // Episode 1, the bible's seven parts (section 4)
-  { n: 1, title: "The Butcher of Lantern Crossing", len: 60 }, { n: 2, title: "Dims carry", len: 60 }, { n: 3, title: "Starlight", len: 50 },
+  { n: 1, title: "The Butcher of Lantern Crossing", len: 60 }, { n: 2, title: "Dims carry", len: 60 }, { n: 3, title: "Starlight", len: 54 },
   { n: 4, title: "The last train", len: 55 }, { n: 5, title: "Bait", len: 55 }, { n: 6, title: "Chosen", len: 50 }, { n: 7, title: "My turn", len: 60 }];
 /* sounds made in the page (src "gen/<name>"): fn(audioContext) -> AudioBuffer. No file needed, so they also work in the MP4 export */
 EP.GEN = EP.GEN || {};
@@ -88,6 +88,8 @@ const PLAYER = (() => {
       (AU.local ? u.arrayBuffer() : fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no))).then(d => { AU.buf[s.src] = d; }).catch(e => { console.warn("sound", s.src, e); AU.bad.add(s.src); }); } }
   function auGen(){ const q = AU.genQ.shift(); if (!q) return; const [src, fn, c] = q, next = () => { if (AU.genQ.length) setTimeout(auGen, 0); }, bad = e => { console.warn("sound", src, e); AU.bad.add(src); };
     try { const r = fn(c); if (r && r.then){ r.then(b => { AU.buf[src] = b; }, bad).then(next); return; } AU.buf[src] = r; } catch (e) { bad(e); } next(); } // a maker may return a buffer or a promise of one
+  /* the filters a sound goes through on its way to its level: lp (low-pass, heard through glass or a wall), hp (high-pass, a small speaker) */
+  function auChain(c, n, s, g){ let at = n; for (const [k, type] of [["hp", "highpass"], ["lp", "lowpass"]]) if (s[k]){ const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = s[k]; if (s.q) fl.Q.value = s.q; at.connect(fl); at = fl; } at.connect(g); }
   function auStop(k){ const v = AU.live.get(k); if (!v) return; try { v.n.stop(); } catch (e) {} v.n.disconnect(); v.g.disconnect(); AU.live.delete(k); }
   function auAll(){ for (const k of [...AU.live.keys()]) auStop(k); }
   function auTick(){ const P = G.part, c = AU.ctx; if (!P || !P.sounds || !c) return; const t = G.t, run = G.playing && AU.on && c.state === "running";
@@ -96,7 +98,7 @@ const PLAYER = (() => {
       if (!want){ if (v) auStop(i); return; }
       const off = s.loop ? (t - s.t0) % b.duration : (s.o || 0) + t - s.t0; // o: start this many seconds into the file
       if (v){ const at = s.loop ? ((c.currentTime - v.c0) + v.o0) % b.duration : (c.currentTime - v.c0) + v.o0; if (v.ep === AU.epoch && Math.abs(at - off) < .3){ v.g.gain.setTargetAtTime(vol, c.currentTime, .06); return; } auStop(i); }
-      const n = c.createBufferSource(), g = c.createGain(); n.buffer = b; n.loop = !!s.loop; g.gain.value = vol; if (s.lp){ const fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = s.lp; n.connect(fl); fl.connect(g); } else n.connect(g); g.connect(AU.master); // lp: heard through glass or a TV speaker
+      const n = c.createBufferSource(), g = c.createGain(); n.buffer = b; n.loop = !!s.loop; g.gain.value = vol; auChain(c, n, s, g); g.connect(AU.master); // lp: heard through glass or a TV speaker; hp: a phone speaker
       n.start(0, Math.max(0, off)); AU.live.set(i, { n, g, c0: c.currentTime, o0: off, ep: AU.epoch }); }); }
 
   /* ---------- layout: the 9:16 frame as big as the window allows ---------- */
@@ -203,7 +205,7 @@ const PLAYER = (() => {
       const n = oc.createBufferSource(), g = oc.createGain(); n.buffer = b; n.loop = !!s.loop;
       if (typeof s.vol === "function"){ const N = Math.max(2, Math.ceil((t1 - s.t0)*200)), cv = new Float32Array(N); for (let k = 0; k < N; k++) cv[k] = Math.max(0, s.vol(s.t0 + (t1 - s.t0)*k/(N - 1)) || 0);
         g.gain.value = cv[0]; g.gain.setValueCurveAtTime(cv, s.t0, t1 - s.t0); } else g.gain.value = s.vol ?? 1;
-      if (s.lp){ const fl = oc.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = s.lp; n.connect(fl); fl.connect(g); } else n.connect(g); g.connect(m);
+      auChain(oc, n, s, g); g.connect(m);
       n.start(s.t0, o); n.stop(t1); }
     say("Mixing the sound…"); return { buf: await oc.startRendering(), missing: [...new Set(missing)] }; }
   async function xpPick(list, test){ for (const x of list){ try { const r = await test(x); if (r && r.supported) return x; } catch (e) {} } return null; }
@@ -307,7 +309,8 @@ const PLAYER = (() => {
     if (POST && POST.grade) GRADE0 = { con: POST.grade.uniforms.uCon.value, sat: POST.grade.uniforms.uSat.value, vig: POST.grade.uniforms.uVig.value, sh: POST.grade.uniforms.uShadowT.value.clone(), hi: POST.grade.uniforms.uHighT.value.clone(), lift: POST.grade.uniforms.uLift.value.clone() };
     layout(); wire(); document.body.classList.toggle("clean", G.clean);
     $("loading").hidden = true;
-    load(1); requestAnimationFrame(frame);
+    let hp = null; try { hp = /^#part([1-7])$/.exec(location.hash || ""); } catch (e) {} load(hp && EP.PARTS[+hp[1]] ? +hp[1] : 1); requestAnimationFrame(frame); // #part3 opens on Part 3
+    if (typeof addEventListener === "function") addEventListener("hashchange", () => { const m = /^#part([1-7])$/.exec(location.hash || ""); if (m && EP.PARTS[+m[1]] && +m[1] !== G.n) load(+m[1]); });
   }
   return { start, G, ctx, seek, play, load, layout, dof, grade, exportVideo, get post(){ return POST; }, get dofInfo(){ return DOF.pass ? { on: DOF.pass.enabled, focus: +DOF.want[0].toFixed(2) } : null; } };
 })();

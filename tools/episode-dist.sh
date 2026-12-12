@@ -4,9 +4,10 @@
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd); out=${1:?give an output folder}
 mkdir -p "$out/lab/js" "$out/js" "$out/data"
-sed 's|src="\.\./lab/js/|src="lab/js/|g' "$here/episode/index.html" > "$out/index.html"
+sed -e 's|src="\.\./lab/js/|src="lab/js/|g' -e 's|src="\.\./trailer/js/score.js"|src="js/score.js"|' "$here/episode/index.html" > "$out/index.html"
 for f in kit look post anim props cast vehicles creatures world; do cp "$here/lab/js/$f.js" "$out/lab/js/"; done
-cp "$here"/episode/js/*.js "$out/js/"; cp "$here/episode/data/shots.js" "$out/data/"
+cp "$here"/episode/js/*.js "$out/js/"; cp "$here/trailer/js/score.js" "$out/js/score.js"; # the trailer's sound toolkit (EP.SND), shared by Parts 3-7
+cp "$here/episode/data/shots.js" "$out/data/"
 # sound: the final voice takes (<ID>_v2.mp3, Sam 12-06) and the effects, from the assets/ submodule (ASSESTS-MAX audio/ep01).
 # The effects are WAV there; with ffmpeg they go in as mono 96 kbit MP3 (the three 60 s beds drop from 5.8 MB to about 0.7 MB each)
 au="$here/assets/audio/ep01"; ext=.wav

@@ -239,4 +239,6 @@ G.score = async c => { const tick = () => new Promise(ok => setTimeout(ok, 0)); 
   // the last half second fades out under the end of the film
   for (let j = 0; j < B.n; j++){ const f = 1 - sm(35.4, 36.2, j/sr); B.L[j] *= f; B.R[j] *= f; }
   return out(c, B, .7, .16); };
+/* the toolkit, for the episode's own sounds (episode/js/sound.js) */
+EP.SND = { TAU, exp, sin, cos, pow, tanh, clamp, sm, rng, hz, biq, tune, run, blep, Saw, bus, pan, hall, mixIn, out, loopify, bassHarm, dcb, brown };
 })();
