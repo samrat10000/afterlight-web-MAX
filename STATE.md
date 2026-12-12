@@ -51,8 +51,10 @@ Working now: (nobody)
   Ground floor: genkan (shoe stone, step up, shoe shelf, Mina's yellow rain boots, Kagari's work boots, Halcyon lanyard on a hook),
   hall (house phone, school calendar, bath and toilet doors), living room (kotatsu with mandarins and two mugs, TV, old chest of drawers,
   folded washing), kitchen behind a navy noren (rice cooker on keep-warm with Kagari's note, kettle, hood, drying rack with two of
-  everything), Kagari's tatami room on the side garden (ledger and run sheet on the desk, car parts on newspaper, engawa with a wind
-  chime). A steep 12-step stair goes up to Mina's room (skylight over the bed, telescope on the sill, a balcony open to the sky).
+  everything), Kagari's tatami room (Sam asked 12-12 for it cosy, with a big window onto the full sky): open up to the sloped wood
+  ceiling with a 2.8 x 3.3 m roof window over his futon, the shoji slid back so room and engawa are one, a wall of four tall glass
+  doors onto the garden; futon with quilt, knit blanket, two pillows, andon lamp, books, tea tray, ledger and run sheet on the desk,
+  car parts on newspaper, linen curtain, a plant. Headless sky rays from his pillow reach open sky up, toward the garden and street. A steep 12-step stair goes up to Mina's room (skylight over the bed, telescope on the sill, a balcony open to the sky).
   Tatami, shoji, painted fusuma, sliding-door tracks, warm lights,
   plot with gate (Ishida nameplate), carport with one empty spot, small garden. "Kagari's home" and "Inside Kagari's home" are on the map.
   Story proposals awaiting Sam: the location, the Ishida nameplate, Haru's framed photo with the wine-red glasses on the tansu

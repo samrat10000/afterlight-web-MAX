@@ -1312,7 +1312,7 @@ PLACE.bath = () => {
 PLACE.home = (o = {}) => {
   // Kagari and Mina's house (a proposal: the bible gives them no home yet). Two storeys on the quiet lane under the wall, a few streets
   // west of Lantern Crossing. In through the gate: the genkan with the shoe shelf and the step up, the living room with the kotatsu and
-  // the kitchen behind it (the rice cooker, the low table, a plate left out), Kagari's tatami room on the side garden with its engawa,
+  // the kitchen behind it (the rice cooker, the low table, a plate left out), Kagari's tatami room open up to the roof, a big roof window over his futon and a glass wall onto the engawa and the side garden,
   // then up the steep stair to Mina's room under the roof: a skylight over the bed, the telescope on the sill, a balcony open to the sky.
   // o.cut: 1 leaves the roofs and ceilings off, 2 the upper storey too (the lab shows the rooms that way)
   const cut = o.cut || 0, up = cut < 2, roofs = cut < 1;
@@ -1397,11 +1397,24 @@ PLACE.home = (o = {}) => {
   const T2 = .15;
   wall("x", -.075, -5, 5, 0, CH + .15, [[-4.6, -4.05, FL + .9, FL + 1.75, "glass"], [-3.5, -1.2, FL + .8, FL + 1.85, "glass"], [-.2, 2.2, FL + .7, FL + 1.85, "glass"], [3.1, 4.5, GY, 2.32]], OUTL, S.boards, T2);
   wall("x", -8.925, -5, 5, 0, CH + .15, [[-3.7, -2.2, FL + 1.0, FL + 1.85, "glass"], [.6, 1.6, FL + 1.0, FL + 1.8, "glass"]], OUTL, S.boards, T2);
-  wall("z", -4.925, -9, 0, 0, CH + .15, [[-8.3, -7.45, FL, FL + 1.9, "door"], [-4.05, -3.1, FL + .05, FL + 1.85, "glass"], [-3.1, -2.0, FL + .05, FL + 1.85], [-2.0, -.2, FL + .05, FL + 1.85, "glass"]], OUTL, S.boards, T2);
+  wall("z", -4.925, -9, 0, 0, CH + .15, [[-8.3, -7.45, FL, FL + 1.9, "door"], [-4.05, -.2, FL + .02, CH - .03]], OUTL, S.boards, T2);
+  // Kagari's garden wall: four tall glass doors on two tracks, two slid together by the garden step so it stands open, clear glass over them to the eaves
+  { const X = -4.925, y0 = FL + .02, yh = FL + 1.95, y1 = CH - .03, fr = "#5a3e2a";
+    const door = (za, zb, off) => { const x = X + off; rb(fr, "", S.wood, x - .025, x + .025, za, zb, y0, y0 + .26); rb(fr, "", S.wood, x - .025, x + .025, za, zb, yh - .05, yh);
+      for (const z of [za, zb]) rb(fr, "", S.wood, x - .025, x + .025, z - .025, z + .025, y0, yh); rb(fr, "", S.wood, x - .02, x + .02, za, zb, y0 + 1.05, y0 + 1.08);
+      rb("#dcebf0", "g", S.plastic, x - .006, x + .006, za, zb, y0 + .26, yh - .05); };
+    door(-4.05, -3.09, -.035); door(-4.0, -3.04, .035); door(-2.13, -1.17, -.035); door(-1.17, -.2, .035);
+    rb("#4e3424", "", S.wood, X - .075, X + .075, -4.05, -.2, yh, yh + .07); rb("#dcebf0", "g", S.plastic, X - .006, X + .006, -4.05, -.2, yh + .07, y1);
+    for (const z of [-3.09, -2.13, -1.17]) rb("#4e3424", "", S.wood, X - .03, X + .03, z - .02, z + .02, yh + .07, y1);
+    c.coll(X - .08, -4.05, X + .08, -3.0, 0, CH); c.coll(X - .08, -2.16, X + .08, -.2, 0, CH);
+    // a linen curtain gathered at the front end of its rod, a plant and his mug on the boards by the glass
+    rb("#e9dcc2", "", S.cloth, -4.86, -4.79, -.22, -.66, FL + .04, yh + .04); cyl(.012, .012, 3.9, "#6a4a32", "", S.wood, -4.8, yh + .08, -2.15, Math.PI/2);
+    cyl(.13, .1, .22, "#8a4a32", "s", S.enamel, -4.65, FL + .11, -3.65); for (let k = 0; k < 7; k++) c.geo(blk(.1, .42, .02, .5), "#4a7a3a", "", S.foliage, mat(-4.65 + Math.cos(k)*.05, FL + .4, -3.65 + Math.sin(k)*.05, k*.9, Math.cos(k*1.7)*.35, Math.sin(k*1.3)*.35));
+    c.coll(-4.8, -3.5, -4.5, -3.8, 0, 1); cyl(.04, .035, .09, "#e8d8b0", "s", S.enamel, -4.6, FL + .045, -1.35); }
   wall("z", 4.925, -9, 0, 0, CH + .15, [[-2.95, -2.05, FL + 1.0, FL + 1.8, "glass"], [-8.4, -7.7, FL + 1.3, FL + 1.8, "glass"]], OUTL, S.boards, T2);
   // inside faces in plaster to waist height and above, the outside boards stay outside
   for (const [x0, x1, z0, z1] of [[-4.86, 4.86, -.15, -.17], [-4.86, 4.86, -8.83, -8.85]]) rb(PL, "", S.plaster, x0, x1, z0, z1, CH - .02, CH);
-  rb(OUTL, "", S.wood, -5.05, 5.05, .05, -9.05, CH + .1, CH + .22); // the band at the eaves of the ground floor
+  for (const [x0, x1, z0, z1] of [[-5.05, 5.05, .05, -.15], [-5.05, 5.05, -8.85, -9.05], [-5.05, -4.85, .05, -9.05], [4.85, 5.05, .05, -9.05]]) rb(OUTL, "", S.wood, x0, x1, z0, z1, CH + .1, CH + .22); // the band at the eaves of the ground floor
   // the front door: two lattice-and-glass panels slid open to the left on their outside track, a light over the door
   for (const [k, z] of [[0, .05], [1, .11]]){ const x0 = 1.75 + k*.1, x1 = x0 + .72; rb("#4a3626", "", S.wood, x0, x1, z, z + .05, GY, 2.3); rb("#d8e4e8", "g", S.plastic, x0 + .07, x1 - .07, z - .005, z + .055, GY + .3, 2.2, ); for (let q = x0 + .14; q < x1 - .1; q += .09) rb("#3a2a1e", "", S.wood, q - .012, q + .012, z + .05, z + .065, GY + .3, 2.2); }
   rb("#6a6058", "m", S.metal, 1.6, 4.6, .02, .14, GY - .01, GY + .02); c.lampG(gCyl(.08, .1, .16, 10), mat(4.75, 2.45, .1), "#ffe2b0"); lamp(4.6, 2.3, .6, "#ffd9a8", 4);
@@ -1457,9 +1470,18 @@ PLACE.home = (o = {}) => {
   /* ---- Kagari's room: tatami, the futon left out, the low desk under the window, car parts on newspaper ---- */
   wall("x", -4.1, -4.88, -.6, FL, CH, [[-3.92, -2.25, FL, FL + 1.85, "fusuma"], [-2.25, -.62, FL, FL + 1.85, "fusuma"]]); rb("#2a2420", "", S.cloth, -3.9, -.65, -4.1 + .07, -4.1 + .09, FL, FL + 1.85); // the oshiire across the back
   c.coll(-4.9, -4.1, -.6, -5.0, 0, CH); wall("x", -5.0, -4.88, -.6, FL, CH); // the kitchen side of the oshiire rb("#3a3430", "", S.wood, -4.88, -.62, -4.16, -4.98, FL, CH - .3);
-  wall("z", -3.95, -4.1, -.12, FL, CH, [[-1.15, -.2, FL, FL + 1.8, "shoji"], [-2.85, -1.15, FL, FL + 1.8], [-4.02, -2.85, FL, FL + 1.8, "shoji"]], PL, S.plaster, .08);
-  for (const z of [-2.85, -3.4]) rb("#f2ecdc", "", S.cloth, -3.98, -3.92, z, z - .9 + (z < -3 ? .35 : 0), FL, FL + 1.8); // the slid shoji panels
-  const fy = FL; rb("#ebe5d6", "", S.cloth, -2.35, -1.35, -1.4, -3.45, fy, fy + .08); c.geo(blk(1.05, .14, 1.35, .7), "#4a5a7a", "", S.knit, mat(-1.83, fy + .13, -2.75, .12)); c.geo(blk(.5, .1, .3, .6), "#d8d0c0", "", S.cloth, mat(-1.85, fy + .12, -1.6));
+  wall("z", -3.95, -4.1, -.12, FL, CH, [[-1.15, -.2, FL, FL + 1.8, "shoji"], [-4.02, -1.15, FL, CH - .1]], PL, S.plaster, .08);
+  for (const x of [-3.97, -3.93]){ rb("#f2ecdc", "", S.cloth, x - .012, x + .012, -3.12, -4.02, FL, FL + 1.8); for (const z of [-3.12, -4.02]) rb("#c9ae84", "", S.wood, x - .016, x + .016, z - .02, z + .02, FL, FL + 1.8); } // the shoji slid right back to the corner, so the room and the engawa are one, open to the glass
+  // the futon laid out under the roof window, by the open shoji: the mattress and sheet, the quilt thrown back, a mustard knit blanket over the foot, two pillows
+  const fy = FL; rb("#ebe5d6", "", S.cloth, -3.78, -2.72, -1.45, -3.55, fy, fy + .1); rb("#f4efe4", "", S.cloth, -3.74, -2.76, -1.5, -3.5, fy + .1, fy + .125);
+  c.geo(blk(1.12, .16, 1.45, .8), "#4a5a7a", "", S.knit, mat(-3.22, fy + .2, -2.8, .06)); c.geo(blk(1.0, .1, .5, .8), "#c8a050", "", S.knit, mat(-3.25, fy + .32, -3.3, -.04));
+  c.geo(blk(.55, .13, .32, .7), "#ece4d4", "", S.cloth, mat(-3.35, fy + .19, -1.68, .1)); c.geo(blk(.45, .1, .28, .7), "#8a9ab0", "", S.cloth, mat(-3.0, fy + .17, -1.76, -.2));
+  // the andon by his pillow, warm through its paper; the alarm clock; books at the foot, one open face down on the quilt; a tray with the teapot and a cup
+  { const ax = -3.72, az = -1.3; rb("#5e4330", "", S.wood, ax - .13, ax + .13, az + .13, az - .13, FL, FL + .04); for (const [dx, dz] of [[-.11, -.11], [.11, -.11], [-.11, .11], [.11, .11]]) rb("#5e4330", "", S.wood, ax + dx - .015, ax + dx + .015, az + dz - .015, az + dz + .015, FL, FL + .6);
+    c.lampG(U1, mat(ax, FL + .33, az, 0, 0, 0, .2, .5, .2), "#ffcf90"); rb("#5e4330", "", S.wood, ax - .13, ax + .13, az + .13, az - .13, FL + .58, FL + .61); lamp(ax + .2, FL + .5, az - .3, "#ffc488", 3.5); c.coll(ax - .14, az + .14, ax + .14, az - .14, 0, FL + .65); }
+  for (let k = 0; k < 5; k++) rb(["#2a4a6a", "#c8352a", "#e8d8b0", "#3a5a3a", "#d8a030"][k], "", S.paint, -2.62 + (k % 2)*.02, -2.38 - (k % 3)*.02, -3.38, -3.6 + (k % 2)*.02, FL + k*.035, FL + .03 + k*.035);
+  for (const s2 of [-1, 1]) box("#e8dcc0", "", S.paint, -3.05 + s2*.07, fy + .31, -2.45, .15, .01, .21, .4, 0, s2*.35);
+  rb("#7a5a3c", "", S.wood, -2.6, -2.3, -2.7, -2.92, FL, FL + .02); c.geo(gK("SphereGeometry", .065, 12, 8), "#3a4a5a", "s", S.enamel, mat(-2.5, FL + .08, -2.8, 0, 0, 0, 1, .8, 1)); cyl(.03, .025, .05, "#efe8da", "s", S.enamel, -2.38, FL + .045, -2.84);
   rb("#7a5a3c", "", S.wood, -3.25, -1.95, -.25, -.85, FL + .3, FL + .35); for (const [x, z] of [[-3.2, -.3], [-2.0, -.3], [-3.2, -.8], [-2.0, -.8]]) rb("#5e4330", "", S.wood, x - .025, x + .025, z + .025, z - .025, FL, FL + .3); c.coll(-3.3, -.2, -1.9, -.9, 0, FL + .4);
   c.geo(blk(.55, .07, .55, .5), "#5a4a3a", "", S.cloth, mat(-2.6, FL + .035, -1.2));
   rb("#efe8d6", "", S.paint, -3.0, -2.62, -.4, -.66, FL + .35, FL + .37); rb("#2a2a2a", "", S.paint, -2.82, -2.8, -.4, -.66, FL + .35, FL + .375); // the ledger, open
@@ -1473,7 +1495,7 @@ PLACE.home = (o = {}) => {
   for (let k = 0; k < 4; k++) cyl(.012, .012, .09, "#c8c8c8", "m", S.metal, -1.45 + k*.05, FL + .02, -3.75, 0, Math.PI/2); rb("#5a5048", "", S.cloth, -1.5, -1.25, -3.85, -3.98, FL, FL + .03); c.coll(-1.4, -3.25, -.8, -3.6, 0, .6);
   // his hoodie on a hanger from the lintel, cargo trousers folded on the floor
   cyl(.006, .006, .42, "#8a8a8a", "m", S.metal, -.7, FL + 1.8, -3.45, 0, Math.PI/2); c.geo(blk(.06, .68, .48, .3), "#3a3b3e", "", S.knit, mat(-.72, FL + 1.45, -3.45)); c.geo(blk(.3, .08, .34, .3), "#5a5a3a", "", S.denim, mat(-1.0, FL + .04, -2.6));
-  c.geo(gK("SphereGeometry", .26, 16, 12), "#f4ead6", "", S.cloth, mat(-2.2, CH - .6, -2.1)); c.lampG(gK("SphereGeometry", .2, 12, 8), mat(-2.2, CH - .6, -2.1), "#ffe4b8"); cyl(.004, .004, .55, "#2a2a2a", "", S.cloth, -2.2, CH - .3, -2.1); lamp(-2.2, 2.0, -2.1, "#ffdcae", 5); // the paper lamp
+  c.geo(gK("SphereGeometry", .26, 16, 12), "#f4ead6", "", S.cloth, mat(-1.2, CH - .55, -2.1)); c.lampG(gK("SphereGeometry", .2, 12, 8), mat(-1.2, CH - .55, -2.1), "#ffe4b8"); cyl(.004, .004, 1.2, "#2a2a2a", "", S.cloth, -1.2, CH + .3, -2.1); lamp(-1.2, 2.05, -2.1, "#ffdcae", 5); // the paper lamp, on a long cord from the sloped ceiling
   // the engawa: a cushion, the garden sandals on the stone, a wind chime under the eave
   c.geo(blk(.5, .07, .5, .5), "#7a8aa8", "", S.cloth, mat(-4.4, FL + .035, -1.0));
   rb("#8a857c", "", S.stonewall, -5.75, -5.0, -2.1, -3.0, 0, .25); surf(-5.75, -2.1, -5.0, -3.0, () => .25); for (const s of [-.07, .07]) rb("#2a2a2a", "", S.rubber, -5.45 + s - .045, -5.45 + s + .045, -2.4, -2.66, .25, .29);
@@ -1555,10 +1577,20 @@ PLACE.home = (o = {}) => {
 
   /* ---- the roofs: a gable over the top floor with the skylight, lean-tos over the ground floor ---- */
   if (roofs){
-    for (const [x0, x1, z0, z1] of [[-4.86, SX0, -.14, -8.86], [SX0, 4.86, -.14, SZ0], [SX0, 4.86, SZ1, -8.86]]) rb(CEIL, "", S.boards, x0, x1, z0, z1, CH - .04, CH - .005); // the ceiling downstairs, open over the stair
-    c.coll(-4.9, -.1, SX0, -8.9, CH, UF); c.coll(SX0, -.1, 4.9, SZ0, CH, UF); c.coll(SX0, SZ1, 4.9, -8.9, CH, UF);
+    for (const [x0, x1, z0, z1] of [[-4.86, -.6, -4.1, -8.86], [-.6, SX0, -.14, -8.86], [SX0, 4.86, -.14, SZ0], [SX0, 4.86, SZ1, -8.86]]) rb(CEIL, "", S.boards, x0, x1, z0, z1, CH - .04, CH - .005); // the ceiling downstairs, open over the stair and over Kagari's room
+    c.coll(-4.9, -4.1, -.6, -8.9, CH, UF); c.coll(-.6, -.1, SX0, -8.9, CH, UF); c.coll(SX0, -.1, 4.9, SZ0, CH, UF);
+    for (let x = -4.9; x < -.6; x += .48) c.coll(x, -.1, x + .48, -4.1, 3.79 + .2*(x + .6), 4.1 + .2*(x + .6)); // the sloped ceiling over Kagari's room c.coll(SX0, SZ1, 4.9, -8.9, CH, UF);
     // the left lean-to over Kagari's room, the engawa and the kitchen, falling to the garden
-    { const s = c.sub(mat(-.6, 0, -4.5, -Math.PI/2)); slope(s, 10.0, 5.0, 3.9, 2.9, RC); }
+    { const s = c.sub(mat(-.6, 0, -4.5, -Math.PI/2)); slope(s, 10.0, 5.0, 3.9, 2.9, RC, [1.0, 3.8, .9, 4.25], "#a07c56"); }
+    // Kagari's room opens to the roof: boards on the slope, a big roof window over the futon and the engawa, a purlin and two rafters, plaster up to the slope front and back
+    { const und = x => 3.81 + .2*(x + .6), top = x => und(x) + .07, ang = Math.atan(.2);
+      const tri = (z, t, col, sf) => { const sh = new THREE.Shape(); sh.moveTo(-4.93, CH); sh.lineTo(-.6, CH); sh.lineTo(-.6, top(-.6)); sh.lineTo(-4.93, top(-4.93)); sh.closePath();
+        c.geo(new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }), col, "", sf, mat(0, 0, z - t/2)); };
+      tri(-.075, .15, OUTL, S.boards); tri(-.165, .01, PL, S.plaster); tri(-4.1, .1, PL, S.plaster);
+      for (const x of [-1.05]) rb("#7a5638", "", S.wood, x - .06, x + .06, -.17, -4.05, und(x) - .14, und(x) + .01);
+      for (const z of [-.42, -3.82]) box("#7a5638", "", S.wood, -2.75, und(-2.75) - .05, z, 4.3/Math.cos(ang), .1, .08, 0, 0, ang);
+      for (const x of [-1.5, -4.85]) rb("#c8a878", "", S.wood, x - .03, x + .03, -.7, -3.5, und(x) - .12, und(x) + .02);
+      for (const z of [-.7, -3.5]) box("#c8a878", "", S.wood, -3.175, und(-3.175) - .05, z, 3.4, .14, .05, 0, 0, ang); }
     // the front lean-to over the genkan and the living room, falling to the street
     { const s = c.sub(mat(2.2, 0, -2.0)); slope(s, 5.9, 2.75, 3.22, 2.78, RC); rb(OUTU, "", S.plaster, -.68, -.52, .75, -2.0, CH, 3.9); }
     if (up){ // the gable: ridge along the room, the skylight over the bed in the street slope, plaster gable ends
@@ -1624,8 +1656,8 @@ PLACE.home = (o = {}) => {
   c.geo(gK("TorusGeometry", .02, .004, 6, 12), "#c8c8c8", "m", S.metal, mat(4.83, 1.47, -1.25, Math.PI/2)); for (const dz of [-.015, .015]) rb("#b8a060", "m", S.metal, 4.825, 4.835, -1.25 + dz - .006, -1.25 + dz + .006, 1.38, 1.45); c.geo(gK("SphereGeometry", .014, 8, 6), "#e8706a", "s", S.plastic, mat(4.83, 1.37, -1.23));
   rb("#8a5a4a", "", S.knit, 3.0, 4.6, -1.68, -2.2, FL, FL + .012); cyl(.012, .02, .5, "#b88a3a", "s", S.plastic, 4.36, GY + .97 + .02, -.27, .1);
   // Kagari's room: a calendar from the garage, the alarm clock by the futon, a phone charging on the floor
-  rb("#2a2a2c", "s", S.plastic, -1.3, -1.18, -1.05, -1.1, FL, FL + .09); c.lampG(U1, mat(-1.24, FL + .05, -1.045, 0, 0, 0, .07, .03, .004), "#ff6a4a");
-  rb("#1a1a1c", "s", S.plastic, -2.55, -2.47, -1.15, -1.3, FL, FL + .01); cyl(.002, .002, .5, "#e8e8e8", "", S.plastic, -2.3, FL + .003, -1.2, 0, Math.PI/2);
+  rb("#2a2a2c", "s", S.plastic, -3.5, -3.38, -1.2, -1.25, FL, FL + .09); c.lampG(U1, mat(-3.44, FL + .05, -1.195, 0, 0, 0, .07, .03, .004), "#ff6a4a");
+  rb("#1a1a1c", "s", S.plastic, -2.66, -2.58, -2.05, -2.2, FL, FL + .01); cyl(.002, .002, .5, "#e8e8e8", "", S.plastic, -2.4, FL + .003, -2.1, 0, Math.PI/2);
   if (up){ // Mina's room: fairy lights along the front wall, a cork board of photos and notes by the desk, her desk chair, a mirror on the wardrobe
     for (let i = 0; i < 22; i++){ const x = -.4 + i*.2, y = UH - .25 - Math.sin(i*.9)*.05; c.lampG(gK("SphereGeometry", .018, 6, 4), mat(x, y, -2.2), i % 3 ? "#ffe2a8" : "#bfe0ff"); }
     rb("#a88a5a", "", S.wood, -.53, -.5, -6.7, -7.7, UF + .95, UF + 1.6); for (const [z, y, col] of [[-6.85, 1.45, "#f2e27a"], [-7.1, 1.3, "#e8eef4"], [-7.45, 1.45, "#c8d6ec"], [-7.0, 1.1, "#f4c0c8"], [-7.35, 1.08, "#eef0e0"]]) rb(col, "", S.paint, -.5, -.49, z - .08, z + .08, UF + y - .07, UF + y + .07);
