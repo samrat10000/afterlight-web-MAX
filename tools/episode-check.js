@@ -3,7 +3,7 @@
    shot's subject projects inside the 9:16 frame, that the camera stays inside the set, and that nothing throws.
    Usage: node tools/episode-check.js <path to an unpacked three@0.128.0 npm package>   (same set-up as tools/headless.js) */
 const fs = require("fs"), vm = require("vm"), path = require("path");
-const which = "episode", THREEPKG = process.argv[2] || "/tmp/t128/package";
+const which = "episode", THREEPKG = process.argv[2] || "/tmp/t128/package", PARTN = +(process.argv[3] || process.env.PART || 1); // PART 2 etc: checks that part, subjects from part.probe(id)
 const root = path.join(__dirname, "..", which), html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const noop = () => {}, errors = [], warns = [];
 const ctx2d = new Proxy({}, { get(t, k){ if (k in t) return t[k]; if (k === "measureText") return () => ({ width: 10 });
@@ -62,11 +62,11 @@ for (const s of srcs){ let file;
   const frame = async (dt = 1/60) => { now += dt*1000; const list = rafs.splice(0); for (const f of list){ try { f(now); } catch (e) { errors.push("frame: " + (e.stack || e)); } } await new Promise(r => setImmediate(r)); };
   try { vm.runInContext("PLAYER.start()", g); } catch (e) { errors.push("start: " + (e.stack || e)); } // the page's inline starter is not run by the loader
   for (let i = 0; i < 6; i++) await frame();
-  const P = vm.runInContext("PLAYER", g), T = g.THREE, part = P.G.part, cam = P.ctx.cam, out = { errors, warns: warns.slice(0, 10), size: [P.G.W, P.G.H], shots: {} };
+  const P = vm.runInContext("PLAYER", g), T = g.THREE; if (PARTN !== 1) P.load(PARTN); const part = P.G.part, cam = P.ctx.cam, out = { errors, warns: warns.slice(0, 10), size: [P.G.W, P.G.H], shots: {} };
   if (!part){ out.fatal = "no part loaded: " + document.getElementById("loading").textContent; console.log(JSON.stringify(out, null, 1)); process.exit(1); }
   const V = (x, y, z) => new T.Vector3(x, y, z), wp = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V()); };
   const ndc = p => { cam.updateMatrixWorld(true); const q = p.clone().project(cam); return { x: +q.x.toFixed(2), y: +q.y.toFixed(2), in: Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && q.z < 1 }; };
-  const LA = part.LA, ST = part.ST, K = part.kag;
+  const LA = part.LA, ST = part.ST, K = part.kag, P1 = PARTN === 1;
   const scr = () => wp(LA.tv.userData.screen), head = () => wp(K.bones.head), gl = () => { const b = new T.Box3().setFromObject(K.group.getObjectByName("glasses")); return b.getCenter(V()); };
   const subjects = { // what each shot is about, and where in the frame it should sit (NDC, x and y from -1 to 1)
     P1_S01: () => ({ tv: ndc(scr()) }), P1_S02: () => ({ tv: ndc(scr()) }), P1_S03: () => ({ tv: ndc(scr()) }),
@@ -82,8 +82,8 @@ for (const s of srcs){ let file;
   const t0 = Date.now();
   for (const s of part.shots){ const rows = [];
     for (const f of [.02, .5, .98]){ const t = s.t0 + (s.t1 - s.t0)*f; P.seek(t); await frame(1/60); await frame(1/60);
-      const c = cam.position, inside = s.id < "P1_S07" ? inRoom(c) : null;
-      rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...subjects[s.id](t), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
+      const c = cam.position, inside = P1 && s.id < "P1_S07" ? inRoom(c) : null;
+      rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...(P1 ? subjects[s.id](t) : Object.fromEntries(Object.entries(part.probe(s.id)).map(([k, v]) => [k, typeof v === "object" && v && v.isVector3 ? ndc(v) : v]))), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
     out.shots[s.id] = rows; }
   // play straight through once at 30 fps to catch anything that only breaks while easing
   P.seek(0); P.play(true); for (let i = 0; i < Math.ceil(part.dur*30) + 20; i++) await frame(1/30);

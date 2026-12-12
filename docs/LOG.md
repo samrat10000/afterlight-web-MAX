@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude · Episode 1 page republished with Part 1's voices and effects built in (EP_AUDIO=1 build, 13 _v2 takes + 10 effects as MP3, all non-silent, levels checked, nobody has listened); Part 2 wired into episode/index.html (sets2.js, part2.js, len 60), tools/episode-check.js takes a part number (`node tools/episode-check.js <three pkg> 2`): 0 errors, 60 s plays through, 12 sounds start; not yet seen in a browser
 - 2026-12-12 · Claude (Duet) · three branches (episode, overland and hill plan, showcase) merged into claude/project-thread-7j0jmd with main; all headless checks pass; one-page hand-off in docs/HANDOFF.md
 - 2026-12-12 · Claude (Duet) · 30-second town film (showcase/): 8 shots, lightning, fire, storm, rift, title; research notes; film mode in play.js; published
 - 2026-12-12 · Claude (Duet) · handed off: hill country stopped at the design stage (docs/HILL-COUNTRY-PLAN.md), no hill code written

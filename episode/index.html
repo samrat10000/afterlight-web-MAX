@@ -149,8 +149,10 @@ body.clean #stage{border-radius:0;box-shadow:none}
 <script>window.AUDIO_BASE = "../assets/audio/ep01/"; window.AUDIO_SFX = ".wav"; // the voices and sound files live in ASSESTS-MAX (the assets/ submodule); the published copy carries its own audio/ folder</script>
 <script src="data/shots.js"></script>
 <script src="js/sets.js"></script>
+<script src="js/sets2.js"></script>
 <script src="js/player.js"></script>
 <script src="js/part1.js"></script>
+<script src="js/part2.js"></script>
 <script>
 // start after the fonts land (the canvas textures draw text), but never wait more than 2.5 s
 (function(){ let go = false; const run = () => { if (go) return; go = true; setTimeout(() => { try { PLAYER.start(); } catch (e) { console.error(e); document.getElementById("loading").textContent = "The episode could not start here: " + e.message; } }, 30); };

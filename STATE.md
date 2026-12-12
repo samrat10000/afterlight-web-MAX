@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
-Updated: 2026-12-12 (Claude, Duet)
-Working now: nobody (12-12 Claude Duet handed off; hill country NOT started in code, plan in docs/HILL-COUNTRY-PLAN.md)
+Updated: 2026-12-12 (Claude)
+Working now: nobody. 12-12 Claude: published Episode 1 page now carries Part 1 voices and effects; Part 2 wired in locally (NOT published yet: look at it in a browser first). Hill country NOT started (docs/HILL-COUNTRY-PLAN.md). Showcase overhaul: ask Sam what to change.
 
 **Start here: docs/HANDOFF.md (one page, every area).**
 

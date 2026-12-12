@@ -14,7 +14,7 @@ Read `AGENTS.md`, then `STATE.md`, then this page. Kagari is **he/him** (never "
 ## Areas
 | Area | State | Next |
 |---|---|---|
-| Episode 1 player (`episode/`) | Part 1 done and reviewed ("It looks cool"), P1_S06 restaged as two shots | Wire in Part 2, then Parts 3 to 7 the same way |
+| Episode 1 player (`episode/`) | Part 1 done and reviewed ("It looks cool"), P1_S06 restaged as two shots | Part 2 wired in (12-12); look at it in a browser, fix, publish; then Parts 3 to 7 the same way |
 | Episode Part 2 | `episode/js/sets2.js` (garage, schoolyard, kiosk, raid chart, pay slip, phone alert) and `episode/js/part2.js` (12 shots, 60 s) written and parse, never run | Steps in `docs/HANDOFF-EPISODE.md`: add both scripts to `episode/index.html`, set Part 2 to 60 s in EP.INFO, run episode-check, fix, publish |
 | Voices and sounds | Sam's takes are in ASSESTS-MAX `audio/ep01` (final takes `_v2`, auditions stay out); Part 1 cues wired; narrator not recorded | The published page can't load outside audio (its rules allow only its own files). It has an **Add sound** button: the viewer picks the ep01 folder from their own device. `EP_AUDIO=1 sh tools/episode-dist.sh <dir>` builds with audio included, but publish that only once someone has listened. Sam didn't answer the offer of a zip of Part 1's 12 files |
 | Showcase film (`showcase/`) | Built and published | Sam says it looks bad and needs a real overhaul; ask Sam what to change before touching it |

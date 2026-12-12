@@ -9,7 +9,7 @@
 ============================================================ */
 EP.PARTS = EP.PARTS || {};
 EP.INFO = [ // Episode 1, the bible's seven parts (section 4)
-  { n: 1, title: "The Butcher of Lantern Crossing", len: 60 }, { n: 2, title: "Dims carry", len: 50 }, { n: 3, title: "Starlight", len: 50 },
+  { n: 1, title: "The Butcher of Lantern Crossing", len: 60 }, { n: 2, title: "Dims carry", len: 60 }, { n: 3, title: "Starlight", len: 50 },
   { n: 4, title: "The last train", len: 55 }, { n: 5, title: "Bait", len: 55 }, { n: 6, title: "Chosen", len: 50 }, { n: 7, title: "My turn", len: 60 }];
 EP.fov = mm => 2*Math.atan(22.5/mm)*180/Math.PI; // vertical field of view for a 9:16 frame: lens mm against a 45 mm tall film back
 
