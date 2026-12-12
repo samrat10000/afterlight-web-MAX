@@ -217,6 +217,16 @@ ATLAS.add("homeStars", 128, 128, (c, w, h) => { c.fillStyle = "#16203a"; c.fillR
   let s = 77; const r = () => { s = (s*16807) % 2147483647; return s/2147483647; }; for (let i = 0; i < 140; i++){ c.fillStyle = `rgba(235,240,255,${.3 + r()*.7})`; const a = r()*6.28, d = Math.sqrt(r())*58; c.fillRect(64 + Math.cos(a)*d, 64 + Math.sin(a)*d, r() < .1 ? 2 : 1, r() < .1 ? 2 : 1); }
   c.strokeStyle = "rgba(200,220,255,.8)"; c.lineWidth = 1; const L = [[30, 40], [44, 34], [56, 42], [70, 38], [84, 30], [92, 44], [78, 52]]; c.beginPath(); L.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
   c.fillStyle = "#eef2ff"; for (const [x, y] of L){ c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill(); } c.fillStyle = "#c8d4f0"; c.font = `600 8px ${TK.MONO}`; c.textAlign = "center"; c.fillText("THE WINTER SKY", 64, 118); });
+ATLAS.add("homeFusuma", 96, 192, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#e9dcb8"); g.addColorStop(1, "#ddcda4"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = "rgba(255,250,235,.45)"; for (const [y, k] of [[40, 1], [118, -1]]){ c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 8) c.lineTo(x, y + Math.sin(x*.09 + k)*4); c.lineTo(w, y + 18); for (let x = w; x >= 0; x -= 8) c.lineTo(x, y + 18 + Math.sin(x*.07)*3); c.fill(); } // bands of mist
+  c.strokeStyle = "rgba(70,60,45,.75)"; c.lineWidth = 2.2; c.beginPath(); c.moveTo(30, h); c.bezierCurveTo(36, 150, 22, 120, 44, 92); c.bezierCurveTo(56, 76, 50, 60, 62, 44); c.stroke(); // a pine, brushed in
+  c.fillStyle = "rgba(58,78,52,.7)"; for (const [x, y, r] of [[44, 92, 16], [60, 48, 13], [30, 124, 12], [70, 70, 10]]){ c.beginPath(); c.ellipse(x, y, r*1.5, r*.55, -.1, 0, 7); c.fill(); }
+  c.strokeStyle = "rgba(120,95,55,.35)"; c.lineWidth = 1; c.strokeRect(1, 1, w - 2, h - 2); grime(c, w, h, .12, 64); });
+ATLAS.add("homePhoto", 64, 80, (c, w, h) => { c.fillStyle = "#2a2622"; c.fillRect(0, 0, w, h); c.fillStyle = "#efe9dc"; c.fillRect(4, 4, w - 8, h - 8);
+  const g = c.createLinearGradient(0, 8, 0, h - 8); g.addColorStop(0, "#9ab0b8"); g.addColorStop(1, "#c8b48a"); c.fillStyle = g; c.fillRect(8, 8, w - 16, h - 22);
+  c.fillStyle = "#3a3b3e"; c.beginPath(); c.ellipse(w/2, h - 14, 16, 14, 0, Math.PI, 0); c.fill(); c.fillStyle = "#d8b090"; c.beginPath(); c.ellipse(w/2, 34, 8, 10, 0, 0, 7); c.fill(); // a man, head and shoulders
+  c.fillStyle = "#1e1a18"; c.beginPath(); c.ellipse(w/2, 27, 9, 6, 0, Math.PI, 0); c.fill(); c.strokeStyle = "#6a1e2a"; c.lineWidth = 1.6; for (const sx of [-1, 1]) c.strokeRect(w/2 + sx*4.5 - 3.5, 31, 7, 4.5); // the dark wine-red glasses
+  grime(c, w, h, .2, 65); });
 ATLAS.add("homeRun", 96, 128, (c, w, h) => { c.fillStyle = "#efece2"; c.fillRect(0, 0, w, h); c.fillStyle = "#1f2a36"; c.fillRect(0, 0, w, 20); c.fillStyle = "#c9a54a"; c.font = `700 9px ${TK.FONT}`; c.textAlign = "left"; c.fillText("HALCYON  RUN SHEET", 6, 13);
   c.fillStyle = "#3a3a3a"; c.font = `600 6px ${TK.MONO}`; for (let i = 0; i < 9; i++){ const y = 32 + i*10; c.fillRect(6, y + 2, w - 12, .6); c.fillText(["PICKUP", "DROP", "LOAD", "SIGN"][i % 4], 6, y); }
   c.fillStyle = "#2a3a6a"; c.font = `600 8px ${TK.HAND}`; c.fillText("crates x4", 40, 32); c.fillText("east yard", 40, 42); c.fillText("ok", 40, 72); grime(c, w, h, .25, 63); });
@@ -1321,10 +1331,14 @@ PLACE.home = (o = {}) => {
       if (ax === "x") box(cc, fin, s2, m, ym, k, b - a, yb - ya, tt); else box(cc, fin, s2, k, ym, m, tt, yb - ya, b - a); };
     const cl = (a, b, ya, yb) => { if (b - a < .005 || yb - ya < .005) return; if (ax === "x") c.coll(a, k - t/2, b, k + t/2, ya, yb); else c.coll(k - t/2, a, k + t/2, b, ya, yb); };
     const solid = (a, b, ya, yb) => { piece(a, b, ya, yb, col, sf, t); cl(a, b, ya, yb); };
-    let a = a0; for (const [ha, hb, hy0, hy1, fill] of holes.slice().sort((p, q) => p[0] - q[0])){
-      solid(a, ha, y0, y1); solid(ha, hb, y0, hy0); solid(ha, hb, hy1, y1); a = hb;
+    const offp = (a, b, ya, yb, cc, off, tt) => { const m = (a + b)/2, ym = (ya + yb)/2; if (ax === "x") box(cc, "", S.wood, m, ym, k + off, b - a, yb - ya, tt); else box(cc, "", S.wood, k + off, ym, m, tt, yb - ya, b - a); };
+    let a = a0; for (const [ha, hb, hy0, hy1, fill, flag] of holes.slice().sort((p, q) => p[0] - q[0])){
+      solid(a, ha, y0, y1); solid(ha, hb, y0, hy0); if (flag === "ranma" && y1 - hy1 > .3){ piece(ha, hb, hy1, hy1 + .07, col, sf, t); piece(ha, hb, y1 - .05, y1, col, sf, t); } else solid(ha, hb, hy1, y1); a = hb;
       piece(ha - .035, ha + .035, hy0, hy1, trim, S.wood, t + .04); piece(hb - .035, hb + .035, hy0, hy1, trim, S.wood, t + .04); piece(ha - .035, hb + .035, hy1, hy1 + .07, trim, S.wood, t + .05);
       if (hy0 > y0 + .05) piece(ha - .04, hb + .04, hy0 - .04, hy0 + .015, trim, S.wood, t + .1);
+      else if (fill !== "door"){ piece(ha, hb, hy0 - .01, hy0 + .012, "#8a6644", S.wood, t + .06); for (const o of [-.025, .025]) offp(ha, hb, hy0 + .011, hy0 + .014, "#3a2a1c", o, .012); } // the shiki: the grooved sill the panels slide in
+      if (flag === "ranma" && y1 - hy1 > .3){ // an open lattice transom over the opening, between the rooms
+        for (let x = ha + .1; x < hb - .05; x += .11) piece(x - .012, x + .012, hy1 + .07, y1 - .08, "#5e4330", S.wood, .03); piece(ha, hb, y1 - .08, y1 - .05, "#4e3424", S.wood, t + .02); }
       if (!fill) continue; cl(ha, hb, hy0, hy1); const cm = (ha + hb)/2;
       if (fill === "glass"){ piece(ha, hb, hy0, hy1, "#d4e4ea", S.plastic, .02, "g"); piece(cm - .025, cm + .025, hy0, hy1, trim, S.wood, .06); if (hy1 - hy0 > 1.2) piece(ha, hb, hy0 + (hy1 - hy0)*.35, hy0 + (hy1 - hy0)*.35 + .04, trim, S.wood, .05); }
       else if (fill === "door"){ piece(ha, hb, hy0, hy1, "#76583a", S.wood, .05); piece(ha + .12, hb - .12, hy0 + 1.15, hy1 - .2, "#dfe6e6", S.plastic, .06, "g"); piece(hb - .2, hb - .12, hy0 + .9, hy0 + .98, "#b8a060", S.metal, .09, "m"); }
@@ -1333,7 +1347,10 @@ PLACE.home = (o = {}) => {
         piece(ha, hb, hy0, hy1, pc, S.cloth, .025);
         for (let i = 0; i <= n; i++) piece(ha + i*pw - .025, ha + i*pw + .025, hy0, hy1, sh ? "#c9ae84" : "#2e2620", S.wood, .045);
         if (sh){ for (let x = ha + .3; x < hb - .1; x += .3) piece(x - .01, x + .01, hy0, hy1, "#c9ae84", S.wood, .04); for (let y = hy0 + .35; y < hy1 - .1; y += .3) piece(ha, hb, y - .01, y + .01, "#c9ae84", S.wood, .04); }
-        else for (let i = 0; i < n; i++) piece(ha + (i + .5)*pw + pw*.3 - .02, ha + (i + .5)*pw + pw*.3 + .02, hy0 + .85, hy0 + .95, "#6a5a3a", S.metal, .05, "m"); } }
+        else for (let i = 0; i < n; i++){ const cx = ha + (i + .5)*pw, ym = (hy0 + hy1)/2; // painted panels both sides, round recessed pulls
+          for (const sd of [1, -1]){ const ry = ax === "x" ? (sd > 0 ? 0 : Math.PI) : (sd > 0 ? Math.PI/2 : -Math.PI/2), o = sd*.016;
+            if (ax === "x") c.sign("homeFusuma", cx, ym, k + o, pw - .06, hy1 - hy0 - .05, ry); else c.sign("homeFusuma", k + o, ym, cx, pw - .06, hy1 - hy0 - .05, ry);
+            const px = cx + pw*.36; if (ax === "x") c.geo(gCyl(.03, .03, .006, 12), "#6a5a3a", "m", S.metal, mat(px, hy0 + .9, k + o*1.1, 0, Math.PI/2)); else c.geo(gCyl(.03, .03, .006, 12), "#6a5a3a", "m", S.metal, mat(k + o*1.1, hy0 + .9, px, 0, 0, Math.PI/2)); } } } }
     solid(a, a1, y0, y1); };
   // tatami: mats about 0.9 x 1.8 with dark cloth borders along the long sides, laid to fill the room
   const tatami = (x0, x1, z0, z1, y) => { const W = x1 - x0, D = z0 - z1, nx = Math.max(1, Math.round(W/.9)), mw = W/nx, nz = Math.floor(D/1.8 + .05), rest = D - nz*1.8; let k = 0;
@@ -1396,7 +1413,7 @@ PLACE.home = (o = {}) => {
   for (const [dz, col] of [[0, "#2a6a3a"], [.5, "#3a5aa8"]]){ rb(col, "s", S.plastic, -5.75, -5.3, -8.75 - dz, -9.2 - dz, 0, .6); } c.coll(-5.8, -8.7, -5.25, -9.75, 0, .7);
 
   /* ---- the genkan and the hall ---- */
-  wall("z", 2.6, -9, -.15, FL, CH, [[-6.25, -5.3, FL, FL + 1.85], [-3.15, -1.75, FL, FL + 1.85]]); rb(PL, "", S.plaster, 2.54, 2.66, -.15, -1.6, GY, FL);
+  wall("z", 2.6, -9, -.15, FL, CH, [[-6.25, -5.3, FL, FL + 1.85], [-3.15, -1.75, FL, FL + 1.85, null, "ranma"]]); rb(PL, "", S.plaster, 2.54, 2.66, -.15, -1.6, GY, FL);
   rb("#76583a", "", S.wood, 4.42, 4.86, -.28, -1.5, GY, GY + .92); rb("#8a6a48", "", S.wood, 4.38, 4.88, -.25, -1.53, GY + .92, GY + .96); c.coll(4.4, -.25, 4.9, -1.55, 0, 1.1);
   for (let z = -.5; z > -1.4; z -= .4) rb("#b8a060", "m", S.metal, 4.405, 4.41, z - .02, z + .02, GY + .5, GY + .6); // the shoe shelf, brass pulls
   cyl(.09, .09, .02, "#e8e0d0", "s", S.enamel, 4.62, GY + .975, -.5); cyl(.06, .05, .09, "#a8684a", "s", S.enamel, 4.62, GY + 1.02, -1.25); for (let k = 0; k < 3; k++) cyl(.035, .03, .1, "#5a7a3a", "", S.foliage, 4.6 + (k - 1)*.025, GY + 1.12, -1.25 + (k % 2)*.02);
@@ -1416,7 +1433,7 @@ PLACE.home = (o = {}) => {
   rb("#e8e6e0", "s", S.enamel, 2.62, 2.7, -6.7, -6.75, FL + 1.4, FL + 1.55); // a little sign on the door
 
   /* ---- the living room ---- */
-  wall("z", -.6, -5.0, -.15, FL, CH, [[-2.95, -1.55, FL, FL + 1.85]]);
+  wall("z", -.6, -5.0, -.15, FL, CH, [[-2.95, -1.55, FL, FL + 1.85, null, "ranma"]]);
   for (const [z0, z1, x] of [[-3.0, -3.72, -.53], [-3.7, -4.42, -.67]]) rb("#e3d8bf", "", S.cloth, x - .015, x + .015, z0, z1, FL, FL + 1.85); // the fusuma slid back
   wall("x", -5.0, -.6, 2.6, FL, CH, [[0, 2.2, FL, FL + 1.85]]);
   for (let k = 0; k < 4; k++){ const x = .05 + (k + .5)*.525; rb("#2c3a5c", "", S.cloth, x - .25, x + .25, -4.98, -5.02, FL + 1.25, FL + 1.85); rb("#efe8da", "", S.cloth, x - .25, x + .25, -4.975, -5.025, FL + 1.32, FL + 1.38); } // a navy noren over the kitchen opening
@@ -1488,7 +1505,7 @@ PLACE.home = (o = {}) => {
   c.sub(mat(1.12, FL + .333, -6.8, 0, -Math.PI/2)).sign("homeNote2", 0, 0, 0, .14, .085); // his note by the plate
   cyl(.06, .07, .1, "#6a5a4a", "s", S.enamel, .62, FL + .38, -7.25); cyl(.018, .022, .12, "#2a1a10", "s", S.plastic, 1.18, FL + .39, -7.18); c.coll(.35, -6.45, 1.45, -7.55, 0, FL + .4);
   for (const [x, z] of [[.9, -6.25], [.9, -7.75]]) c.geo(blk(.55, .08, .55, .5), "#6a3a3a", "", S.cloth, mat(x, FL + .04, z));
-  c.lampG(U1, mat(-1.5, CH - .05, -6.9, 0, 0, 0, 1.1, .05, .16), "#f4f8ff"); lamp(-1.5, 2.3, -6.9, "#eef2ff", 6); lamp(.9, 2.3, -7.0, "#fff0d8", 4);
+  c.lampG(U1, mat(-1.5, CH - .05, -6.9, 0, 0, 0, 1.1, .05, .16), "#f4f8ff"); lamp(-1.5, 2.3, -6.9, "#eef2ff", 6);
 
   /* ---- the top floor: Mina's room under the roof ---- */
   if (up){
@@ -1514,13 +1531,12 @@ PLACE.home = (o = {}) => {
     cyl(.07, .09, .03, "#e8e6e0", "s", S.plastic, -.38, UF + .755, -5.6); cyl(.012, .012, .3, "#e8e6e0", "s", S.plastic, -.38, UF + .9, -5.6, 0, .3); c.lampG(gK("ConeGeometry", .08, .1, 12, 1, true), mat(-.32, UF + 1.03, -5.6, 0, 0, Math.PI), "#f4f8ff");
     c.geo(gCyl(.022, .026, .17, 12), "#c9a24a", "m", S.metal, mat(-.5, UF + 1.03, -5.4, 0, Math.PI/2)); c.geo(gCyl(.026, .026, .02, 12), "#2a2a2a", "m", S.metal, mat(-.5, UF + 1.03, -5.48, 0, Math.PI/2)); // the pocket telescope on the sill
     rb("#a8865e", "", S.wood, -.52, -.42, -4.5, -6.3, UF + .98, UF + 1.0);
-    cyl(.17, .17, .42, "#6a8ab0", "", S.cloth, .5, UF + .21, -5.4);
     // the star chart over the desk side, glow stars stuck on the sloped ceiling, her uniform blazer on its hanger, the bookshelf, the wardrobe
     c.sign("homeStars", 1.0, UF + 1.45, -8.84, .8, .8, 0); rb("#2c3a5c", "", S.cloth, 3.0, 3.5, -8.78, -8.84, UF + 1.1, UF + 1.75); rb("#26314d", "", S.cloth, 3.08, 3.42, -8.8, -8.83, UF + .65, UF + 1.12); cyl(.006, .006, .5, "#8a8a8a", "m", S.metal, 3.25, UF + 1.78, -8.78, 0, Math.PI/2);
     for (const k of [0, 1, 2, 3]) rb("#c4973e", "m", S.metal, 3.24, 3.26, -8.775, -8.78, UF + 1.6 - k*.12, UF + 1.62 - k*.12);
     rb("#e8e4da", "s", S.paint, 1.7, 2.7, -8.45, -8.85, UF, UF + 1.4); for (let r = 0; r < 3; r++){ rb("#d8d4ca", "s", S.paint, 1.7, 2.7, -8.45, -8.85, UF + .02 + r*.46, UF + .05 + r*.46); for (let n = 0; n < 16; n++) rb(["#2a4a7a", "#c8d6ec", "#e8d8b0", "#3a3a5a", "#a8c0d8"][(n + r) % 5], "", S.paint, 1.72 + n*.058, 1.76 + n*.058, -8.5, -8.8, UF + .05 + r*.46, UF + .33 + r*.46 - (n % 4)*.025); }
     c.geo(gK("SphereGeometry", .12, 16, 12), "#16203a", "s", S.plastic, mat(2.5, UF + 1.53, -8.65)); c.coll(1.65, -8.4, 2.75, -8.9, UF, UF + 1.5);
-    rb("#e8e4da", "s", S.paint, 3.85, 4.82, -2.18, -3.2, UF, UF + 1.85); rb("#c8c4ba", "s", S.paint, 4.32, 4.35, -2.17, -2.16, UF + .1, UF + 1.75); c.coll(3.8, -2.15, 4.9, -3.25, UF, UF + 2);
+    rb("#e8e4da", "s", S.paint, 3.85, 4.82, -2.18, -3.2, UF, UF + 1.85); rb("#c8c4ba", "s", S.paint, 4.32, 4.35, -3.2, -3.21, UF + .1, UF + 1.75); c.coll(3.8, -2.15, 4.9, -3.25, UF, UF + 2);
     c.geo(blk(1.4, .02, 1.4, 1), "#b8c8d8", "", S.knit, mat(1.7, UF + .01, -5.6)); c.geo(blk(.5, .08, .5, .5), "#e8e0f0", "", S.cloth, mat(1.4, UF + .06, -5.9));
     // the ceiling light, a desk light for the evening, her lamp's glow
     c.lampG(gCyl(.25, .25, .06, 24), mat(1.6, UH + .35, -5.5), "#f6f8ff"); lamp(1.6, UH - .3, -5.5, "#f2f4ff", 6); lamp(-.3, UF + 1.1, -5.4, "#f4f6ff", 3);
@@ -1578,6 +1594,48 @@ PLACE.home = (o = {}) => {
   rb("#a8a294", "", S.ballast, -6.9, -5.0, 2.2, -11.9, 0, .04);
   for (const z of [-5.0, -8.0]){ cyl(.03, .03, 1.9, "#c8c8c8", "m", S.metal, -6.4, .95, z); c.coll(-6.5, z + .1, -6.3, z - .1, 0, 2); } cyl(.015, .015, 3.1, "#c8c8c8", "m", S.metal, -6.4, 1.85, -6.5, Math.PI/2);
   gardenTree(c, -6.2, 1.2, .95); { const sl = c.pt(-6.3, 0, -10.6); stoneLantern(sl.x, sl.z, c.ry, .55, 0); } c.pot(-5.4, -.6, .9); c.pot(-5.45, -9.4, 1.1);
+
+  /* ---- the second pass: the frame of the house showing inside, the light, and more of the two of them ---- */
+  // posts at the corners of the rooms, dark and a little proud of the plaster; the rail along the tatami rooms at door height
+  for (const [x, z] of [[2.6, -.15], [2.6, -1.6], [2.6, -5.0], [2.6, -6.6], [2.6, -8.85], [-.6, -.15], [-.6, -4.1], [-.6, -5.0], [-3.95, -.15], [-3.95, -4.1], [-4.85, -.15], [-4.85, -4.1], [-4.85, -8.85], [-4.85, -5.0], [4.85, -.15], [4.85, -8.85], [3.75, -3.3], [3.75, -6.6]])
+    rb("#5a3e2a", "", S.wood, x - .065, x + .065, z + .065, z - .065, FL, CH);
+  const rail = (x0, x1, z0, z1) => rb("#6a4a32", "", S.wood, x0, x1, z0, z1, FL + 1.93, FL + 2.03);
+  rail(-3.95, -.6, -.15, -.21); rail(-3.95, -.6, -4.04, -4.1 + .04 - .1); rail(-.66, -.6, -.15, -4.1); rail(-.6, 2.6, -.15, -.21); rail(-.6, 2.6, -4.94, -5.0); rail(-.54, -.6, -.15, -5.0); rail(2.54, 2.6, -.15, -5.0);
+  // skirting boards in the rooms with wooden floors
+  const skirt = (x0, x1, z0, z1, y) => rb("#5e4330", "", S.wood, x0, x1, z0, z1, y, y + .07);
+  skirt(-4.85, 2.54, -8.77, -8.8, FL); skirt(-4.82, -4.79, -5.0, -8.85, FL); skirt(2.54, 2.57, -5.0, -8.85, FL); skirt(2.66, 2.69, -1.6, -6.6, FL); skirt(4.79, 4.82, -1.6, -6.6, FL);
+  if (up){ skirt(-.55, 4.85, -8.79, -8.82, UF); skirt(-.55, -.52, -2.15, -8.85, UF); skirt(-.55, 3.8, -2.15, -2.18, UF); }
+  // a shoji screen pulled half across Kagari's street window, a sudare blind rolled up over the living room's
+  { const x0 = -2.4, x1 = -1.25, z = -.23, y0 = FL + .8, y1 = FL + 1.85; rb("#f2ecdc", "", S.cloth, x0, x1, z, z - .02, y0, y1); for (const x of [x0, x1]) rb("#c9ae84", "", S.wood, x - .02, x + .02, z + .01, z - .03, y0, y1);
+    for (let x = x0 + .25; x < x1 - .05; x += .25) rb("#c9ae84", "", S.wood, x - .008, x + .008, z + .005, z - .025, y0, y1); for (let y = y0 + .3; y < y1 - .05; y += .3) rb("#c9ae84", "", S.wood, x0, x1, z + .005, z - .025, y - .008, y + .008); }
+  cyl(.06, .06, 2.4, "#b89a62", "", S.wood, 1.0, FL + 1.78, -.24, 0, Math.PI/2);
+  // the living room: a photograph of Haru on the chest (a proposal: his glasses are the ones Kagari wears now)
+  { const pf = c.sub(mat(-.42, FL + 1.06, -.95, Math.PI/2)); pf.geo(U1, "#2a2622", "s", S.wood, mat(0, 0, -.012, 0, 0, 0, .135, .17, .02)); pf.sign("homePhoto", 0, 0, 0, .12, .15); pf.geo(U1, "#2a2622", "", S.wood, mat(0, -.07, -.04, 0, .5, 0, .03, .12, .01)); }
+  // the kitchen: a pendant over the low table, the fridge's door light and its notes, two lunch boxes drying, the pans, the cutting board, a clock
+  cyl(.004, .004, .7, "#2a2a2a", "", S.cloth, .9, CH - .35, -7.0); c.geo(gK("ConeGeometry", .24, .2, 20, 1, true), "#c87a3a", "s", S.enamel, mat(.9, CH - .78, -7.0)); c.lampG(gK("SphereGeometry", .07, 10, 8), mat(.9, CH - .86, -7.0), "#ffd9a0"); lamp(.9, CH - .95, -7.0, "#ffd8a0", 4);
+  c.lampG(U1, mat(-.66, FL + 1.55, -8.22, 0, 0, 0, .006, .012, .04), "#8ad0ff");
+  c.sub(mat(-.95, FL + .8, -8.196, 0)).sign("homeNote", 0, 0, 0, .11, .085);
+  for (const [dx, col] of [[-.1, "#2c3a5c"], [.1, "#3a3a3a"]]){ rb(col, "s", S.plastic, -1.64 + dx - .09, -1.64 + dx + .09, -8.26, -8.36, FL + .86, FL + .92); rb(shade(col, 1.3), "s", S.plastic, -1.64 + dx - .09, -1.64 + dx + .09, -8.26, -8.36, FL + .92, FL + .94); }
+  rb("#3a3a3a", "m", S.metal, -2.15, -1.4, -8.83, -8.85, FL + 1.38, FL + 1.4); for (const [x, r, col] of [[-2.0, .09, "#5a5a5a"], [-1.62, .08, "#b8683a"]]){ cyl(r, r*.9, .08, col, "m", S.metal, x, FL + 1.22, -8.78, Math.PI/2); }
+  rb("#d8c49a", "", S.wood, -3.75, -3.35, -8.3, -8.55, FL + .86, FL + .885);
+  c.geo(gCyl(.13, .13, .03, 20), "#f2ede0", "s", S.enamel, mat(-1.0, FL + 1.98, -8.83, 0, Math.PI/2)); rb("#2a2a2a", "", S.paint, -1.01, -.99, -8.79, -8.8, FL + 1.93, FL + 2.03);
+  // the genkan: his Halcyon work jacket on a hook by the door, the house keys on the rail, a mat on the step, a shoehorn
+  cyl(.01, .01, .1, "#b8a060", "m", S.metal, 2.72, 1.95, -.7, 0, Math.PI/2); c.geo(blk(.07, .7, .46, .25), "#1f2a36", "", S.denim, mat(2.71, 1.56, -.7)); rb("#c9a54a", "", S.paint, 2.745, 2.755, -.5, -.9, 1.68, 1.72); rb("#c9a54a", "", S.paint, 2.75, 2.76, -.58, -.66, 1.76, 1.82);
+  c.geo(gK("TorusGeometry", .02, .004, 6, 12), "#c8c8c8", "m", S.metal, mat(4.83, 1.47, -1.25, Math.PI/2)); for (const dz of [-.015, .015]) rb("#b8a060", "m", S.metal, 4.825, 4.835, -1.25 + dz - .006, -1.25 + dz + .006, 1.38, 1.45); c.geo(gK("SphereGeometry", .014, 8, 6), "#e8706a", "s", S.plastic, mat(4.83, 1.37, -1.23));
+  rb("#8a5a4a", "", S.knit, 3.0, 4.6, -1.68, -2.2, FL, FL + .012); cyl(.012, .02, .5, "#b88a3a", "s", S.plastic, 4.36, GY + .97 + .02, -.27, .1);
+  // Kagari's room: a calendar from the garage, the alarm clock by the futon, a phone charging on the floor
+  rb("#2a2a2c", "s", S.plastic, -1.3, -1.18, -1.05, -1.1, FL, FL + .09); c.lampG(U1, mat(-1.24, FL + .05, -1.045, 0, 0, 0, .07, .03, .004), "#ff6a4a");
+  rb("#1a1a1c", "s", S.plastic, -2.55, -2.47, -1.15, -1.3, FL, FL + .01); cyl(.002, .002, .5, "#e8e8e8", "", S.plastic, -2.3, FL + .003, -1.2, 0, Math.PI/2);
+  if (up){ // Mina's room: fairy lights along the front wall, a cork board of photos and notes by the desk, her desk chair, a mirror on the wardrobe
+    for (let i = 0; i < 22; i++){ const x = -.4 + i*.2, y = UH - .25 - Math.sin(i*.9)*.05; c.lampG(gK("SphereGeometry", .018, 6, 4), mat(x, y, -2.2), i % 3 ? "#ffe2a8" : "#bfe0ff"); }
+    rb("#a88a5a", "", S.wood, -.53, -.5, -6.7, -7.7, UF + .95, UF + 1.6); for (const [z, y, col] of [[-6.85, 1.45, "#f2e27a"], [-7.1, 1.3, "#e8eef4"], [-7.45, 1.45, "#c8d6ec"], [-7.0, 1.1, "#f4c0c8"], [-7.35, 1.08, "#eef0e0"]]) rb(col, "", S.paint, -.5, -.49, z - .08, z + .08, UF + y - .07, UF + y + .07);
+    for (const [z, y] of [[-6.85, 1.51], [-7.1, 1.36], [-7.45, 1.51], [-7.0, 1.16], [-7.35, 1.14]]) c.geo(gK("SphereGeometry", .012, 6, 4), "#c0332a", "s", S.plastic, mat(-.485, UF + y, z));
+    rb("#e8e4da", "s", S.paint, .2, .6, -5.2, -5.6, UF + .42, UF + .46); for (const [dx, dz] of [[.22, -5.22], [.58, -5.22], [.22, -5.58], [.58, -5.58]]) cyl(.012, .012, .42, "#c8c8c8", "m", S.metal, dx, UF + .21, dz); rb("#e8e4da", "s", S.paint, .56, .6, -5.2, -5.6, UF + .46, UF + .9);
+    rb("#cfe0e6", "g", S.plastic, 3.95, 4.3, -3.2, -3.206, UF + .6, UF + 1.6); }
+  // outside: downpipes at the front corners, a pot of morning glory climbing a net by the door, the light by the gate
+  for (const x of [-4.98, 4.98]) cyl(.04, .04, CH, "#7a786e", "m", S.metal, x, CH/2, .12);
+  rb("#4a6a3a", "", S.foliage, 4.62, 4.9, .25, .2, .15, 1.9); cyl(.17, .14, .28, "#8a4a32", "s", S.enamel, 4.76, .14, .35); for (const [y, x] of [[.7, 4.7], [1.1, 4.82], [1.5, 4.68], [1.8, 4.8]]) c.geo(gK("SphereGeometry", .035, 8, 6), "#6a7ad8", "s", S.plastic, mat(x, y, .19));
+  c.lampG(gCyl(.06, .06, .12, 10), mat(4.6, 1.52, 2.5), "#ffe2b0"); lamp(4.6, 1.6, 2.8, "#ffdcae", 3);
   T.poi.home = c.pt(3.8, 0, 4.2); T.poi.homeIn = c.pt(3.8, 0, -.8); T.home = { gate: c.pt(3.8, 0, 2.35), stair: c.pt(4.3, 0, -3.0), mina: c.pt(1.6, 0, -5.4) };
 };
 PLACE.pagoda = () => {
