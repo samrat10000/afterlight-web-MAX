@@ -213,16 +213,41 @@ function carStep(dt, input){
 
 /* ---------- the environment light for reflections, made from the current sky; remade when the hour moves ---------- */
 const ENV = (() => { let last = null, tex = null; const sc = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), cols = new Float32Array(g.attributes.position.count*3);
-  const skyCopy = new THREE.Mesh(SKY.mesh.geometry, SKY.mesh.material); skyCopy.scale.setScalar(50); skyCopy.frustumCulled = false; // Version 6: the env sees the real sky
+  // Version 6: the env sees the real sky. Its own copy of the sky shader that writes in the env target's encoding: PMREM renders into
+  // RGBE targets, and the sky's plain linear output read as RGBE was ~2^127 times too bright, which made every lit surface black.
+  const skyEnvM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: SKY.U, vertexShader: SKY.mesh.material.vertexShader,
+    fragmentShader: SKY.mesh.material.fragmentShader.replace(/gl_FragColor = vec4\(c, 1\.\); }\s*$/, "gl_FragColor = linearToOutputTexel(vec4(c, 1.)); }") });
+  if (skyEnvM.fragmentShader === SKY.mesh.material.fragmentShader) console.warn("env sky: encoding patch not applied");
+  const skyCopy = new THREE.Mesh(SKY.mesh.geometry, skyEnvM); skyCopy.scale.setScalar(50); skyCopy.frustumCulled = false; let safe = false;
   const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 24), new THREE.MeshBasicMaterial({ color: 0x3a342c })); ground.rotation.x = -Math.PI/2; ground.position.y = -1.5;
   g.setAttribute("color", new THREE.BufferAttribute(cols, 3)); const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }); sc.add(new THREE.Mesh(g, m));
   return { update(force){ const key = Math.round(G.clock*3) + G.weather + G.quality; if (!force && key === last) return; last = key; const U = SKY.U, p = g.attributes.position;
       for (let i = 0; i < p.count; i++){ const y = p.getY(i)/10; const c = y > 0 ? U.uHor.value.clone().lerp(U.uTop.value, Math.pow(y, .6)) : U.uHor.value.clone().lerp(U.uBot.value, Math.min(1, -y*4));
         const sd = Math.max(0, (p.getX(i)*sunDir.x + p.getY(i)*sunDir.y + p.getZ(i)*sunDir.z)/10); c.add(U.uSunCol.value.clone().multiplyScalar(Math.pow(sd, 6)*sun.intensity*.8)); cols.set([c.r, c.g, c.b], i*3); }
       g.attributes.color.needsUpdate = true;
-      if (G.quality !== "low"){ if (!skyCopy.parent){ sc.children[0].visible = false; sc.add(skyCopy, ground); } ground.material.color.copy(U.uBot.value).multiplyScalar(1.6); }
+      if (G.quality !== "low" && !safe){ if (!skyCopy.parent){ sc.children[0].visible = false; sc.add(skyCopy, ground); } ground.material.color.copy(U.uBot.value).multiplyScalar(1.6); }
       else if (skyCopy.parent){ sc.remove(skyCopy, ground); sc.children[0].visible = true; }
-      const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, .04, .1, 1000); pm.dispose(); if (tex) tex.dispose(); tex = rt.texture; scene.environment = tex; } }; })();
+      const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(sc, .04, .1, 1000); pm.dispose(); if (tex) tex.dispose(); tex = rt.texture; scene.environment = tex; PROBE.soon(); },
+    skyEnvM, get safe(){ return safe; }, set safe(v){ safe = v; } }; })();
+/* ---------- safety: a lit-surface probe. A white ball with our surface shader, lit by a soft sky light and the town's environment, rendered
+   into a 4 x 4 target and read back. If it comes out black, something upstream is broken on this device: fall back one step at a time
+   (the plain environment, then the baked surface noise, then the height fog) and look again. Runs a few times after load and after each env rebuild. ---------- */
+const PROBE = (() => { let rt = null, sc = null, pc = null, due = 20; const buf = new Uint8Array(64);
+  const P = { tries: 0, fixes: [], last: -1, soon(){ if (!P.done && P.tries < 12 && (due < 0 || due > 2)) due = 2; },
+    check(){ if (!rt){ rt = new THREE.WebGLRenderTarget(4, 4); sc = new THREE.Scene(); pc = new THREE.PerspectiveCamera(30, 1, .1, 10); pc.position.set(0, 0, 4.2); pc.lookAt(0, 0, 0);
+        sc.add(new THREE.HemisphereLight(0xffffff, 0xffffff, .6)); sc.add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), TK.patchMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8 })))); }
+      sc.environment = scene.environment; const old = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); let lum = 255;
+      try { renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(sc, pc); renderer.readRenderTargetPixels(rt, 1, 1, 2, 2, buf);
+        lum = 0; for (let i = 0; i < 16; i += 4) lum = Math.max(lum, buf[i], buf[i + 1], buf[i + 2]); } catch (e) { lum = 255; } finally { renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); }
+      P.tries++; P.last = lum; if (lum >= 10) return true;
+      // black: undo the newest suspect first
+      if (!ENV.safe){ ENV.safe = true; ENV.update(true); P.fixes.push("plain environment"); }
+      else if (TK.LOOK.baked){ TK.LOOK.baked = false; scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); sc.traverse(o => { if (o.material) o.material.needsUpdate = true; }); P.fixes.push("baked surfaces"); }
+      else if (!TK.FOG.restored){ TK.FOG.restored = true; Object.assign(THREE.ShaderChunk, TK.FOG.chunks0); TK.FOG.H.w = 0; scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); P.fixes.push("height fog"); }
+      else { P.fixes.push("nothing left to switch off"); P.done = true; due = -1; return false; }
+      console.warn("lit surfaces came out black on this device; switched off:", P.fixes[P.fixes.length - 1]); due = 3; return false; },
+    step(){ if (due < 0) return; if (--due === 0){ P.check(); if (due === 0) due = P.tries < 3 ? 120 : -1; } } };
+  return P; })();
 
 /* ---------- you: the player on foot ---------- */
 const PL = { rig: null, p: new V3(), y: 0, vy: 0, v: new V3(), yaw: 0, ta: 0, act: "idle", inCar: false, id: "kagari", spd: 0, emote: null, emoteT: 0 };
@@ -710,7 +735,7 @@ function frame(now){ requestAnimationFrame(frame); const dt = Math.max(0, Math.m
   // the sun's shadow box follows the camera, snapped to its texels so edges don't crawl
   const f = CAMR.tgt.lengthSq() ? CAMR.tgt : cam.position, tx = 180/sun.shadow.mapSize.x; if (!SHADOW.on) sunSnap.set(Math.round(f.x/tx)*tx, f.y, Math.round(f.z/tx)*tx);
   const L = sunDir.y > .02 ? sunDir : moonDir; if (!SHADOW.on){ sun.position.copy(sunSnap).addScaledVector(L, 400); sun.target.position.copy(sunSnap); } moon.position.copy(sunSnap).addScaledVector(moonDir, 400); moon.target.position.copy(sunSnap);
-  CONES.step(); postStep(dt); SHADOW.update(); POST.render(); }
+  CONES.step(); postStep(dt); SHADOW.update(); POST.render(); PROBE.step(); }
 
 /* ---------- wire the page ---------- */
 function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick = () => setHour(HOURS[b.dataset.hour]));
@@ -725,5 +750,5 @@ function wire(){ document.querySelectorAll("[data-hour]").forEach(b => b.onclick
   $("unhide").onclick = () => toggleUI(true); }
 wire(); resize(); requestAnimationFrame(frame); boot();
 // a handle for tests and for the console
-window.TOWNPLAY = { G, sun, SHADOW, VIEW, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
+window.TOWNPLAY = { G, sun, SHADOW, VIEW, PROBE, ENV, PL, CAR, CAMR, TRAF, CROWD, STAFF, TEMPL, TRAINS, XING, FOREST, nearLamps, renderer, cam, scene, setHour, setWeather, setCam, setQuality, toggleCar, toggleMap, drawMap, mapClick, startPlay, teleport, get placeNow(){ return placeNow; } };
 })();
