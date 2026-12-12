@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: Claude (Duet), TREX_HILL cars in the lab (lab/js/hillkit.js, overland.js, catalog), then the hill country beyond the mountains (city)
+Working now: nobody (12-12 Claude Duet handed off; hill country NOT started in code, plan in docs/HILL-COUNTRY-PLAN.md)
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
@@ -95,8 +95,9 @@ Working now: Claude (Duet), TREX_HILL cars in the lab (lab/js/hillkit.js, overla
   `git submodule update --init assets` = with the art.
 
 ## Next
-awaiting Sam: look at the overland cars test lab (docs/ARTIFACTS.md) and say what to change. Then (Sam said yes): the TREX_HILL hill country joined
-beyond the town's mountains, built only as the player nears it, with its own seasons, buildings and weather.
+Hill country (Sam said yes, 12-12): NOT built. Design and measurements are in docs/HILL-COUNTRY-PLAN.md; build from there.
+Also awaiting Sam: look at the overland cars test lab (docs/ARTIFACTS.md) and say what to change.
+Sam's notes at hand-off (12-12): the 30-second video looks bad and needs a real enhancement; voices are not done (DECISIONS still says no sound in the pages, ask Sam before adding any).
 
 awaiting Sam: walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes).
 
