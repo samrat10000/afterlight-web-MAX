@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude)
-Working now: nobody. 12-12 Claude: Episode 1 Parts 1 and 2 published WITH all voices (anchor, Kade, Kagari, narrator Bill) and sound; how voices are made and wired: docs/HANDOFF-VOICES.md. Next: Sam listens once; Part 2 laughs have no sound; Parts 3 to 7 the same way (voices G02, S01, K04-K06, G03 already recorded). Hill country not started. Showcase overhaul: ask Sam.
+Working now: nobody. 12-12 Claude: TRAILER built (trailer/, 30 s, replaces the showcase as the first post): mist shrine stair, Kagari, hill road at dusk, phone alert, the Collector's eyes, the lookout over the town, real-looking lightning, narrator Bill (6 lines), published "AFTERLIGHT · trailer" (docs/ARTIFACTS.md). How it is made: docs/HANDOFF-TRAILER.md. Next: Sam watches the trailer and says what to change; then Parts 3 to 7. Episode 1 Parts 1-2 voiced (docs/HANDOFF-VOICES.md).
 
 **Start here: docs/HANDOFF.md (one page, every area).**
 

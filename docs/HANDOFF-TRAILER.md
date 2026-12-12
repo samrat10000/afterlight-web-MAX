@@ -1,0 +1,42 @@
+# Hand-off: the 30-second trailer (trailer/)
+
+Sam's ask (12-12): the showcase film looked like plain 3D (toy mountain, bad fireworks, black jitters, fake thunder, no Kagari,
+no narration). This trailer replaces it as the first thing Sam posts. Published: "AFTERLIGHT · trailer" (docs/ARTIFACTS.md).
+
+## Files
+- `trailer/index.html`: same loader as `episode/index.html` (lab/js kit + hillkit + town, episode engine), then `js/terrain.js`, `js/trailer.js`.
+- `trailer/js/terrain.js`: three new sets, all procedural:
+  `EP.mountain()` (misty shrine stair: heightfield, 3,200 instanced cedars, stone treads, lanterns, two torii and the town.js shrine, backlit sun, mist sheets),
+  `EP.hillroad()` (S-shaped climbing road at dusk, cut terrain, guard posts, Hill Kit pines; `road.at(k)` gives position + yaw),
+  `EP.lookout()` (gravel pull-off and rail over a cliff; `SET.skyline()` x9 far below with its rift; stars, moon, mist).
+- `trailer/js/trailer.js`: the part (`EP.PARTS[1]`): sets far apart in one scene (laundromat at origin, mountain z -20000, hill road x -6000,
+  lookout x -12000, crossing x 2000), 10 shots, captions, sounds, title card, lightning.
+- `tools/trailer-dist.sh <dir>`: builds the publish folder (paths rewritten, sfx WAV to MP3, `audio/tr/*.mp3`).
+
+## Shots (s)
+T1 crossing, rift tears 0-3 · T2 car into the rift 3-7.6 · T3 shrine stair 7.6-11.6 · T4a blank card 11.6-13.9 · T4b face 13.9-16.2 ·
+T5a hill road drone 16.2-18.6 · T5b lamps flip up 18.6-20.6 · T6a phone alert 20.6-22.4 · T6b the Collector's eyes 22.4-24.6 ·
+T7 Kagari at the lookout, lights on, title 24.6-30.
+
+## Audio
+Narrator Bill (voice id pqHfZKP75CvOlQylNhV4, Eleven v4, stability 40, similarity 75, `[warm, slow]`), one take cut into TN1-TN6 with ffmpeg
+silencedetect. Thunder, rumble, drone, boom, riser made with ffmpeg lavfi (free ElevenLabs plan blocks SFX/Music downloads).
+All in ASSESTS-MAX `audio/ep01/tr/` (assets submodule). Method for voices: docs/HANDOFF-VOICES.md.
+
+## Check and publish
+1. `ROOT=trailer node tools/episode-check.js <three r128 package dir> 1`: 0 errors, plays to 30, every probe subject in frame;
+   `occ` names what blocks a subject (`name@dist/total at x,y,z`). The Collector's own body and the car's own shell are fine.
+2. `sh tools/trailer-dist.sh <dir>`, then publish `<dir>` to slug cac66b78-74b3-4af2-937a-a069fbf63c46 (patch; trailer files go at `js/`).
+3. Look in Chrome: click a shot button under the stage, Right steps. Add `?diag` to the page URL for the error/state panel (off by default).
+
+## Lessons
+- `TK.setFog` needs all its arguments; `TK.setFog(false)` alone gives a black canvas (uniform4fv iterator error) only in a real browser.
+- The Collector is ~14 m long; its head is 7 m in front of its origin. Aim at `getObjectByName("head")`.
+- `CRE.eyes()` has a 2.4 m black void disk: hide `children[0]` when the eyes go on a body.
+- Very bright glow under the lens streak pass makes striped columns: `lens({ streak: 0 })` on shots with big glows.
+- A phone held in a hand: fingers cover the screen in an ECU. Copy the hand's world transform to the phone and hide the rig.
+- Lightning reads real when thin (core ~.2 x width), faint glow (opacity .1 plus a .035 wide halo), far behind the subject.
+
+## Open
+- Sam has not watched it yet. Town in T7 is still the box skyline (fog hides most of it). Hill road could use more light and detail.
+- The old `showcase/` stays as it is; the trailer is the one to post.

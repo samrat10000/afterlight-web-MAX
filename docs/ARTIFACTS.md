@@ -13,6 +13,7 @@
 | AFTERLIGHT lab, overland cars test (V-05 to V-16 from TREX_HILL, for Sam to check) | https://claude.ai/artifact/NTj7K3pDycY8J9ZZpTSSBp | `lab/` on branch claude/project-thread-dxhled | adcb334a-ab44-4538-bd7b-679e1d2362df |
 | The Hill Kit (Sam's TREX_HILL kit page, as it is) | https://claude.ai/artifact/63acP3M79ZSvRXTqhkXMam | TREX_HILL `assests 1/hill-kit/reference/hillkit.html` + search tag | 28d9e4cc-0b68-4672-87f7-097d63bef8d6 |
 | AFTERLIGHT, the town in 30 seconds (showcase film) | https://claude.ai/artifact/4M2xGdznBYPuLyDE3za8cR | `showcase/` packed by `tools/pack-showcase.sh` | 1b177eb2-9498-46e6-8714-6556ba877c3a |
+| AFTERLIGHT · trailer (30 s, current first post; replaces the showcase) | https://claude.ai/artifact/S3HyykEcRb3ajUav3GkzCV | `trailer/` packed by `sh tools/trailer-dist.sh <dir>` | cac66b78-74b3-4af2-937a-a069fbf63c46 |
 | Hinterland: Day 1 reel (original cast) | https://claude.ai/artifact/CgXLSdiYPhip5Q29MVvmmn | `reference/hinterland/reels/hinterland-reel.html` | 5e993a1e-4c68-4e58-bee7-0d61d418745d |
 | Konoha Village: Day 1 reel | https://claude.ai/artifact/J4784aM8uNQ7j5ypydbudB | `reference/hinterland/reels/konoha-reel.html` | 8a1a5c77-31a7-4636-ab0d-81b4e7b4d7d2 |
 

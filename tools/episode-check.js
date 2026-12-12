@@ -3,7 +3,7 @@
    shot's subject projects inside the 9:16 frame, that the camera stays inside the set, and that nothing throws.
    Usage: node tools/episode-check.js <path to an unpacked three@0.128.0 npm package>   (same set-up as tools/headless.js) */
 const fs = require("fs"), vm = require("vm"), path = require("path");
-const which = "episode", THREEPKG = process.argv[2] || "/tmp/t128/package", PARTN = +(process.argv[3] || process.env.PART || 1); // PART 2 etc: checks that part, subjects from part.probe(id)
+const which = process.env.ROOT || "episode", THREEPKG = process.argv[2] || "/tmp/t128/package", PARTN = +(process.argv[3] || process.env.PART || 1); // PART 2 etc: checks that part, subjects from part.probe(id)
 const root = path.join(__dirname, "..", which), html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const noop = () => {}, errors = [], warns = [];
 const ctx2d = new Proxy({}, { get(t, k){ if (k in t) return t[k]; if (k === "measureText") return () => ({ width: 10 });
@@ -66,7 +66,7 @@ for (const s of srcs){ let file;
   if (!part){ out.fatal = "no part loaded: " + document.getElementById("loading").textContent; console.log(JSON.stringify(out, null, 1)); process.exit(1); }
   const V = (x, y, z) => new T.Vector3(x, y, z), wp = o => { o.updateMatrixWorld(true); return o.getWorldPosition(V()); };
   const ndc = p => { cam.updateMatrixWorld(true); const q = p.clone().project(cam); return { x: +q.x.toFixed(2), y: +q.y.toFixed(2), in: Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && q.z < 1 }; };
-  const LA = part.LA, ST = part.ST, K = part.kag, P1 = PARTN === 1;
+  const LA = part.LA, ST = part.ST, K = part.kag, P1 = PARTN === 1 && which === "episode";
   const scr = () => wp(LA.tv.userData.screen), head = () => wp(K.bones.head), gl = () => { const b = new T.Box3().setFromObject(K.group.getObjectByName("glasses")); return b.getCenter(V()); };
   const subjects = { // what each shot is about, and where in the frame it should sit (NDC, x and y from -1 to 1)
     P1_S01: () => ({ tv: ndc(scr()) }), P1_S02: () => ({ tv: ndc(scr()) }), P1_S03: () => ({ tv: ndc(scr()) }),
@@ -79,7 +79,7 @@ for (const s of srcs){ let file;
   // Kagari's head top in the car's own space: under the headliner (inner roof about 1.53) and inside the cabin's width when seated
   const inCar = () => { const hb = ST.car.group.worldToLocal(wp(K.bones.head)); return { x: +hb.x.toFixed(2), y: +hb.y.toFixed(2), z: +hb.z.toFixed(2) }; };
   const RC = new T.Raycaster(); RC.camera = cam; const occl = (p) => { cam.updateMatrixWorld(true); const o = cam.position, d = p.clone().sub(o), L = d.length(); RC.set(o, d.normalize()); RC.near = .02; RC.far = L;
-    const hit = RC.intersectObjects(P.ctx.scene.children, true).find(h => h.object.visible && h.object.isMesh && !(h.object.material && h.object.material.transparent && h.object.material.opacity < .5)); return hit && hit.distance < L - .35 ? (hit.object.name || (hit.object.parent && hit.object.parent.name) || "mesh") + "@" + hit.distance.toFixed(2) + "/" + L.toFixed(2) : null; };
+    const hit = RC.intersectObjects(P.ctx.scene.children, true).find(h => h.object.visible && h.object.isMesh && !(h.object.material && h.object.material.transparent && h.object.material.opacity < .5)); return hit && hit.distance < L - .35 ? (() => { let o = hit.object; while (o && !o.name) o = o.parent; return o ? o.name : "mesh"; })() + "@" + hit.distance.toFixed(2) + "/" + L.toFixed(2) + " at " + hit.point.toArray().map(v => v.toFixed(1)).join(",") : null; };
   const inRoom = p => p.x > .05 && p.x < 7.95 && p.z < -.05 && p.z > -5.95 && p.y > .05 && p.y < 3.0;
   const t0 = Date.now();
   for (const s of part.shots){ const rows = [];
