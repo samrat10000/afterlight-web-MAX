@@ -10,7 +10,7 @@
      EP.portrait()    P1_S02 the archive photo of Haru, its own scene, drawn into the TV
      EP.screenMat()   the CRT picture: barrel, scanlines, static, power-on bloom, banner overlay
 ============================================================ */
-const EP = { lights(car, on){ if (!!car._lit !== !!on){ car.setState("lights"); car._lit = !!on; } }, C: { amber: "#f3b665", violet: "#b05aff", crt: "#8fb4ff", rain: "#3a4f7a" } };
+const EP = { lights(car, on){ if (car.lightsOn){ car.lightsOn(on); return; } if (!!car._lit !== !!on){ car.setState("lights"); car._lit = !!on; } }, C: { amber: "#f3b665", violet: "#b05aff", crt: "#8fb4ff", rain: "#3a4f7a" } };
 
 /* a soft night street painted on a canvas: what the laundromat window looks out on */
 EP.streetTex = () => TK.canvas(1024, 512, (x, w, h) => {
@@ -214,5 +214,6 @@ EP.street = () => { const g = new THREE.Group(); g.name = "street"; const p = []
   L.vend = new THREE.PointLight(TK.lin("#e8f2ff"), 1.5, 5, 2); L.vend.position.set(8.6, 1.2, -3.2); g.add(L.vend);
   L.fill = new THREE.HemisphereLight(0x33405e, 0x0a0a0e, .3); g.add(L.fill);
   L.head = [-1, 1].map(s => { const sp = new THREE.SpotLight(TK.lin("#fff1d6"), 0, 22, .42, .5, 1.3); g.add(sp, sp.target); return sp; });
+  L.dome = new THREE.PointLight(TK.lin("#ffd7a3"), 0, 1.9, 2); car.cabin.add(L.dome); // the car's dome light, so you can see who is inside
   return { group: g, car, L, F, update(t, dt){ rain.tick(t); rainNear.tick(t*1.1); glass.material.uniforms.uTime.value = t; car.update(t, dt); } };
 };

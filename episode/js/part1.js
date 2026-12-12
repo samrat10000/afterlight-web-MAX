@@ -130,21 +130,26 @@ EP.PARTS[1] = (ctx) => {
     if (t < 50){ const lt = t - 40; setLoc("out"); scr.uStatic.value = 0; ST.update(t, snap ? 1 : dt);
       lens({ wet: .75, sheet: .55, drops: .0, streak: .55, hal: .7 });
       const walk = clamp(lt/2.6), turn = sm(2.6, 3.2, lt), sit = sm(3.3, 4.6, lt);
-      const px = lerp(6.4, 3.45, walk), pz = lerp(-4.12, -3.98, walk), seat = V(3.55, .0, -3.1);
+      const px = lerp(6.4, 3.45, walk), pz = lerp(-4.12, -3.98, walk), seat = seatST;
+      ST.car.door(-1, sm(2.5, 3.2, lt) - sm(4.7, 5.3, lt)); ST.L.dome.intensity = .9*sm(2.6, 3.0, lt)*(1 - .6*sm(5.2, 6.4, lt)); // the dome light comes on with the door
       if (sit < .02){ place(kag, ST, px, 0, pz, walk < 1 ? -PI/2 : lerp(-PI/2, 0, turn)); pose(kag, walk < 1 ? "walk" : "idle", t, { head: [.05, 0, 0] }, "neutral", snap, dt); }
-      else { place(kag, ST, lerp(3.45, seat.x, sit), 0, lerp(-3.98, seat.z, sit), lerp(0, -PI/2, sit)); pose(kag, "drive", t, null, "flat", snap, dt); sitOn(kag, lerp(.0, .9, sit) - (1 - sit)*.3); }
+      else if (sit < .995){ place(kag, ST, lerp(3.45, seat.x, sit), lerp(0, seat.y, sit), lerp(-3.98, seat.z, sit), lerp(0, -PI/2, sit)); pose(kag, "drive", t, null, "flat", snap, dt); }
+      else { kag.exprLock = "flat"; ST.car.seatRig(kag, "drive", t); }
       kag.group.visible = true;
       const run = lt > 5.5, lit = lt > 6.8; EP.lights(ST.car, lit);
       ST.car.group.position.y = run ? Math.sin(t*61)*.0035 + (lt < 6.0 ? Math.sin((lt - 5.5)*25)*.012*(6 - lt)*2 : 0) : 0;
-      headlamps(lit, snap);
-      look(toST(.15, .6, .65), toST(3.5, 1.02, -3.35), SH[6].mm); return; }
+      if (snap) ST.car.update(t, 1); headlamps(lit, snap); // a seek lands with the lamps already where they would be
+      look(toST(.15, .6, .65), toST(3.5, 1.12, -3.3), SH[6].mm); return; }
     /* P1_S08 50-55: hold on the headlight in the rain. From inside, faint, the TV: the vehicle was never recovered */
     { setLoc("out"); ST.update(t, snap ? 1 : dt); lens({ wet: .85, sheet: .4, drops: .35, streak: .7, hal: .8 });
-      kag.group.visible = true; place(kag, ST, 3.55, 0, -3.1, -PI/2); pose(kag, "drive", t, null, "flat", snap, dt); if (snap) sitOn(kag, .9);
-      EP.lights(ST.car, true); ST.car.group.position.y = Math.sin(t*61)*.003; headlamps(true, snap);
+      kag.group.visible = true; kag.exprLock = "flat"; ST.car.seatRig(kag, "drive", t); ST.car.door(-1, 0); ST.L.dome.intensity = .35;
+      EP.lights(ST.car, true); ST.car.group.position.y = Math.sin(t*61)*.003; if (snap) ST.car.update(t, 1); headlamps(true, snap);
       const pod = podPos(1); const lt = t - 50; look(toST(.42 - lt*.012, .44, -1.08), V(pod.x, pod.y - .04, pod.z), SH[7].mm); }
   };
-  const podPos = s => { const car = ST.car.group; car.updateMatrixWorld(true); return V(s*.5, .98, 1.32).applyMatrix4(car.matrixWorld); };
+  const podPos = s => { ST.car.group.updateMatrixWorld(true); return ST.car.lampWorld(s, V()); }; // the lit lamp's centre, in world space
+  // where Kagari's rig stands once she is in the driver's seat, in the street set's space (the walk-in eases to it, then the car holds her)
+  const seatST = (() => { ST.group.updateMatrixWorld(true); ST.car.seatRig(kag, "drive", 0); kag.group.updateMatrixWorld(true);
+    const p = ST.group.worldToLocal(kag.group.getWorldPosition(V())); ST.car.group.remove(kag.group); return p; })();
   function headlamps(on, snap){ ST.L.head.forEach((sp, i) => { const s = i ? 1 : -1, p = podPos(s); sp.position.copy(p); const f = V(s*.5, .7, 9).applyMatrix4(ST.car.group.matrixWorld); sp.target.position.copy(f); sp.target.updateMatrixWorld();
     sp.position.sub(ST.group.position); sp.target.position.sub(ST.group.position); sp.intensity = on ? 7 : 0; }); }
 

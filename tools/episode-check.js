@@ -64,8 +64,10 @@ for (const s of srcs){ let file;
     P1_S04: () => ({ kagariHead: ndc(head()), kagariVisible: K.group.visible }),
     P1_S05: t => t < 25.7 ? ({ tvGlassesLead: ndc(cam.getWorldDirection(V()).multiplyScalar(1).add(cam.position)) }) : ({ kagariGlasses: ndc(gl()), camToGlasses: +cam.position.distanceTo(gl()).toFixed(2), kagariVisible: K.group.visible }),
     P1_S06: () => ({ keys: ndc(wp(part.keys)), remote: ndc(wp(part.wkr.bones.handR)), workerHead: ndc(wp(part.wkr.bones.head)), tv: ndc(scr()), kagariHead: ndc(head()), kagariChest: ndc(wp(K.bones.chest)), kagariHandR: ndc(wp(K.bones.handR)), keysInHand: part.keys.parent === K.bones.handR }),
-    P1_S07: () => ({ kagariHead: ndc(head()), car: ndc(wp(ST.car.group).add(V(0, .8, 0))), podL: ndc(V(.5, .98, 1.32).applyMatrix4(ST.car.group.matrixWorld)), lights: !!ST.car._lit }),
-    P1_S08: () => ({ podL: ndc(V(.5, .98, 1.32).applyMatrix4(ST.car.group.matrixWorld)), lights: !!ST.car._lit }) };
+    P1_S07: () => ({ kagariHead: ndc(head()), headInCar: inCar(), car: ndc(wp(ST.car.group).add(V(0, .8, 0))), podL: ndc(ST.car.lampWorld(1)), lights: ST.car.pods[1].rotation.x < -.9 }),
+    P1_S08: () => ({ podL: ndc(ST.car.lampWorld(1)), headInCar: inCar(), lights: ST.car.pods[1].rotation.x < -.9 }) };
+  // Kagari's head top in the car's own space: under the headliner (inner roof about 1.53) and inside the cabin's width when seated
+  const inCar = () => { const hb = ST.car.group.worldToLocal(wp(K.bones.head)); return { x: +hb.x.toFixed(2), y: +hb.y.toFixed(2), z: +hb.z.toFixed(2) }; };
   const inRoom = p => p.x > .05 && p.x < 7.95 && p.z < -.05 && p.z > -5.95 && p.y > .05 && p.y < 3.0;
   const t0 = Date.now();
   for (const s of part.shots){ const rows = [];
