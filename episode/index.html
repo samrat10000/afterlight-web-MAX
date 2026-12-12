@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AFTERLIGHT Episode 1</title>
+<meta name="claude:search" content="Episode 1 of the animated series AFTERLIGHT, The Last Train, played part by part in a vertical 9:16 frame like a reel. A 3D night laundromat in the rain, a CRT news report and a red hatchback with pop-up headlights, with captions, sound cue marks, shot chips and a clean frame for screen recording.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cinzel:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Spline+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* AFTERLIGHT Episode 1 player: one 9:16 frame, the part shelf above, transport below. Night glass over ink; amber is the book, violet is the rift.
+   Everything inside #stage is sized in --u (1% of the frame height), so captions and cards hold their size on a phone and on a desk. */
+:root{
+  --ink:#0c0b10; --ink2:#15131b; --glass:rgba(22,20,29,.78); --line:rgba(236,226,210,.12); --line2:rgba(236,226,210,.22);
+  --cream:#ece2d2; --cream2:rgba(236,226,210,.72); --cream3:rgba(236,226,210,.46);
+  --amber:#f3b665; --violet:#b05aff; --red:#d8452f;
+  --sans:"Spline Sans","Avenir Next","Segoe UI",system-ui,sans-serif; --title:"Cinzel","Trajan Pro",Georgia,serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--cream);font:400 14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px;border-radius:8px}
+#app{height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px calc(8px + env(safe-area-inset-bottom,0px))}
+
+/* top bar: wordmark and the part shelf */
+#bar{width:100%;max-width:1100px;display:flex;align-items:center;gap:10px;min-height:44px}
+#brand{display:flex;flex-direction:column;gap:2px;flex:none;padding-right:6px}
+#brand b{font:700 16px/1 var(--title);letter-spacing:.22em}
+#brand span{font:500 10px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+#shelf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+#shelf::-webkit-scrollbar{display:none}
+.tile{flex:none;display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;text-align:left;padding:6px 11px;border-radius:12px;border:1px solid var(--line);background:var(--glass);min-height:44px}
+.tile b{font:600 12.5px/1.2 var(--sans)} .tile span{font:400 12px/1.2 var(--sans);color:var(--cream2);max-width:17ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile i{grid-column:1/3;font:400 10.5px/1.2 var(--mono);color:var(--cream3);font-style:normal}
+.tile.on{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)} .tile.on b{color:var(--amber)}
+.tile.later{opacity:.5}
+
+/* the 9:16 frame */
+#stage{position:relative;flex:none;border-radius:calc(var(--u)*1.6);overflow:hidden;background:#05060a;box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 0 1px var(--line);--u:6.4px}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fade{position:absolute;inset:0;background:#000;opacity:1;pointer-events:none}
+#prog{position:absolute;left:0;top:0;height:calc(var(--u)*.25);background:var(--amber);opacity:.8;width:0;pointer-events:none}
+body.clean #prog{display:none}
+#tag{position:absolute;left:calc(var(--u)*2);top:calc(var(--u)*1.6);font:500 calc(var(--u)*1.25)/1 var(--mono);letter-spacing:.08em;color:var(--cream2);text-shadow:0 1px 4px #000;pointer-events:none}
+body.clean #tag{display:none}
+
+/* cards: the part tag and the quiet title over the first image */
+.card{position:absolute;inset:0;pointer-events:none;opacity:0}
+.tagcard .ptag{position:absolute;left:calc(var(--u)*3.2);top:calc(var(--u)*6.5);display:flex;flex-direction:column;gap:calc(var(--u)*.7)}
+.tagcard .ptag b{font:600 calc(var(--u)*1.55)/1 var(--sans);letter-spacing:.32em;color:var(--amber)}
+.tagcard .ptag span{font:400 calc(var(--u)*2.5)/1.15 var(--sans);color:var(--cream);max-width:14em;text-shadow:0 2px 12px rgba(0,0,0,.9)}
+.tagcard .title{position:absolute;left:0;right:0;bottom:calc(var(--u)*22);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.8);text-align:center}
+.tagcard .title i{font:700 calc(var(--u)*4.1)/1 var(--title);font-style:normal;letter-spacing:.26em;padding-left:.26em;color:var(--cream);text-shadow:0 0 calc(var(--u)*3) rgba(243,182,101,.35),0 2px 14px rgba(0,0,0,.9)}
+.tagcard .title span{font:500 calc(var(--u)*1.25)/1 var(--sans);letter-spacing:.34em;text-transform:uppercase;color:var(--amber)}
+.tagcard .title b{font:400 calc(var(--u)*1.9)/1 var(--sans);color:var(--cream2)}
+
+/* captions: lower third, high contrast, large enough to read on a phone at arm's length */
+#cap{position:absolute;left:calc(var(--u)*3.5);right:calc(var(--u)*3.5);bottom:calc(var(--u)*13);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.6);text-align:center;opacity:0;pointer-events:none}
+#cap small{font:600 calc(var(--u)*1.15)/1 var(--sans);letter-spacing:.24em;color:var(--amber);text-shadow:0 1px 4px #000}
+#cap span{font:500 calc(var(--u)*2.3)/1.3 var(--sans);color:#fff;background:rgba(8,8,12,.62);padding:calc(var(--u)*.55) calc(var(--u)*1.2);border-radius:calc(var(--u)*.8);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+/* sound cue marks: there is no sound in the page (DECISIONS); these mark where Sam adds it */
+#cues{position:absolute;right:calc(var(--u)*1.6);top:calc(var(--u)*4);display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*.6);pointer-events:none}
+.cue{display:inline-flex;align-items:center;gap:calc(var(--u)*.7);font:400 calc(var(--u)*1.2)/1 var(--sans);color:var(--cream);background:rgba(20,18,28,.72);border:1px solid rgba(176,90,255,.45);padding:calc(var(--u)*.5) calc(var(--u)*.9);border-radius:999px;animation:cueIn .25s ease-out}
+.cue::before{content:"";width:calc(var(--u)*.7);height:calc(var(--u)*.7);border-radius:50%;background:var(--violet);box-shadow:0 0 calc(var(--u)*.8) var(--violet)}
+.cue em{font:500 calc(var(--u)*1.05)/1 var(--mono);font-style:normal;color:var(--cream3)}
+@keyframes cueIn{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:none}}
+
+#endcard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.4);background:rgba(5,5,8,.82);text-align:center}
+#endcard b{font:700 calc(var(--u)*2.6)/1 var(--title);letter-spacing:.2em}
+#endcard span{color:var(--cream2);font-size:calc(var(--u)*1.6)}
+#endcard button{margin-top:calc(var(--u)*1);min-height:44px;padding:0 22px;border-radius:999px;background:var(--amber);color:var(--ink);font-weight:600}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--cream2);font:500 13px/1.4 var(--sans);text-align:center;padding:20px}
+
+/* transport */
+#controls{width:100%;max-width:640px;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:8px}
+#play{min-width:76px;min-height:40px;border-radius:999px;background:var(--cream);color:var(--ink);font-weight:600}
+#back{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);color:var(--cream2)}
+#scrub{flex:1;accent-color:var(--amber);min-width:0;height:28px}
+#time{font:400 12px/1 var(--mono);color:var(--cream2);white-space:nowrap}
+#chips{display:flex;gap:3px}
+.chip{min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.03);overflow:hidden;min-height:38px}
+.chip b{font:600 11px/1.1 var(--mono);white-space:nowrap} .chip span{font:400 10px/1.2 var(--sans);color:var(--cream3);white-space:nowrap}
+.chip.on{border-color:var(--amber);background:rgba(243,182,101,.12)} .chip.on b{color:var(--amber)}
+#shotinfo{font-size:12.5px;color:var(--cream2);min-height:2.9em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.toggles{display:flex;gap:6px;flex-wrap:wrap}
+.toggles button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);color:var(--cream2);font-size:12.5px}
+.toggles button.on{background:rgba(243,182,101,.16);border-color:var(--amber);color:var(--cream)}
+.keys{font:400 11px/1.4 var(--mono);color:var(--cream3);margin-left:auto}
+#ptitle{font-weight:600} #psub{color:var(--cream2)}
+
+/* clean frame: only the 9:16 picture, captions on, for screen recording. H or Esc brings the controls back */
+body.clean #bar, body.clean #controls{display:none}
+body.clean #app{padding:0;justify-content:center;background:#000}
+body.clean #stage{border-radius:0;box-shadow:none}
+@media (max-width:560px){ .keys{display:none} #brand span{display:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div id="brand"><b>AFTERLIGHT</b><span>Episode 1, The Last Train</span></div>
+    <nav id="shelf" aria-label="Parts of Episode 1"></nav>
+  </header>
+  <main id="stage" aria-label="Episode frame, 9 by 16">
+    <canvas id="view"></canvas>
+    <div id="card" class="card"></div>
+    <div id="cap" aria-live="off"></div>
+    <div id="cues"></div>
+    <div id="tag"></div>
+    <div id="fade"></div>
+    <div id="prog"></div>
+    <div id="endcard" hidden><b>END OF PART 1</b><span>Part 2, Dims carry, is next.</span><button id="again">Watch again</button></div>
+    <div id="loading">Building the laundromat and the street…</div>
+  </main>
+  <section id="controls" aria-label="Player controls">
+    <div class="row"><span id="ptitle">Part 1</span><span id="psub"></span><span class="keys">Space play, [ ] shot, H clean frame</span></div>
+    <div class="row"><button id="play" aria-pressed="false">Play</button><button id="back" title="Back to the start">Start</button><input id="scrub" type="range" min="0" max="55" step="0.01" value="0" aria-label="Time"><span id="time">0:00.0</span></div>
+    <div id="chips" aria-label="Shots"></div>
+    <div id="shotinfo"></div>
+    <div class="toggles"><button id="bcaps">Captions</button><button id="bcues">Sound cues</button><button id="bclean" title="Only the picture, for screen recording. H or Esc to leave">Clean frame</button><button id="blite" title="Lighter look for slower devices">Lighter</button></div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/BokehShader.js" onerror="void 0"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/BokehPass.js" onerror="void 0"></script>
+<script src="../lab/js/kit.js"></script>
+<script src="../lab/js/look.js"></script>
+<script src="../lab/js/post.js"></script>
+<script src="../lab/js/anim.js"></script>
+<script src="../lab/js/props.js"></script>
+<script src="../lab/js/cast.js"></script>
+<script src="../lab/js/vehicles.js"></script>
+<script src="../lab/js/creatures.js"></script>
+<script src="../lab/js/world.js"></script>
+<script src="data/shots.js"></script>
+<script src="js/sets.js"></script>
+<script src="js/player.js"></script>
+<script src="js/part1.js"></script>
+<script>
+// start after the fonts land (the canvas textures draw text), but never wait more than 2.5 s
+(function(){ let go = false; const run = () => { if (go) return; go = true; setTimeout(() => { try { PLAYER.start(); } catch (e) { console.error(e); document.getElementById("loading").textContent = "The episode could not start here: " + e.message; } }, 30); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); setTimeout(run, 2500); })();
+</script>
+</body>
+</html>

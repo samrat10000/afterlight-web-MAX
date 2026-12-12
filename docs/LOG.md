@@ -2,8 +2,12 @@
 
 - 2026-12-12 · Claude (Duet) · Kagari's room made cosy as Sam asked: open to the roof, big roof window over the futon, glass wall to the garden, andon, blankets, books; eave slab over the ground floor cut to a ring; home test page updated; headless sky check added
 - 2026-12-12 · Claude (Duet) · Kagari and Mina's home: walk-in two-storey Japanese house (genkan, living room, Kagari's room, kitchen, stair, Mina's room with skylight and balcony), on the map, 3 lab models (124); test page published, main pages not yet
+- 2026-12-12 · Claude (Duet) · P1_S06 restaged as two shots that read (worker changes the channel in full view, Kagari takes the keys); Part 1 59.5 s; page republished
+- 2026-12-12 · Claude (Duet) · Episode 1 Part 1 polish: real street across the window, focus blur, per-shot grade, handheld camera, passing cars, CRT detail, acting beats; page republished
 - 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished
+- 2026-12-12 · Claude (Duet) · Hatchback rebuilt (panels, hollow cabin, clear glass, doors, interior, pop-up lenses and beams), driver seated inside with hands on the wheel; lab, town and Episode 1 republished
 - 2026-12-12 · Claude (Duet) · Version 6 speed pass: town shadow kept until the light moves, out-of-view people skipped, surface noise baked to a texture (lab and town); pre-built town ruled out on size
+- 2026-12-12 · Claude (Duet) · Episode 1 player in episode/ and Part 1 (P1_S01 to P1_S08: laundromat, CRT news, archive crossing, match cut, keys, the hatchback in the rain), shots.json copied in, headless shot check, published as AFTERLIGHT Episode 1
 - 2026-12-12 · Claude (Duet) · Version 6 realism pass: research file, shared post.js (height fog, MSAA/FXAA, halation, shafts, wet streaks, lens rain, graded film look, auto drop to Lighter), walk-in garage and bathhouse, waiters board the train, street life, Node headless test harness
 - 2026-12-12 · Claude (Duet) · ASSESTS-MAX added back as the assets/ submodule (tracks main), so the art sits at the same paths and studio's --recursive clone still pulls it
 - 2026-12-12 · Claude (Duet) · images moved out: assets/ (673 PNG/JPG + README, 1.4 GB) now lives in github.com/samrat10000/ASSESTS-MAX, same layout; removed here with a normal commit, history not rewritten
