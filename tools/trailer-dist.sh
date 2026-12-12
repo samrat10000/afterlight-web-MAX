@@ -5,6 +5,7 @@ set -e
 here=$(cd "$(dirname "$0")/.." && pwd); out=${1:?give an output folder}
 mkdir -p "$out/lab/js" "$out/ep/js" "$out/ep/data" "$out/js" "$out/audio/sfx" "$out/audio/tr"
 sed -e 's|src="\.\./lab/js/|src="lab/js/|g' -e 's|src="\.\./episode/|src="ep/|g' -e 's|window.AUDIO_BASE = "../assets/audio/ep01/"; window.AUDIO_SFX = ".wav"|window.AUDIO_BASE = "audio/"; window.AUDIO_SFX = ".mp3"|' "$here/trailer/index.html" > "$out/index.html"
+sed -e 's|src="\.\./lab/js/|src="lab/js/|g' -e 's|src="\.\./episode/|src="ep/|g' "$here/trailer/deer.html" > "$out/deer.html"
 for f in kit look post anim props cast vehicles creatures world hillkit town; do cp "$here/lab/js/$f.js" "$out/lab/js/"; done
 cp "$here/episode/js/sets.js" "$here/episode/js/sets2.js" "$here/episode/js/player.js" "$out/ep/js/"; cp "$here/episode/data/shots.js" "$out/ep/data/"; cp "$here"/trailer/js/*.js "$out/js/"
 au="$here/assets/audio/ep01"

@@ -21,7 +21,10 @@ no narration). This trailer replaces it as the first thing Sam posts. Published:
 - New T3b (design 10.6-16.0): Mina (S) at the top of the shrine stair throws ONE starlight bolt from her hand into a small rift
   (the rig's own hand spear during the wind-up, then the trailer bolt + light trail from her hand; the rig's starburst copy is hidden). Burst, rift collapses, close on her.
 - T6b: the Collector is gone (bible: eyeless). A gaunt **reindeer** (`EP.reindeer()`, terrain.js) stands on the rails far down the
-  crossing, lava eyes + glare sprites, filmed on 85-100 mm. Note: the 3rd arg of `look()` is focal length in mm, not fov.
+  crossing, lava eyes + glare sprites, filmed on 85-100 mm. Round 9 (Sam: "made of circles, not creepy"; "jaw like a platypus"):
+  rebuilt from lofted surfaces (`loftGeo`): starved ribcage, spine ridge, knobbed long legs, ragged hide, a bare deer/bull-style skull
+  (closed snout, orbit rims, two-bar mandible, molars), shredded velvet on the antlers. Look at it up close: `trailer/deer.html`
+  (`?yaw=&dist=&y=&z=&pitch=`; head close-up `?yaw=0.5&dist=2.4&y=2.55&z=1.8`). No dark dots on the skull (Sam removed them). Note: the 3rd arg of `look()` is focal length in mm, not fov.
 - T7: the lookout rift has a **lava eyeball** (`EP.lavaEye`/`EP.riftEye`) that darts left/right (`EP.saccade`); rift scale 38.
 - Lesson: earshot (AudioSet "speech synthesizer" score) is for catching defects only, never for choosing a delivery. Its "most human"
   picks were flat Multilingual v2 reads and Sam rejected them ("it is just reading the line").

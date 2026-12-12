@@ -5,6 +5,8 @@ railway town, then Episode 1 played part by part as 9:16 reels. Separate from `.
 Lives in the studio umbrella at `studio/afterlight-web-MAX/` (git submodule). Public repo (Sam chose public, 12-11): github.com/samrat10000/afterlight-web-MAX
 
 ## Read order (stop when you have enough)
+0. New to the project (fresh Claude, any app)? `docs/NEW-CLAUDE.md` first: repos to clone, how to check and publish, Chrome, voices.
+   Voices and ElevenLabs settings (locked): `docs/VOICES.md`.
 1. `STATE.md`: where it stands, the Next task, who is working on what. Always.
 2. This file's map below. Open source files only for the lines you need.
 3. `docs/DECISIONS.md`: Sam's locked rules. Read before changing any look or story detail.

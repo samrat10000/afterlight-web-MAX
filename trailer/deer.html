@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AFTERLIGHT · creature viewer (reindeer)</title>
+<style>html,body{margin:0;height:100%;background:#0b0a10;color:#cfc6b4;font:13px system-ui,sans-serif;overflow:hidden}#hud{position:fixed;left:12px;top:10px}canvas{display:block}</style>
+</head>
+<body>
+<div id="hud">Reindeer · drag to turn, wheel to zoom · <a href="#" id="night" style="color:#f3b665">night</a></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../lab/js/kit.js"></script>
+<script src="../lab/js/anim.js"></script>
+<script src="../lab/js/world.js"></script>
+<script src="../episode/js/sets.js"></script>
+<script src="js/terrain.js"></script>
+<script>
+// a turntable for the trailer's reindeer (EP.reindeer in js/terrain.js): check the model up close before it goes in a shot
+(() => {
+  const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.setSize(innerWidth, innerHeight);
+  R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
+  const S = new THREE.Scene(); S.background = new THREE.Color(0x1a1820); S.fog = new THREE.Fog(0x1a1820, 12, 40);
+  const C = new THREE.PerspectiveCamera(35, innerWidth/innerHeight, .05, 200);
+  const hemi = new THREE.HemisphereLight(0xbfc8d8, 0x2a2420, .9), key = new THREE.DirectionalLight(0xfff0dd, 2.2); key.position.set(4, 7, 5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  const rimL = new THREE.DirectionalLight(0x9fb4ff, 1.4); rimL.position.set(-5, 4, -6); S.add(hemi, key, rimL);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({ color: 0x2b2826, roughness: 1 })); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; S.add(ground);
+  const deer = EP.reindeer(); S.add(deer.group);
+  let yaw = .7, pitch = .12, dist = 7.5, drag = null, night = false;
+  addEventListener("pointerdown", e => drag = [e.clientX, e.clientY]); addEventListener("pointerup", () => drag = null);
+  addEventListener("pointermove", e => { if (!drag) return; yaw -= (e.clientX - drag[0])*.01; pitch = Math.max(-.2, Math.min(1.2, pitch + (e.clientY - drag[1])*.01)); drag = [e.clientX, e.clientY]; });
+  addEventListener("wheel", e => dist = Math.max(1.2, Math.min(20, dist*(1 + e.deltaY*.001))));
+  addEventListener("resize", () => { R.setSize(innerWidth, innerHeight); C.aspect = innerWidth/innerHeight; C.updateProjectionMatrix(); });
+  document.getElementById("night").onclick = e => { e.preventDefault(); night = !night; hemi.intensity = night ? .08 : .9; key.intensity = night ? .15 : 2.2; rimL.intensity = night ? .5 : 1.4; S.background.set(night ? 0x05050a : 0x1a1820); };
+  const q = new URLSearchParams(location.search); if (q.has("yaw")) yaw = +q.get("yaw"); if (q.has("dist")) dist = +q.get("dist"); if (q.has("pitch")) pitch = +q.get("pitch");
+  const tgtY = q.has("y") ? +q.get("y") : 2.1, tz = q.has("z") ? +q.get("z") : 0, t0 = performance.now();
+  (function loop(){ requestAnimationFrame(loop); const t = (performance.now() - t0)/1000;
+    C.position.set(Math.sin(yaw)*Math.cos(pitch)*dist, tgtY + Math.sin(pitch)*dist, tz + Math.cos(yaw)*Math.cos(pitch)*dist); C.lookAt(0, tgtY, tz);
+    deer.update(t, C.position); R.render(S, C); })();
+})();
+</script>
+</body>
+</html>

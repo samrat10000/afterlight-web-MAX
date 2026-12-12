@@ -398,61 +398,124 @@ EP.riftEye = (rift) => { const g = rift.group; let open = null; g.traverse(o => 
   return { eye, update(t){ if (open){ open.visible = false; eye.mat.uniforms.uOpen.value = open.scale.y; rim.scale.y = open.scale.y; } eye.update(t, 11, .38); } }; };
 
 /* ===================================================== the reindeer: a gaunt antlered thing that stands on the line and stares =====================================================
-   Too-long legs with the hind joints bent the wrong way, a starved ribcage, a long neck, a skull-like head, huge branching antlers, small lava eyes.
-   Faces +z, hooves at y = 0, about 3.4 m to the antler tips. update(t, look) turns the head toward a point with small wrong jerks. */
+   Built from continuous lofted surfaces (no primitive blobs): a starved barrel with ribs, spine ridge, hip and shoulder bones pushing
+   through mangy hide; too-long knobbed legs with the hind hocks high and bent back; a long neck; a bare deer skull with deep sockets
+   and lava eyes; ragged hide hanging from the belly and throat; antlers with shredded velvet. Faces +z, hooves at y = 0, about 3.9 m tall.
+   update(t, look) turns the head toward a point, tilted wrong, with small jerks. */
+const loftGeo = (pts, rad, ns = 40, nr = 14) => { const c = new THREE.CatmullRomCurve3(pts), pos = [], uv = [], idx = [], W0 = V(0, 1, 0), W1 = V(0, 0, 1);
+  for (let i = 0; i <= ns; i++){ const u = i/ns, p = c.getPointAt(u), T = c.getTangentAt(u), W = Math.abs(T.y) > .9 ? W1 : W0, X = W.clone().cross(T).normalize(), Y = T.clone().cross(X);
+    for (let j = 0; j <= nr; j++){ const a = j/nr*Math.PI*2, r = rad(u, a), cx = Math.cos(a)*r, cy = Math.sin(a)*r;
+      pos.push(p.x + X.x*cx + Y.x*cy, p.y + X.y*cx + Y.y*cy, p.z + X.z*cx + Y.z*cy); uv.push(j/nr, u); } }
+  for (let i = 0; i < ns; i++) for (let j = 0; j < nr; j++){ const a = i*(nr + 1) + j, b = a + nr + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo; };
+const prof = (arr, u) => { const x = u*(arr.length - 1), i = Math.min(arr.length - 2, Math.floor(x)), f = x - i, k = f*f*(3 - 2*f); return arr[i] + (arr[i + 1] - arr[i])*k; };
+const ell = (a, w, h) => 1/Math.sqrt((Math.cos(a)/w)**2 + (Math.sin(a)/h)**2);
+const gauss = (x, s) => Math.exp(-(x/s)*(x/s));
+function mergeUV(list){ const P = [], N = [], U = []; for (const [g0, m4] of list){ const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(m4);
+    const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv; for (let i = 0; i < p.count; i++){ P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); U.push(t ? t.getX(i) : 0, t ? t.getY(i) : 0); } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); return geo; }
+let _hideTex = null, _boneTex = null, _ragTex = null;
+const hideTex = () => _hideTex || (_hideTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), im = x.createImageData(256, 256);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++){ const m = fbm(i/40, j/40), st = vnoise(i/2.2, j/26), bald = Math.max(0, fbm(i/28 + 9, j/28) - .62)*3;
+    const v = 18 + m*26 + st*14, o = (j*256 + i)*4; im.data[o] = v + bald*40; im.data[o + 1] = v*.86 + bald*26; im.data[o + 2] = v*.74 + bald*22; im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t; })());
+const boneTex = () => _boneTex || (_boneTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), im = x.createImageData(256, 256);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++){ const m = fbm(i/22, j/22), cr = 1, grime = fbm(i/60 + 3, j/60)*.6 + .4, v = (70 + m*70)*cr*grime + 30, o = (j*256 + i)*4;
+    im.data[o] = v; im.data[o + 1] = v*.92; im.data[o + 2] = v*.76; im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t; })());
+const ragTex = () => _ragTex || (_ragTex = (() => { const c = document.createElement("canvas"); c.width = 64; c.height = 256; const x = c.getContext("2d");
+  for (let k = 0; k < 26; k++){ const x0 = 4 + hash(k, 1)*56, L = 120 + hash(k, 2)*136, w = 1.5 + hash(k, 3)*3; x.strokeStyle = `rgba(${30 + hash(k, 4)*30},${26 + hash(k, 4)*22},${22 + hash(k, 4)*18},1)`; x.lineWidth = w;
+    x.beginPath(); x.moveTo(x0, 0); for (let y = 0; y <= L; y += 16) x.lineTo(x0 + Math.sin(y*.05 + k)*4*(y/L), y); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; })());
 EP.reindeer = () => { const g = new THREE.Group(); g.name = "reindeer";
-  const fur = new THREE.MeshStandardMaterial({ color: lin("#191512"), roughness: .82, metalness: 0 }), bone = new THREE.MeshStandardMaterial({ color: lin("#6f6553"), roughness: .7 });
-  const P = []; const E = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => P.push([new THREE.SphereGeometry(1, 14, 10), M4(x, y, z, ry, rx, rz, sx, sy, sz), "#191512"]);
-  const limb = (a, b, r0, r1) => { const d = b.clone().sub(a), L = d.length(), geo = new THREE.CylinderGeometry(r1, r0, L, 8); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
-    P.push([geo, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), q, V(1, 1, 1)), "#191512"]); };
-  // body: a narrow sunken barrel, spine ridge, ribs showing
-  E(0, 2.05, 0, .32, .36, .95); E(0, 2.18, .55, .3, .34, .38); E(0, 2.12, -.62, .3, .32, .34);
-  for (let k = 0; k < 8; k++){ const z = .45 - k*.13, r = new THREE.TorusGeometry(.33, .022, 6, 18, Math.PI*1.15); P.push([r, M4(0, 2.0, z, Math.PI/2, 0, -Math.PI*.07 + Math.PI*.5 + Math.PI, 1, 1.05, 1), "#221c17"]); }
-  for (let k = 0; k < 12; k++) E(0, 2.43 - Math.abs(k - 6)*.008, .7 - k*.13, .035, .05, .05);
-  // legs: front straight and thin, hind with the joint high and bent back; hooves split
-  const leg = (x, z, front) => { const hip = V(x, 2.0, z), knee = front ? V(x, 1.25, z + .06) : V(x, 1.45, z - .32), ank = front ? V(x, .42, z + .02) : V(x, .5, z + .1), hoof = V(x, .04, z + .06);
-    limb(hip, knee, .1, .06); limb(knee, ank, .055, .04); limb(ank, hoof, .04, .035); E(knee.x, knee.y, knee.z, .07, .08, .07); E(ank.x, ank.y, ank.z, .05, .05, .05);
-    P.push([new THREE.ConeGeometry(.05, .1, 6), M4(x - .02, .05, z + .09), "#0d0b0a"], [new THREE.ConeGeometry(.05, .1, 6), M4(x + .02, .05, z + .09), "#0d0b0a"]); };
-  leg(-.17, .62, true); leg(.17, .62, true); leg(-.16, -.66, false); leg(.16, -.66, false);
-  // neck: long, rising and leaning forward
-  const neck = new THREE.Group(); neck.position.set(0, 2.25, .8); g.add(neck); const head = new THREE.Group(); head.position.set(0, .85, .38); neck.add(head);
-  const NP = []; const NE = (x, y, z, sx, sy, sz, rx = 0) => NP.push([new THREE.SphereGeometry(1, 12, 9), M4(x, y, z, 0, rx, 0, sx, sy, sz), "#191512"]);
-  for (let k = 0; k <= 6; k++){ const u = k/6; NE(0, u*.85, u*.38, .15 - u*.04, .16, .15 - u*.03); }
-  neck.add(merged(NP, fur.clone()));
-  // head: long skull, hollow cheeks, a muzzle with the lips pulled back; ears laid flat
-  const HP = []; const HE = (x, y, z, sx, sy, sz, c = "#191512") => HP.push([new THREE.SphereGeometry(1, 14, 10), M4(x, y, z, 0, 0, 0, sx, sy, sz), c]);
-  HE(0, .02, .05, .15, .16, .22); HE(0, -.05, .3, .09, .1, .2); HE(0, -.1, .46, .07, .07, .08, "#100d0b"); HE(0, -.16, .32, .07, .04, .16, "#0e0c0a");
-  for (const s of [-1, 1]){ HE(s*.11, .03, .14, .05, .06, .07, "#0c0a09"); HP.push([new THREE.ConeGeometry(.05, .2, 6), M4(s*.15, .1, -.05, 0, 0, s*1.9), "#191512"]);
-    for (let k = 0; k < 4; k++) HP.push([new THREE.ConeGeometry(.008, .05, 4), M4(s*.025 + k*s*.012, -.19, .43 - k*.03, 0, Math.PI), "#cfc4a8"]); }
-  head.add(merged(HP, fur.clone()));
-  // eyes: small lava balls deep in the sockets, with a faint light
-  const eyes = [-1, 1].map(s => { const e = EP.lavaEye(false); e.mesh.scale.setScalar(.034); e.mesh.position.set(s*.115, .035, .175); e.mat.uniforms.uPupil.value = .12; head.add(e.mesh); return e; });
-  const eyeL = new THREE.PointLight(lin("#ff6a1a"), 2.4, 3.5, 2); eyeL.position.set(0, .05, .35); head.add(eyeL);
+  const fur = new THREE.MeshStandardMaterial({ map: hideTex(), bumpMap: hideTex(), bumpScale: .02, roughness: .88, metalness: 0 }); fur.map.repeat.set(2, 5);
+  const boneM = new THREE.MeshStandardMaterial({ map: boneTex(), bumpMap: boneTex(), bumpScale: .012, roughness: .7, metalness: 0, color: lin("#e2d9c4") });
+  const dark = new THREE.MeshStandardMaterial({ color: lin("#050404"), roughness: 1 });
+  const rag = new THREE.MeshStandardMaterial({ map: ragTex(), alphaTest: .4, side: THREE.DoubleSide, roughness: .95 });
+  const velvet = rag.clone(); velvet.color = lin("#7d7a66");
+  const mesh = (geo, m, parent = g) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+  // torso: one lofted surface, rump to withers
+  const spine = [V(0, 2.25, -.98), V(0, 2.33, -.55), V(0, 2.37, -.1), V(0, 2.44, .35), V(0, 2.52, .74)];
+  const Wd = [.15, .24, .2, .26, .27, .24, .17], Ht = [.18, .27, .23, .32, .33, .3, .2];
+  const torso = loftGeo(spine, (u, a) => { const sa = Math.sin(a), ca = Math.cos(a); let r = ell(a, prof(Wd, u), prof(Ht, u));
+    if (sa < 0) r *= 1 - .3*(-sa)*gauss(u - .38, .14);                                                             // starved belly tuck
+    if (u > .44 && u < .88) r -= .024*(.5 + .5*Math.cos((u - .44)/.44*9*Math.PI*2))*ca*ca*Math.min(1, (u - .44)*12, (.88 - u)*12)*(sa > -.7 ? 1 : 0); // ribs
+    r += (.03 + .022*Math.pow(Math.abs(Math.sin(u*Math.PI*24)), 6))*gauss(a - Math.PI/2, .2);                           // spine ridge, vertebrae
+    r += .055*gauss(u - .13, .06)*gauss(Math.abs(a - Math.PI/2) - .8, .22) + .045*gauss(u - .83, .07)*gauss(Math.abs(a - Math.PI/2) - .7, .3); // hip and shoulder bones
+    return r; }, 70, 22);
+  mesh(torso, fur);
+  const rump = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), fur); rump.scale.set(.15, .18, .1); rump.position.set(0, 2.25, -.98); g.add(rump);
+  mesh(loftGeo([V(0, 2.3, -1.0), V(0, 2.1, -1.08), V(.02, 1.85, -1.1)], u => .04*(1 - u*.8), 8, 6), fur); // thin tail
+  // legs: long, thin, knobbed joints; hind hocks high and bent back
+  const leg = (pts, r0) => { const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); const joints = L.slice(1, -1).map(l => l/L[L.length - 1]);
+    mesh(loftGeo(pts, u => { let r = r0*(1 - .72*Math.pow(u, .55)); for (const j of joints) r += .022*gauss(u - j, .025); return r; }, 48, 10), fur);
+    const h = pts[pts.length - 1]; for (const s of [-1, 1]){ const c = new THREE.Mesh(new THREE.ConeGeometry(.032, .11, 7), dark); c.position.set(h.x + s*.022, .05, h.z + .02); c.rotation.x = .25; g.add(c); } };
+  for (const s of [-1, 1]){ leg([V(s*.16, 2.3, .58), V(s*.17, 1.55, .64), V(s*.16, .8, .58), V(s*.165, .22, .63), V(s*.17, .07, .68)], .11);
+    leg([V(s*.15, 2.32, -.72), V(s*.18, 1.72, -.42), V(s*.16, 1.12, -1.0), V(s*.16, .24, -.84), V(s*.16, .07, -.8)], .12); }
+  // ragged hide hanging from the belly
+  const RG = []; for (let k = 0; k < 90; k++){ if (hash(k, 10) < .4) continue; const u = .22 + hash(k, 11)*.6, c = new THREE.CatmullRomCurve3(spine).getPointAt(u), hh = prof(Ht, u)*(1 - .3*gauss(u - .38, .14)), L = .08 + Math.pow(hash(k, 12), 2)*.75, w = .04 + hash(k, 13)*.09;
+    const pg = new THREE.PlaneGeometry(w, L); pg.translate(0, -L/2, 0); RG.push([pg, M4(c.x + (hash(k, 14) - .5)*prof(Wd, u)*1.3, c.y - hh*.86, c.z, hash(k, 15)*3.1, (hash(k, 16) - .5)*.3, (hash(k, 17) - .5)*.25)]); }
+  mesh(mergeUV(RG), rag);
+  // neck: long, carried forward, throat skin sagging, vertebrae along the top
+  const neck = new THREE.Group(); neck.position.set(0, 2.5, .7); g.add(neck); const NPTS = [V(0, -.05, -.12), V(0, .14, .3), V(0, .12, .72), V(0, -.04, 1.08)];
+  mesh(loftGeo(NPTS, (u, a) => { const sa = Math.sin(a); let r = ell(a, .15 - u*.07, .18 - u*.08);
+    if (sa < 0) r += .035*(-sa)*gauss(u - .45, .3); r += .022*gauss(a - Math.PI/2, .25)*(.5 + .5*Math.pow(Math.abs(Math.sin(u*Math.PI*7)), 4)); return r; }, 40, 16), fur, neck);
+  const NR = []; for (let k = 0; k < 30; k++){ if (hash(k, 20) < .35) continue; const u = .1 + hash(k, 21)*.75, c = new THREE.CatmullRomCurve3(NPTS).getPointAt(u), L = .18 + hash(k, 22)*.4, w = .05 + hash(k, 23)*.06;
+    const pg = new THREE.PlaneGeometry(w, L); pg.translate(0, -L/2, 0); NR.push([pg, M4(c.x + (hash(k, 24) - .5)*.12, c.y - (.17 - u*.07), c.z, hash(k, 25)*3.1, 0, (hash(k, 26) - .5)*.3)]); }
+  mesh(mergeUV(NR), rag, neck);
+  // head: a bare deer skull, deep sockets, long snout, jaw hanging a little open, teeth
+  const head = new THREE.Group(); head.position.set(0, -.06, 1.04); head.scale.setScalar(1.6); neck.add(head);
+  // skull (deer/bull reference): wide cranium, raised orbit rims, long closed snout taller than wide, flat palate, rounded tip
+  const skullPts = [V(0, .03, -.08), V(0, .05, .06), V(0, .01, .22), V(0, -.04, .38), V(0, -.07, .5)];
+  mesh(loftGeo(skullPts, (u, a) => { const ca = Math.cos(a), sa = Math.sin(a); let r = ell(a, prof([.09, .125, .1, .06, .042, .03, .02], u), prof([.1, .115, .09, .07, .055, .042, .026], u));
+    r -= .05*gauss(u - .3, .07)*gauss(Math.abs(ca) - .8, .25)*(sa > -.2 ? 1 : 0);       // eye sockets
+    r -= .016*gauss(u - .55, .12)*gauss(Math.abs(ca) - .9, .3);                         // hollow cheeks
+    r += .01*gauss(a - Math.PI/2, .3)*gauss(u - .5, .3);                                // nasal ridge
+    if (sa < 0) r *= 1 - .18*(-sa)*Math.min(1, u*2);                                    // flat palate
+    return Math.max(.008, r); }, 44, 18), boneM, head);
+  const back = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), boneM); back.scale.set(.09, .1, .07); back.position.set(0, .03, -.08); head.add(back);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), boneM); tip.scale.set(.022, .025, .028); tip.position.set(0, -.07, .5); head.add(tip);
+  const TB = []; for (const s of [-1, 1]){ TB.push([new THREE.TorusGeometry(.034, .009, 6, 18), M4(s*.088, .038, .12, s*1.15), "#b8ad96"]);
+    for (let k = 0; k < 6; k++) TB.push([new THREE.BoxGeometry(.011, .012 + hash(k, s)*.006, .022), M4(s*(.036 - k*.002), -.078, .03 + k*.026, 0, 0, s*.1), "#3a3128"]); }   // upper molar rows
+  head.add(merged(TB, new THREE.MeshStandardMaterial({ roughness: .7 })));
+  // lower jaw: two thin mandible bars, the ramus rising behind to the hinge under the ear, meeting at the chin; worn molars, small front teeth
+  const jaw = new THREE.Group(); jaw.position.set(0, -.04, -.03); jaw.rotation.x = .12; head.add(jaw);
+  for (const s of [-1, 1]) mesh(loftGeo([V(s*.075, 0, 0), V(s*.074, -.05, 0), V(s*.066, -.085, .05), V(s*.042, -.08, .27), V(s*.012, -.06, .44)],
+    (u, a) => ell(a, .011, u < .2 ? .032 - u*.05 : .024 - u*.01), 36, 10), boneM, jaw);
+  const LT = []; for (const s of [-1, 1]){ for (let k = 0; k < 6; k++) LT.push([new THREE.BoxGeometry(.01, .011 + hash(k, s + 5)*.006, .022), M4(s*(.046 - k*.003), -.06, .07 + k*.026, 0, 0, -s*.1), "#3a3128"]);
+    for (let k = 0; k < 2; k++) LT.push([new THREE.BoxGeometry(.006, .024, .004), M4(s*(.005 + k*.008), -.05, .445, 0, -.9), "#cbbf9f"]); }
+  jaw.add(merged(LT, new THREE.MeshStandardMaterial({ roughness: .6 })));
+
+  for (const s of [-1, 1]){ const hole = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), dark); hole.position.set(s*.086, .035, .115); head.add(hole);
+    const ear = new THREE.Mesh(loftGeo([V(s*.08, .07, -.04), V(s*.15, .03, -.1), V(s*.19, -.08, -.12)], u => .035*(1 - u*.85), 10, 6), fur); head.add(ear); }
+  // eyes: lava balls deep in the sockets, with a light
+  const eyes = [-1, 1].map(s => { const e = EP.lavaEye(false); e.mesh.scale.setScalar(.022); e.mesh.position.set(s*.084, .036, .12); e.mat.uniforms.uPupil.value = .12; head.add(e.mesh); return e; });
+  const eyeL = new THREE.PointLight(lin("#ff6a1a"), 2.4, 3.5, 2); eyeL.position.set(0, .05, .3); head.add(eyeL);
   // the glare: two hot sprites that read from 25 m away (the lava balls alone are a few pixels there)
   const gTex = (typeof FX !== "undefined" && FX.glowTex) ? FX.glowTex() : null;
   const glare = [-1, 1].map(s => { const m = new THREE.SpriteMaterial({ map: gTex, color: new THREE.Color(1.0, .42, .08), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const sp = new THREE.Sprite(m); sp.position.set(s*.115, .035, .2); sp.scale.setScalar(.3); sp.renderOrder = 5; head.add(sp);
+    const sp = new THREE.Sprite(m); sp.position.set(s*.086, .036, .15); sp.scale.setScalar(.3); sp.renderOrder = 5; head.add(sp);
     const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: gTex, color: new THREE.Color(1.0, .85, .5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     core.position.copy(sp.position); core.scale.setScalar(.09); core.renderOrder = 6; head.add(core); return [sp, core]; });
-  // antlers: recursive branching tines, wide and tall, a little asymmetric
-  const AP = []; const branch = (p, dir, len, r, depth, seed) => { const pts = [p.clone()]; let d = dir.clone(); let q = p.clone();
-      for (let k = 1; k <= 5; k++){ d.add(V((hash(seed, k) - .5)*.35, .12, (hash(seed, k + 9) - .5)*.25)).normalize(); q = q.clone().addScaledVector(d, len/5); pts.push(q); }
-      AP.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, r, 6, false), new THREE.Matrix4(), "#6f6553"]); AP.push([new THREE.SphereGeometry(r, 6, 5), M4(q.x, q.y, q.z), "#6f6553"]);
+  // antlers: tapered branching tines, wide and tall, asymmetric, with velvet hanging in shreds
+  const AP = [], VL = []; const branch = (p, dir, len, r, depth, seed) => { const pts = [p.clone()]; let d = dir.clone(), q = p.clone();
+      for (let k = 1; k <= 5; k++){ d.add(V((hash(seed, k) - .5)*.4, .1, (hash(seed, k + 9) - .5)*.28)).normalize(); q = q.clone().addScaledVector(d, len/5); pts.push(q); }
+      AP.push([loftGeo(pts, u => r*(1 - u*.75) + .006*gauss(u, .08), 12, 7), new THREE.Matrix4(), depth > 1 ? "#4a4236" : "#2f2a23"]);
+      if (hash(seed, 77) > .45){ const at = pts[1 + Math.floor(hash(seed, 78)*3)], L = .12 + hash(seed, 79)*.3, pg = new THREE.PlaneGeometry(.05, L); pg.translate(0, -L/2, 0); VL.push([pg, M4(at.x, at.y, at.z, hash(seed, 80)*3.1)]); }
       if (depth > 0){ const kids = depth > 1 ? 3 : 2; for (let c = 0; c < kids; c++){ const at = pts[2 + c % 3], nd = d.clone().add(V((hash(seed, c + 20) - .5)*1.4, .6 + hash(seed, c + 30)*.6, (hash(seed, c + 40) - .2)*.8)).normalize();
         branch(at, nd, len*(.5 + hash(seed, c + 50)*.2), r*.62, depth - 1, seed*3 + c + 1); } } };
-  for (const s of [-1, 1]) branch(V(s*.08, .14, -.02), V(s*.75, .7, -.15).normalize(), .95, .028, 3, s > 0 ? 7 : 13);
-  const ant = merged(AP, bone); head.add(ant);
-  const body = merged(P, fur); g.add(body);
-  g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
-  const tmp = new THREE.Vector3();
+  for (const s of [-1, 1]) branch(V(s*.06, .12, -.02), V(s*.75, .7, -.2).normalize(), .8, .02, 3, s > 0 ? 7 : 13);
+  head.add(merged(AP, new THREE.MeshStandardMaterial({ roughness: .85 }))); mesh(mergeUV(VL), velvet, head);
+  const tmp = new THREE.Vector3(), body = g.children[0];
   return { group: g, head, neck, eyes,
-    update(t, look){ // breathing, the head turned toward a point, a wrong small jerk now and then
+    update(t, look){ // breathing, the head turned toward a point and tilted wrong, a small jerk now and then
       body.scale.y = 1 + Math.sin(t*1.3)*.008;
-      let yaw = 0, pitch = 0; if (look){ g.worldToLocal(tmp.copy(look)); const dx = tmp.x - neck.position.x, dz = tmp.z - neck.position.z; yaw = Math.atan2(dx, dz); pitch = -Math.atan2(tmp.y - 3.0, Math.hypot(dx, dz))*.6; }
-      const jerk = Math.floor(t*1.7), j = hash(jerk, 4.4) > .65 ? (hash(jerk, 5.5) - .5)*.5 : 0;
-      neck.rotation.set(-.15 + pitch*.5, yaw*.55, 0); head.rotation.set(pitch*.5 + .1, yaw*.45, j);
-      eyes.forEach((e, i) => e.update(t, 30 + i*0, .3));
-      const fl = .85 + Math.sin(t*7.3)*.08 + Math.sin(t*19.1)*.05; glare.forEach(([sp, core]) => { sp.scale.setScalar(.34*fl); sp.material.opacity = .8*fl; core.scale.setScalar(.1*fl); }); } };
+      let yaw = 0, pitch = 0; if (look){ g.worldToLocal(tmp.copy(look)); const dx = tmp.x - neck.position.x, dz = tmp.z - neck.position.z; yaw = Math.atan2(dx, dz); pitch = -Math.atan2(tmp.y - 3.2, Math.hypot(dx, dz))*.6; }
+      const jerk = Math.floor(t*1.7), j = hash(jerk, 4.4) > .6 ? (hash(jerk, 5.5) - .5)*.6 : 0;
+      neck.rotation.set(-.1 + pitch*.5, yaw*.55, 0); head.rotation.set(pitch*.5 + .25, yaw*.45, .32 + j);
+      jaw.rotation.x = .1 + Math.max(0, Math.sin(t*.9))*.07;
+      eyes.forEach(e => e.update(t, 30, .3));
+      const fl = .85 + Math.sin(t*7.3)*.08 + Math.sin(t*19.1)*.05; glare.forEach(([sp, core]) => { sp.scale.setScalar(.3*fl); sp.material.opacity = .8*fl; core.scale.setScalar(.09*fl); }); } };
 };
 
 })();

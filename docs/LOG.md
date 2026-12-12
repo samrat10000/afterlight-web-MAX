@@ -1,5 +1,7 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude · reindeer rebuilt organic (lofted body, ribs, skull with real jaw, ragged hide; creature viewer trailer/deer.html); docs/NEW-CLAUDE.md (start page for any new Claude: repos, checks, publish, Chrome) and docs/VOICES.md (locked ElevenLabs settings); published
+
 - 2026-12-12 · Claude · trailer round 7-8: 36 s (time warp), narrator Sarah (anchor) with Haru/Mina/Kagari named, new Mina powers shot (one starlight bolt thrown from her hand into a rift), reindeer monster on the rails with glaring lava eyes (replaces the Collector), lava eyeball darting in the lookout rift; Sarah TN1-8 in ASSESTS-MAX; published
 
 - 2026-12-12 · Claude · trailer round 5-6 (Sam: AI voice, block buildings, no detail): natural narration picked by earshot from 4 new Bill takes + room chain (tools/pickvo.py), real town at the lookout and the crossing shots at the real Lantern Crossing, shader eyes for the Collector, hill road dressed (rail, walls, poles+wires, mirrors, signs, pampas, cedars, ridges)
