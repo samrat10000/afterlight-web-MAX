@@ -76,6 +76,17 @@ Working now: (nobody)
   `tools/pack-showcase.sh` builds the publish copy. Headless: all 8 shots play, 0 errors, cameras clear of buildings; town page
   test still 0 errors. NOT seen in a browser yet.
 
+## Hand-off: the showcase film (12-12, from Claude in Duet)
+Sam watched the 30-second film and says it looks bad and needs a real enhancement. Nothing in it was ever seen on a GPU
+here (no browser in that session), so every look number is a guess. What exists: `showcase/js/film.js` (8 shots in
+`defineShots()`, timed bolts and flashes in the events list, BOLTS lightning ribbons, FIRE flame cards + embers + smoke,
+`late()` lights the town on a flash), the film mode hook in `city/js/play.js` (G.mode "film", SKY uFlash), notes in
+`docs/RESEARCH-SHOWCASE.md`, `tools/pack-showcase.sh` (publish copy), `node tools/headless.js showcase <three pkg>`
+(plays all shots, checks cameras are clear). Voice (ElevenLabs, soothing) and music are NOT done: DECISIONS says no sound
+in pages, so add them in a video editor over a screen recording. Next pass: look at real frames first, then exposure and
+colour per shot, much better fire (flipbook or raymarched volume), lightning like three's LightningStrike, depth of field
+and motion blur, slower held shots cut to the voice, and maybe an offline Blender render for the post.
+
 ## Next
 awaiting Sam: watch the 30-second town film (link in docs/ARTIFACTS.md) in Chrome, phone and desktop, and say which shots to change before the voice goes on. Also walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
