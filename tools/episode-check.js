@@ -73,7 +73,7 @@ for (const s of srcs){ let file;
   for (const s of part.shots){ const rows = [];
     for (const f of [.02, .5, .98]){ const t = s.t0 + (s.t1 - s.t0)*f; P.seek(t); await frame(1/60); await frame(1/60);
       const c = cam.position, inside = s.id < "P1_S07" ? inRoom(c) : null;
-      rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...subjects[s.id](t), caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
+      rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...subjects[s.id](t), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
     out.shots[s.id] = rows; }
   // play straight through once at 30 fps to catch anything that only breaks while easing
   P.seek(0); P.play(true); for (let i = 0; i < 55*30 + 20; i++) await frame(1/30);

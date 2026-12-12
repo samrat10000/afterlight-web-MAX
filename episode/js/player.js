@@ -24,6 +24,23 @@ const PLAYER = (() => {
   const G = { t: 0, playing: false, part: null, n: 1, caps: true, cues: true, clean: false, lite: false, last: performance.now(), snap: true, ended: false, W: 360, H: 640 };
   try { const q = new URLSearchParams(location.search); if (q.get("lite") === "1") G.lite = true; if (q.get("caps") === "0") G.caps = false; if (q.get("cues") === "0") G.cues = false; if (q.get("clean") === "1") G.clean = true; } catch (e) {}
   let POST = null;
+  /* depth of field for the film shots (three's BokehPass, after the scene and before the bloom). A part sets it per shot with
+     PLAYER.dof(focus metres, aperture, max blur), or PLAYER.dof(0) for none. Off in the lighter mode and if the pass is missing */
+  let GRADE0 = null;
+  const DOF = { pass: null, comp: null, want: [0, 0, 0],
+    fit(){ const P = POST; if (!P || !P.comp || !THREE.BokehPass) return; if (DOF.comp !== P.comp){ DOF.comp = P.comp;
+        try { DOF.pass = new THREE.BokehPass(scene, cam, { focus: 2, aperture: .002, maxblur: .01, width: innerWidth, height: innerHeight }); P.comp.insertPass(DOF.pass, 1);
+          // rain, glass, glows and haze write no depth in the picture, so they stay out of the depth the blur reads (else the rain would set the focus)
+          const orig = DOF.pass.render.bind(DOF.pass); DOF.pass.render = (...a) => { if (DOF.listFor !== G.part){ DOF.listFor = G.part; DOF.list = []; scene.traverse(o => { const m = o.material; if (m && !Array.isArray(m) && (m.transparent && !m.depthWrite || m.blending === THREE.AdditiveBlending || o.isPoints || o.isLineSegments)) DOF.list.push(o); }); }
+            const was = DOF.list.map(o => o.visible); DOF.list.forEach(o => o.visible = false); try { orig(...a); } finally { DOF.list.forEach((o, i) => o.visible = was[i]); } }; } catch (e) { console.warn("dof off", e); DOF.pass = null; } }
+      if (!DOF.pass) return; const bs = renderer.getDrawingBufferSize(DOF.v2 || (DOF.v2 = new THREE.Vector2())), rt = DOF.pass.renderTargetDepth; if (rt.width !== bs.x || rt.height !== bs.y) rt.setSize(bs.x, bs.y);
+      const [f, a, m] = DOF.want; DOF.pass.enabled = f > 0; if (f > 0){ const U = DOF.pass.uniforms; U.focus.value = f; U.aperture.value = a; U.maxblur.value = m; U.aspect.value = cam.aspect; } } };
+  const dof = (f, a = .0025, m = .01) => { DOF.want = [f, a, m]; };
+  /* per-shot grade on top of the film look: { con, sat, vig, warm (-1 cool .. 1 warm), lift } added to the base the player set */
+  const grade = (o = {}) => { if (!POST || !POST.grade || !GRADE0) return; const R = POST.grade.uniforms, w = o.warm || 0;
+    R.uCon.value = GRADE0.con + (o.con || 0); R.uSat.value = GRADE0.sat*(o.sat ?? 1); R.uVig.value = GRADE0.vig + (o.vig || 0);
+    R.uShadowT.value.copy(GRADE0.sh).add(new THREE.Vector3(-.012*w, 0, .02*Math.max(0, -w) - .004*w)); R.uHighT.value.copy(GRADE0.hi).add(new THREE.Vector3(.02*w, .008*w, -.016*w));
+    R.uLift.value.copy(GRADE0.lift).add(new THREE.Vector3(o.lift || 0, o.lift || 0, (o.lift || 0)*1.25)); };
   const ctx = { scene, cam, renderer, G };
 
   /* ---------- layout: the 9:16 frame as big as the window allows ---------- */
@@ -85,7 +102,7 @@ const PLAYER = (() => {
     try { G.part.apply(G.t, G.playing ? dt : 0, G.snap); } catch (e) { console.error(e); }
     G.snap = false; overlays();
     if (POST && POST.lens){ POST.lens.uniforms.uTime.value = G.t; } if (POST && POST.grade) POST.grade.uniforms.uTime.value = G.t;
-    if (POST && !G.lite) POST.render(); else renderer.render(scene, cam);
+    if (POST && !G.lite){ DOF.fit(); POST.render(); } else renderer.render(scene, cam);
   }
 
   /* ---------- controls ---------- */
@@ -108,9 +125,10 @@ const PLAYER = (() => {
   function start(){
     layout(); POST = TK.post(renderer, scene, cam, { quality: "high" }); if (POST && POST.grade){ const R = POST.grade.uniforms; R.uVig.value = .42; R.uGrain.value = .03; R.uCon.value = .12; R.uSat.value = 1.02; R.uShadowT.value.set(-.01, .0, .025); R.uHighT.value.set(.02, .01, -.01); }
     if (POST && POST.bloom){ POST.bloom.strength = .55; POST.bloom.radius = .5; POST.bloom.threshold = .82; }
+    if (POST && POST.grade) GRADE0 = { con: POST.grade.uniforms.uCon.value, sat: POST.grade.uniforms.uSat.value, vig: POST.grade.uniforms.uVig.value, sh: POST.grade.uniforms.uShadowT.value.clone(), hi: POST.grade.uniforms.uHighT.value.clone(), lift: POST.grade.uniforms.uLift.value.clone() };
     layout(); wire(); document.body.classList.toggle("clean", G.clean);
     $("loading").hidden = true;
     load(1); requestAnimationFrame(frame);
   }
-  return { start, G, ctx, seek, play, load, layout, get post(){ return POST; } };
+  return { start, G, ctx, seek, play, load, layout, dof, grade, get post(){ return POST; }, get dofInfo(){ return DOF.pass ? { on: DOF.pass.enabled, focus: +DOF.want[0].toFixed(2) } : null; } };
 })();

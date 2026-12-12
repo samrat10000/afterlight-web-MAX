@@ -43,11 +43,16 @@ EP.screenMat = () => { const m = new THREE.ShaderMaterial({
     float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
     void main(){ vec2 q = vUv - .5; vec2 uv = .5 + q*(1. - .06*dot(q, q)*4.);
       float wob = uArchive*(sin(uv.y*40. + uTime*7.)*.0015 + (h21(vec2(floor(uv.y*120.), floor(uTime*24.))) - .5)*.003);
-      vec3 c = texture2D(tPic, vec2(uv.x + wob, uv.y)).rgb;
+      vec2 cv = q*dot(q, q)*.012;                                      // convergence error: red and blue land a hair apart toward the edges
+      vec3 c = vec3(texture2D(tPic, vec2(uv.x + wob, uv.y) + cv).r, texture2D(tPic, vec2(uv.x + wob, uv.y)).g, texture2D(tPic, vec2(uv.x + wob, uv.y) - cv).b);
       if (uArchive > 0.){ float l = dot(c, vec3(.3, .55, .15)); c = mix(c, vec3(l)*vec3(1.02, .98, 1.06), .35*uArchive); c *= .92 + .08*h21(vec2(floor(uTime*24.), 1.)); }
       vec4 o = texture2D(tOver, uv); c = mix(c, o.rgb, o.a*uOver);
       float n = h21(uv*vec2(320., 240.) + fract(uTime*31.)*vec2(91., 17.)); c = mix(c, vec3(n*.9), uStatic);
       c *= .82 + .18*sin(uv.y*240.*3.1416);                             // scanlines
+      float col = fract(uv.x*420.)*3.; vec3 mask = vec3(step(col, 1.), step(1., col)*step(col, 2.), step(2., col)); c *= mix(vec3(1.), .55 + mask*.9, .32);  // aperture grille, faint
+      c *= 1. + .05*smoothstep(.06, 0., abs(fract(uv.y*.5 - uTime*.11) - .5));   // the slow refresh band rolling down
+      c *= 1.06 - .22*dot(q, q)*2.;                                     // phosphor brighter in the middle of the tube
+      c += vec3(.05, .055, .07)*smoothstep(.55, -.1, length(q - vec2(-.24, .26)))*.55*uPower;  // the room's soft sheen on the curved glass
       float edge = smoothstep(.5, .43, abs(q.x))*smoothstep(.5, .41, abs(q.y)); c *= edge;   // rounded tube corners
       float bloom = smoothstep(0., .6, uPower), dot0 = smoothstep(.4, .0, length(q*vec2(1., 1.3)))*(1. - smoothstep(.2, .9, uPower))*step(.01, uPower);
       gl_FragColor = vec4(c*bloom*uGain + vec3(.7, .8, 1.)*dot0*2.5, 1.); }` });
@@ -155,9 +160,12 @@ EP.laundromat = () => { const g = new THREE.Group(); g.name = "laundromat"; cons
   g.add(TK.model([[TK.at(TK.blk(.07, .9, .07, .3), [.55, 2.15, -5.95]), "#3a3a3e", "m", "metal"], [TK.at(TK.blk(.07, .07, .75, .3), [.55, 2.0, -5.6], [0, 0, 0]), "#3a3a3e", "m", "metal"], [TK.at(TK.blk(.72, .05, .6, .3), [1.0, 1.97, -5.32], [0, tvYaw, 0]), "#3a3a3e", "m", "metal"]]));
   const scrMat = EP.screenMat(); tv.userData.screen.material = scrMat; tv.userData.screen.renderOrder = 2;
   // windows: the street backdrop, rain outside, rain on the glass
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.MeshBasicMaterial({ map: EP.streetTex(), color: TK.lin("#ffffff").multiplyScalar(.55) })); back.position.set(-6.5, 2.2, -3); back.rotation.y = PI/2; g.add(back); back.material.toneMapped = false;
-  const outGround = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 10), new THREE.MeshStandardMaterial({ color: TK.lin("#15171d"), roughness: .2, metalness: .1 })); outGround.rotation.x = -PI/2; outGround.position.set(-3.3, -.02, -3); g.add(outGround);
+  const across = EP.streetAcross({ x0: -9.2, z0: 9, z1: -15 }); g.add(across.group);   // the real street across the road (Version 2 window view)
+  const outGround = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 26), new THREE.MeshStandardMaterial({ color: TK.lin("#101217"), roughness: .12, metalness: .25, envMapIntensity: 1.4 })); outGround.rotation.x = -PI/2; outGround.position.set(-4.6, -.02, -3); g.add(outGround);
+  g.add(TK.model([[TK.at(TK.blk(1.6, .14, 26, .02), [-.8, .05, -3]), "#4a4b4d", "", "concrete"], [TK.at(TK.blk(.14, .16, 26, .02), [-1.6, .06, -3]), "#8a8a86", "", "concrete"],
+    ...[-4.6].flatMap(x => [...Array(9)].map((_, i) => [TK.at(TK.blk(.14, .01, 1.6, .02), [x, -.012, 8 - i*3]), "#b9b6a8", "", "paint"]))]));    // pavement, kerb, the road's centre dashes
   const rainOut = SET.rainKit(g, [3, H + .4, D + 2], false, 240, "#9fb0cf"); rainOut.grp.position.set(-1.8, 0, -3);
+  const rainRoad = SET.rainKit(g, [6, 7, 20], false, 420, "#8fa0c0"); rainRoad.grp.position.set(-5.4, 0, -3);
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(D, H - 1.05), EP.rainGlassMat({ sx: 6, sy: 2 })); glass.position.set(-.02, .55 + (H - 1.05)/2, -D/2); glass.rotation.y = PI/2; glass.renderOrder = 4; g.add(glass);
   // ceiling tubes: three fixtures, only the one over the counter is on
   const tubes = []; for (const [x, z] of [[2.0, -3.8], [4.6, -3.8], [6.6, -1.4]]){ const on = x > 6; const t = new THREE.Mesh(TK.at(TK.blk(1.3, .05, .12, .3), [x, H - .06, z]), on ? TK.glowMat("#fff1d6", 1.5).clone() : new THREE.MeshStandardMaterial({ color: TK.lin("#cfd2d6"), roughness: .4 })); g.add(t); tubes.push(t);
@@ -170,7 +178,109 @@ EP.laundromat = () => { const g = new THREE.Group(); g.name = "laundromat"; cons
   L.street.castShadow = true; L.street.shadow.mapSize.set(1024, 1024); L.street.shadow.bias = -.0008;
   L.fill = new THREE.HemisphereLight(0x3a4a6a, 0x0c0d10, .22); g.add(L.fill);
   const marks = { tv, tvPivot, chair: new THREE.Vector3(2.8, .48, -2.85), counterTop: 1.025, keysAt: new THREE.Vector3(6.25, 1.03, -1.25), workerAt: new THREE.Vector3(6.85, 0, -.45) };
-  return { group: g, tv, scrMat, tubes, L, marks, glass, update(t){ rainOut.tick(t); glass.material.uniforms.uTime.value = t; scrMat.uniforms.uTime.value = t; } };
+  return { group: g, tv, scrMat, tubes, L, marks, glass, across, update(t){ rainOut.tick(t); rainRoad.tick(t*1.07); glass.material.uniforms.uTime.value = t; scrMat.uniforms.uTime.value = t; } };
+};
+
+/* ---------------- the street across from the laundromat (Version 2 of the window view, Sam's note: "more realism") ----------------
+   Real 3D buildings with depth instead of a painted backdrop: two to four storeys, recessed windows with frames, sills and lit rooms
+   behind curtains, shopfronts with awnings and lightboxes, vertical signs, balconies, air-con units, drainpipes, parapets and roof
+   tanks; a taller row behind with sparse lit windows; utility poles and sagging wires; a wet road whose puddles carry long coloured
+   reflections; rain over the road and layered haze so the far side falls back. Built in laundromat space: the glass front is x = 0,
+   the room is z 0..-6, so this street runs along z at negative x. One draw call per finish for the blocks, a few for the glow. */
+EP.roomTex = (kind, seed) => TK.canvas(64, 64, (x, w, h) => { // what a lit window shows: a room behind glass, curtains, a lamp
+  const warm = kind === "warm", tv = kind === "tv", base = warm ? ["#f6c27a", "#b5713a"] : tv ? ["#9fc3ff", "#3b5a8f"] : ["#e9e3d0", "#9a917c"];
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, base[0]); g.addColorStop(1, base[1]); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = "rgba(40,24,16,.55)"; x.fillRect(0, h*.62, w*(.35 + TK.hash(seed, 1, 2)*.4), h*.38);           // furniture in silhouette
+  if (TK.hash(seed, 4, 4) > .4){ x.fillStyle = warm ? "rgba(255,236,200,.75)" : "rgba(230,236,255,.6)"; for (let i = 0; i < 7; i++) x.fillRect(i*w/7, 0, w/14, h); } // curtain folds
+  x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, 0, w, 3); x.fillRect(0, 0, 3, h); });
+EP.signTex = (text, o = {}) => TK.canvas(o.w || 256, o.h || 64, (x, w, h) => { x.fillStyle = o.bg || "#101418"; x.fillRect(0, 0, w, h);
+  x.strokeStyle = o.edge || o.col; x.lineWidth = 3; x.strokeRect(4, 4, w - 8, h - 8); x.fillStyle = o.col || "#ffd9a0"; x.textAlign = "center"; x.textBaseline = "middle";
+  if (o.vert){ const n = text.length, s = Math.min(w*.62, (h - 20)/n); x.font = `700 ${s}px ${TK.FONT}`; for (let i = 0; i < n; i++) x.fillText(text[i], w/2, 10 + s*(i + .5)); }
+  else { x.font = `700 ${h*.46}px ${TK.FONT}`; x.fillText(text, w/2, h/2 + 2); } });
+EP.glowTexMat = (tex, k = 1.6, op = 1) => { const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(k, k, k), transparent: op < 1, opacity: op }); m.toneMapped = false; m.userData.fxOnly = true; return m; };
+EP.streetAcross = (o = {}) => {
+  const g = new THREE.Group(); g.name = "street across"; const X0 = o.x0 ?? -9.2, Z0 = o.z0 ?? 9, Z1 = o.z1 ?? -15, p = [], glow = new THREE.Group(); g.add(glow);
+  const R = (a, b, c) => TK.hash(a, b, c), WALLS = ["#77746c", "#8e8676", "#5f6468", "#7a6656", "#6d7570", "#94907f", "#5b5450"];
+  const winTex = [EP.roomTex("warm", 1), EP.roomTex("warm", 7), EP.roomTex("cool", 3), EP.roomTex("tv", 5)], winMats = winTex.map((t, i) => EP.glowTexMat(t, i === 3 ? 1.1 : 1.35));
+  const darkWin = new THREE.MeshStandardMaterial({ color: TK.lin("#0d1117"), roughness: .06, metalness: .4, envMapIntensity: 1.6 });
+  const reflTex = TK.canvas(32, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ffffff"); gr.addColorStop(.25, "#8a8a8a"); gr.addColorStop(1, "#000000"); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+  const streak = (z, y0, col, wdt, len, k = .5) => { // a light's reflection laid on the wet road, pointing at the laundromat
+    const m = new THREE.MeshBasicMaterial({ color: TK.lin(col).multiplyScalar(k), alphaMap: reflTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); m.toneMapped = false; m.userData.fxOnly = true;
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(wdt, len), m); s.rotation.x = -PI/2; s.rotation.z = PI/2; s.position.set(X0 + .6 + len/2, .012 + y0*0, z); glow.add(s); return s; };
+  const win = (x, y, z, w, h, lit, seed) => { // a window: lit room or dark glass on the face, a frame standing proud of it, a deep sill, a lintel
+    p.push([TK.at(TK.blk(.08, h + .12, .07, .2), [x + .04, y, z - w/2 - .02]), "#2a2826", "s", "metal"], [TK.at(TK.blk(.08, h + .12, .07, .2), [x + .04, y, z + w/2 + .02]), "#2a2826", "s", "metal"],
+      [TK.at(TK.blk(.08, .07, w + .1, .2), [x + .04, y + h/2 + .03, z]), "#2a2826", "s", "metal"], [TK.at(TK.blk(.18, .06, w + .24, .2), [x + .09, y - h/2 - .04, z]), "#9a958a", "", "concrete"],
+      [TK.at(TK.blk(.1, .14, w + .36, .2), [x + .05, y + h/2 + .13, z]), "#5a5650", "", "concrete"], [TK.at(TK.blk(.05, h, .03, .2), [x + .035, y, z]), "#2a2826", "s", "metal"]);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit >= 0 ? winMats[lit] : darkWin); pane.position.set(x + .012, y, z); pane.rotation.y = PI/2; glow.add(pane);
+    if (lit >= 0 && lit < 3) streak(z, y, lit === 2 ? "#e6e2d6" : "#ffc27a", w*.7, 5.5 + y*.6, .16);
+    return pane; };
+  let z = Z0, bi = 0; const front = [];
+  while (z > Z1){ const bw = 3.4 + R(bi, 2, 1)*2.6, fl = 2 + Math.floor(R(bi, 3, 3)*2.6), FH = 2.95, H = fl*FH + .6, zc = z - bw/2, col = WALLS[bi % WALLS.length], shop = R(bi, 5, 5) > .25;
+    const tone = (q, n) => { const k = TK.hash(Math.round(q.y*3), Math.round(q.z*3), bi); return n.x > .5 && k > .8 ? "#4d4a46" : col; };
+    p.push([TK.at(TK.blk(6, H, bw - .06, .04), [X0 - 3, H/2, zc]), tone, "", "plaster"]);                                       // the block itself
+    p.push([TK.at(TK.blk(.35, .22, bw + .04, .1), [X0 + .1, H - .05, zc]), "#3f3c39", "", "concrete"]);                           // parapet cap
+    for (let f = 1; f < fl; f++) p.push([TK.at(TK.blk(.1, .12, bw - .06, .1), [X0 + .04, f*FH, zc]), "#55524d", "", "concrete"]); // floor bands
+    // ground floor: a lit shopfront with an awning and a lightbox, or a closed shutter
+    if (shop){ const kind = Math.floor(R(bi, 6, 1)*4), sCol = ["#ffcf8a", "#9fe0d0", "#ffb0a0", "#d8e6ff"][kind], name = ["NOODLES", "PHARMACY", "SNACK BAR", "BOOKS"][kind];
+      p.push([TK.at(TK.blk(.3, 2.3, .14, .1), [X0 - .05, 1.15, zc - bw/2 + .25]), "#2c2a28", "s", "metal"], [TK.at(TK.blk(.3, 2.3, .14, .1), [X0 - .05, 1.15, zc + bw/2 - .25]), "#2c2a28", "s", "metal"]);
+      const sf = new THREE.Mesh(new THREE.PlaneGeometry(bw - .6, 2.0), EP.glowTexMat(EP.roomTex(kind === 2 ? "warm" : "cool", bi + 11), 1.25)); sf.position.set(X0 + .012, 1.1, zc); sf.rotation.y = PI/2; glow.add(sf);
+      p.push([TK.at(TK.blk(.05, .06, bw - .5, .1), [X0 - .02, 1.05, zc]), "#2c2a28", "s", "metal"]);
+      const aw = TK.at(TK.blk(1.05, .05, bw - .3, .1), [X0 + .5, 2.62, zc], [0, 0, -.32]); p.push([aw, (q) => (Math.floor(q.z*2.5) % 2 ? "#7a2b24" : "#d8cfbd"), "", "cloth"]);
+      const lb = new THREE.Mesh(new THREE.PlaneGeometry(bw*.7, .42), EP.glowTexMat(EP.signTex(name, { col: sCol, bg: "#141518" }), 1.4)); lb.position.set(X0 + .02, 2.25 + .55, zc); lb.position.x = X0 + .03; lb.position.y = 3.0; lb.rotation.y = PI/2; glow.add(lb);
+      streak(zc, 1, sCol, bw*.75, 7, .32); streak(zc, 3, sCol, bw*.35, 7.5, .22); front.push({ z: zc, col: sCol }); }
+    else { p.push([TK.at(TK.blk(.08, 2.3, bw - .5, .1), [X0 - .02, 1.15, zc]), (q) => (Math.floor(q.y*14) % 2 ? "#6f726f" : "#5d605e"), "m", "metal"]); }
+    // upper floors: windows, some lit, a balcony here and there, air-con units and a drainpipe
+    const nw = Math.max(1, Math.floor((bw - .6)/1.5));
+    for (let f = 1; f < fl; f++){ const y = f*FH + 1.45; const balc = R(bi, f, 9) > .7;
+      for (let i = 0; i < nw; i++){ const wz = zc - (bw - .6)/2 + (bw - .6)*(i + .5)/nw, r = R(bi*7 + f, i, 3); win(X0, y, wz, 1.05, 1.25, r > .52 ? Math.floor(R(bi, f, i)*4) : -1, bi*31 + f*7 + i);
+        if (!balc && R(bi, f, i + 20) > .62) p.push([TK.at(TK.rbox(.36, .5, .7, .04), [X0 + .2, y - .95, wz + .2]), "#c9c6bd", "s", "plastic"], [TK.at(TK.blk(.02, .34, .5, .2), [X0 + .385, y - .95, wz + .2]), "#55544f", "m", "metal"]); }
+      if (balc){ p.push([TK.at(TK.blk(.95, .12, bw - .7, .06), [X0 + .47, y - .78, zc]), "#6a6660", "", "concrete"]);
+        for (let k = 0; k <= Math.floor((bw - .7)/.14); k++) p.push([TK.at(TK.blk(.025, .9, .025, .2), [X0 + .9, y - .3, zc - (bw - .7)/2 + k*.14]), "#2e2d2b", "m", "metal"]);
+        p.push([TK.at(TK.blk(.04, .04, bw - .7, .2), [X0 + .9, y + .16, zc]), "#2e2d2b", "m", "metal"]);
+        if (R(bi, f, 33) > .5) for (let k = 0; k < 4; k++) p.push([TK.at(TK.blk(.02, .5 + R(bi, k, 2)*.3, .3, .1), [X0 + .7, y - .3, zc - .8 + k*.42]), ["#d9d2c2", "#8fa6b8", "#c76a5a", "#e6dfc8"][k], "", "cloth"]); } } // washing on the rail
+    p.push([TK.at(new THREE.CylinderGeometry(.045, .045, H, 8), [X0 + .1, H/2, zc + bw/2 - .12]), "#4a4a48", "m", "metal"]);
+    if (R(bi, 8, 8) > .5) p.push([TK.at(new THREE.CylinderGeometry(.5, .5, 1.1, 14), [X0 - 2.2, H + .55, zc + .6]), "#8f8a80", "m", "metal"], [TK.at(TK.blk(1.2, .3, 1.2, .1), [X0 - 2.2, H + .15, zc + .6]), "#3a3836", "m", "metal"]);
+    // a vertical sign on every third block
+    if (bi % 3 === 1){ const txt = ["居酒屋", "ラーメン", "薬局", "喫茶"][bi % 4], sc = ["#ff8a5a", "#ffd27a", "#8ff0d8", "#ffb7d0"][bi % 4];
+      const vs = new THREE.Mesh(new THREE.BoxGeometry(.5, 2.4, .14), EP.glowTexMat(EP.signTex(txt, { w: 64, h: 256, vert: true, col: sc, bg: "#16110f" }), 1.6)); vs.position.set(X0 + .55, FH + 1.6, zc - bw/2 + .6); vs.rotation.y = PI/2; glow.add(vs);
+      p.push([TK.at(TK.blk(.4, .05, .05, .2), [X0 + .2, FH + 2.6, zc - bw/2 + .6]), "#2e2d2b", "m", "metal"], [TK.at(TK.blk(.4, .05, .05, .2), [X0 + .2, FH + .6, zc - bw/2 + .6]), "#2e2d2b", "m", "metal"]);
+      streak(zc - bw/2 + .6, 4, sc, .45, 8.5, .45); }
+    z -= bw; bi++; }
+  // the pavement and kerb on the far side
+  p.push([TK.at(TK.blk(1.4, .14, Z0 - Z1, .02), [X0 + .7, .07, (Z0 + Z1)/2]), "#4b4c4e", "", "concrete"], [TK.at(TK.blk(.14, .16, Z0 - Z1, .02), [X0 + 1.4, .08, (Z0 + Z1)/2]), "#8a8a86", "", "concrete"]);
+  // utility poles with sagging wires and a transformer, a vending machine, a parked scooter
+  const poles = [4.2, -5.6, -14]; for (const pz of poles) p.push([TK.at(new THREE.CylinderGeometry(.13, .16, 8.5, 10), [X0 + 1.2, 4.25, pz]), "#6e6c66", "", "concrete"], [TK.at(TK.blk(.12, .12, 1.6, .2), [X0 + 1.2, 7.6, pz]), "#3c3a37", "m", "metal"],
+    [TK.at(new THREE.CylinderGeometry(.22, .22, .6, 12), [X0 + 1.45, 6.4, pz]), "#7d7f7e", "m", "metal"]);
+  for (let i = 0; i < poles.length - 1; i++) for (const [dy, dz] of [[7.65, -.7], [7.65, .7], [7.1, 0]]){ const a = [X0 + 1.2, dy, poles[i] + dz], b = [X0 + 1.2, dy, poles[i + 1] + dz];
+    p.push([TK.tube([a, [a[0], dy - .55, (a[2] + b[2])/2], b], () => [.012, .012], 4, { seg: 12 }), "#121212", "s", "rubber"]); }
+  p.push([TK.at(TK.blk(.7, 1.8, .9, .05), [X0 + .5, .9, -2.3]), "#c8cbd0", "s", "metal"]);
+  const vm = new THREE.Mesh(new THREE.PlaneGeometry(.75, 1.2), EP.glowTexMat(EP.roomTex("cool", 99), 1.5)); vm.position.set(X0 + .86, 1.1, -2.3); vm.rotation.y = PI/2; glow.add(vm); streak(-2.3, 1, "#d8e6ff", .7, 6, .3);
+  p.push([TK.at(TK.rbox(.5, .5, 1.4, .1), [X0 + .9, .55, 1.6]), "#3c5a7a", "p"], [TK.at(new THREE.TorusGeometry(.2, .06, 6, 14), [X0 + .9, .22, 2.15], [0, PI/2, 0]), "#1a1a1a", "s", "rubber"], [TK.at(new THREE.TorusGeometry(.2, .06, 6, 14), [X0 + .9, .22, 1.05], [0, PI/2, 0]), "#1a1a1a", "s", "rubber"]);
+  g.add(TK.model(p, { wear: .05 }));
+  // the taller row behind, much further back: dark masses with a few lit windows, then the sky's glow over the town
+  const farTex = TK.canvas(512, 256, (x, w, h) => { x.fillStyle = "#000"; x.fillRect(0, 0, w, h); for (let r = 0; r < 18; r++) for (let c = 0; c < 40; c++){ const k = TK.hash(r, c, 77); if (k < .86) continue; x.fillStyle = k > .96 ? "#ffcf8a" : k > .92 ? "#e8a35a" : "#7f9cc9"; x.fillRect(c*12.8 + 3, r*14 + 3, 6, 6); } });
+  for (let i = 0; i < 7; i++){ const h = 11 + R(i, 1, 9)*12, w = 5 + R(i, 2, 9)*6, zc = Z0 - 2 - i*(Z0 - Z1 + 6)/7; const m = new THREE.Mesh(new THREE.BoxGeometry(6, h, w), new THREE.MeshStandardMaterial({ color: TK.lin("#151a24"), roughness: .9 }));
+    m.position.set(X0 - 12, h/2, zc); g.add(m); const t = farTex.clone(); t.needsUpdate = true; t.repeat.set(w/20, h/18); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const lw = new THREE.Mesh(new THREE.PlaneGeometry(w*.9, h*.85), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(.8, .8, .8) })); lw.material.toneMapped = false; lw.material.userData.fxOnly = true;
+    lw.position.set(X0 - 8.98, h/2 + .5, zc); lw.rotation.y = PI/2; g.add(lw); }
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshBasicMaterial({ map: TK.canvas(16, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#04060c"); gr.addColorStop(.7, "#18203a"); gr.addColorStop(1, "#2b2a3a"); x.fillStyle = gr; x.fillRect(0, 0, w, h); }) }));
+  sky.material.toneMapped = false; sky.position.set(X0 - 30, 14, (Z0 + Z1)/2); sky.rotation.y = PI/2; g.add(sky);
+  // haze: thin layers between here and the far row so distance reads in the rain
+  for (const [dx, op] of [[1.6, .1], [-1.5, .16], [-7.5, .3]]){ const hz = new THREE.Mesh(new THREE.PlaneGeometry(Z0 - Z1 + 20, 26), new THREE.MeshBasicMaterial({ color: TK.lin("#1c2436"), transparent: true, opacity: op, depthWrite: false }));
+    hz.material.userData.fxOnly = true; hz.position.set(X0 + dx, 10, (Z0 + Z1)/2); hz.rotation.y = PI/2; hz.renderOrder = 1; g.add(hz); }
+  // a car that passes now and then: two headlights, a dark body, red tails; its beams sweep the street and, through the glass, the room
+  const car = new THREE.Group(); g.add(car); car.visible = false;
+  car.add(TK.model([[TK.at(TK.rbox(1.6, .7, 3.8, .2), [0, .62, 0]), "#1a1d22", "p"], [TK.at(TK.rbox(1.4, .5, 1.9, .2), [0, 1.2, -.2]), "#101318", "gd"]]));
+  for (const s of [-1, 1]){ TK.halo(car, [s*.6, .65, 1.95], "#fff1d6", 1.6, .9); TK.halo(car, [s*.62, .7, -1.95], "#ff3a2a", .8, .7); }
+  const beamM = new THREE.MeshBasicMaterial({ color: TK.lin("#fff2d6").multiplyScalar(.6), alphaMap: reflTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); beamM.toneMapped = false; beamM.userData.fxOnly = true;
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9), beamM); pool.rotation.x = -PI/2; pool.position.set(0, .03, 6.3); car.add(pool);
+  const sweep = new THREE.SpotLight(TK.lin("#fff0d8"), 0, 22, .55, .6, 1.2); g.add(sweep, sweep.target);
+  const api = { group: g, front, car, sweep,
+    /* k: 0..1 along the street (from +z toward -z), or < 0 for no car. The beam swings into the room as the car passes the window */
+    pass(k, back){ if (k < 0 || k > 1){ car.visible = false; sweep.intensity = 0; return; } car.visible = true; const s = back ? -1 : 1, zz = back ? TK.lerp(Z1 - 4, Z0 + 4, k) : TK.lerp(Z0 + 4, Z1 - 4, k);
+      car.position.set(back ? -6.2 : -3.4, 0, zz); car.rotation.y = back ? 0 : PI;   // back: the far lane, driving the other way
+      const near = Math.exp(-((zz + 3)**2)/18)*(back ? .55 : 1); sweep.position.set(car.position.x + .6, .9, zz - 1.2*s); sweep.target.position.set(4.5, .8, zz - 6*s); sweep.target.updateMatrixWorld(); sweep.intensity = 14*near; } };
+  return api;
 };
 
 /* ---------------- the street outside (PLAN_laundromat_ext) ---------------- */

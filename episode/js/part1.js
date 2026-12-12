@@ -34,7 +34,15 @@ EP.PARTS[1] = (ctx) => {
   const tvC = V(), tvN = V(), tvU = V(), q = new THREE.Quaternion();
   const tvFrame = () => { const s = LA.tv.userData.screen; s.updateMatrixWorld(true); s.getWorldPosition(tvC); s.getWorldQuaternion(q); tvN.set(0, 0, 1).applyQuaternion(q); tvU.set(0, 1, 0).applyQuaternion(q); };
   const scrW = .58*.72, scrH = .46*.66; // PROP.crt screen size
-  const look = (pos, at, mm, roll = 0) => { cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(at); if (roll) cam.rotateZ(roll); if (mm){ cam.fov = EP.fov(mm); cam.updateProjectionMatrix(); } };
+  /* look(): the camera from pos toward at on an mm lens. hh is a handheld amount in radians: a few slow sines on pan, tilt and roll,
+     never repeating within a shot, so the frame breathes like an operator's shoulder and still lands on the same picture when scrubbed */
+  let T = 0; const sn = Math.sin;
+  const look = (pos, at, mm, roll = 0, hh = 0) => { cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(at);
+    if (hh){ cam.rotateY(hh*(sn(T*.83 + 1.1)*.55 + sn(T*1.91 + .3)*.3 + sn(T*4.7)*.08)); cam.rotateX(hh*(sn(T*1.07 + 2.2)*.5 + sn(T*2.33)*.28 + sn(T*5.9 + 1)*.07)); roll += hh*.6*(sn(T*.61 + .7)*.7 + sn(T*1.7)*.3); }
+    if (roll) cam.rotateZ(roll); if (mm){ cam.fov = EP.fov(mm); cam.updateProjectionMatrix(); } };
+  /* focus: put the depth of field on a world point (its distance along the lens axis), ap = how shallow, mb = the most blur */
+  const camDir = V(), focus = (p, ap = .003, mb = .01) => { if (!p){ PLAYER.dof(0); return; } cam.updateMatrixWorld(true); cam.getWorldDirection(camDir); PLAYER.dof(Math.max(.2, p.clone().sub(cam.position).dot(camDir)), ap, mb); };
+  const grade = o => PLAYER.grade(o);
   const pose = (rig, name, t, bones, face, snap, dt) => { rig.exprLock = face || null; const a = driveRig(rig, name, t, snap ? 1 : Math.max(dt, 1/60)); if (bones){ const k = 1; // overrides are already smooth functions of t, so they land exactly
       for (const n in bones){ const b = rig.bones[n]; if (!b) continue; const v = bones[n]; b.rotation.x += (v[0] - b.rotation.x)*k; b.rotation.y += (v[1] - b.rotation.y)*k; b.rotation.z += (v[2] - b.rotation.z)*k; } }
     return a; };
@@ -86,65 +94,69 @@ EP.PARTS[1] = (ctx) => {
   function inside(t, dt, snap, power){ setLoc("in");
     const pw = power ?? 1, flick = 1 + Math.sin(t*23)*.03 + (Math.sin(t*7.1) > .97 ? -.15 : 0);
     scr.uPower.value = pw; LA.L.crt.intensity = 2.6*sm(.15, .9, pw)*flick*(lastPic === "weather" ? .8 : 1); LA.L.crt.color.copy(TK.lin(lastPic === "weather" ? "#7fc0b0" : "#8fb4ff"));
-    LA.L.tube.intensity = 1.3*sm(.3, 1, pw); LA.L.street.intensity = 4.5; LA.update(t);
+    LA.L.tube.intensity = 1.3*sm(.3, 1, pw); LA.L.street.intensity = 4.5; LA.update(t); if (LA.across) LA.across.pass(-1);
     lens({ wet: .15, sheet: 0, drops: 0, streak: .25 }); }
   function seatKagari(t, dt, snap){ place(kag, LA, LA.marks.chair.x, 0, LA.marks.chair.z + .05, seatYaw); holdKeys(false);
-    pose(kag, "sit", t, { head: [-.26, .05, 0], neck: [-.08, 0, 0], upperArmL: [-.3, 0, .08], foreArmL: [-.95, 0, 0], upperArmR: [-.3, 0, -.08], foreArmR: [-.95, 0, 0], spine: [.08, 0, 0] }, (t % 4.3) < .13 ? "closed" : "flat", snap, dt);
+    pose(kag, "sit", t, { head: [-.26, .05, 0], neck: [-.08, 0, 0], upperArmL: [-.3, 0, .08], foreArmL: [-.95, 0, 0], upperArmR: [-.3, 0, -.08], foreArmR: [-.95, 0, 0], spine: [.08 + sn(t*1.45)*.012, sn(t*.37)*.01, 0] }, (t % 4.3) < .13 ? "closed" : "flat", snap, dt);
     if (snap) sitOn(kag, LA.marks.chair.y); }
   function worker(t, dt, snap, aim){ // the counter worker, remote up toward the TV (aim 0..1), never looking at Kagari
-    pose(wkr, "idle", t, { upperArmR: [lerp(-.2, -1.15, aim), 0, -.08], foreArmR: [lerp(-.3, -.35, aim), 0, 0], handR: [0, 0, 0], head: [-.12, .05, 0] }, "flat", snap, dt); }
+    pose(wkr, "idle", t, { upperArmR: [lerp(-.2, -1.15, aim), 0, -.08], foreArmR: [lerp(-.3, -.35, aim), 0, 0], handR: [0, 0, 0], head: [-.12 + sn(t*.53)*.02, .05 + sn(t*.29 + 1)*.04, 0], spine: [sn(t*1.3)*.01, 0, sn(t*.41)*.022] }, "flat", snap, dt); } // breath and a slow weight shift
 
-  const apply = (t, dt, snap) => {
+  const apply = (t, dt, snap) => { T = t;
     refl.visible = false; kag.group.visible = false;
     /* P1_S01 0-3: black, one CRT glows in the dark laundromat, rain on the window. Strong silhouette for the first two seconds */
     if (t < 3){ const pw = sm(.15, 1.5, t); tvPic("news", t); inside(t, dt, snap, pw); seatKagari(t, dt, snap); kag.group.visible = false; worker(t, dt, snap, 0);
-      tvFrame(); look(toLA(2.1, 1.4, -1.0), V(tvC.x - .1, tvC.y - .85, tvC.z), SH[0].mm); return; }
+      tvFrame(); look(toLA(2.1, 1.4, -1.0), V(tvC.x - .1, tvC.y - .85, tvC.z), SH[0].mm, 0, .0012); grade({ con: .05, warm: -.7, vig: .1, sat: .92 }); focus(null); return; }
     /* P1_S02 3-10: CU on the CRT, the news, red BREAKING banner, Haru's archive photo in his red glasses, 204 DEAD */
     if (t < 10){ const k = (t - 3)/7; tvPic("news", t); inside(t, dt, snap, 1); worker(t, dt, snap, 0); tvFrame();
-      const d = 1.62 - k*.06; look(tvC.clone().addScaledVector(tvN, d).addScaledVector(tvU, -.02), tvC.clone().addScaledVector(tvU, -.035), SH[1].mm); return; }
+      const d = 1.62 - k*.06; look(tvC.clone().addScaledVector(tvN, d).addScaledVector(tvU, -.02), tvC.clone().addScaledVector(tvU, -.035), SH[1].mm, 0, .0016); grade({ con: .03, warm: -.35, sat: 1.04, vig: .06 }); focus(tvC, .004, .009); return; }
     /* P1_S03 10-18: the archive footage through the CRT glass: rain, the crossing signal, the hatchback's pop-ups drive into violet */
     if (t < 18){ const k = (t - 10)/8; ARC.set(k, t, snap ? .5 : dt); ARC.render(renderer); tvPic("archive", t); inside(t, dt, snap, 1); worker(t, dt, snap, 0); tvFrame();
-      const d = 1.02 - k*.04; look(tvC.clone().addScaledVector(tvN, d), tvC.clone().addScaledVector(tvU, .005), SH[2].mm); return; }
+      const d = 1.02 - k*.04; look(tvC.clone().addScaledVector(tvN, d), tvC.clone().addScaledVector(tvU, .005), SH[2].mm, 0, .0013); grade({ con: .06, warm: -.5, sat: .96, vig: .12, lift: -.004 }); focus(tvC, .005, .009); return; }
     /* P1_S04 18-24: slow push across the laundromat, washers turning, a figure on the plastic chairs with the face hidden */
     if (t < 24){ const k = sm(0, 1, (t - 18)/6); tvPic("news", t); inside(t, dt, snap, 1); seatKagari(t, dt, snap); worker(t, dt, snap, 0);
       const head = V(); kag.bones.head.getWorldPosition(head); const p0 = toLA(5.8, 1.4, -1.6), p1 = p0.clone().lerp(head, .42); p1.y = 1.32;
-      look(p0.clone().lerp(p1, k), V(lerp(3.4, head.x, k), lerp(1.2, head.y - .05, k), lerp(-3.4, head.z, k)), SH[3].mm); return; }
+      if (LA.across) LA.across.pass(t > 19.2 && t < 22.4 ? (t - 19.2)/3.2 : -1);   // a car goes by outside, its lights sweep the room
+      look(p0.clone().lerp(p1, k), V(lerp(3.4, head.x, k), lerp(1.2, head.y - .05, k), lerp(-3.4, head.z, k)), SH[3].mm, 0, .0009); grade({ con: .04, warm: -.25, sat: .98, vig: .08 }); focus(head, .0016, .008); return; }
     /* P1_S05 24-32: the match cut. First the glasses in the archive photo on the TV, then the same glasses on Kagari, bridge on the same point */
     if (t < 32){ tvPic("news", t); inside(t, dt, snap, 1); seatKagari(t, dt, snap); worker(t, dt, snap, 0); tvFrame();
       const G1 = kagGl(), vfov = EP.fov(SH[4].mm)*Math.PI/180, hfov = 2*Math.atan(Math.tan(vfov/2)*cam.aspect), share = .78; // the glasses fill about three quarters of the frame width, on the TV and on Kagari alike
       const db = G1.w/share/(2*Math.tan(hfov/2)), up = V(0, 1, 0), lift = Math.tan(vfov/2)*.16;
       if (t < 25.7){ // archive lead: the glasses on the TV glass
         const right = V().crossVectors(tvU, tvN).normalize(), gp = tvC.clone().addScaledVector(right, (haruGl.u - .5)*scrW).addScaledVector(tvU, (haruGl.v - .5)*scrH);
-        const da = (haruGl.w*scrW)/share/(2*Math.tan(hfov/2)); look(gp.clone().addScaledVector(tvN, da), gp.clone().addScaledVector(tvU, -lift*da), SH[4].mm); return; }
+        const da = (haruGl.w*scrW)/share/(2*Math.tan(hfov/2)); look(gp.clone().addScaledVector(tvN, da), gp.clone().addScaledVector(tvU, -lift*da), SH[4].mm, 0, .0006); grade({ con: .05, warm: -.3, vig: .14 }); focus(gp, .005, .01); return; }
       kag.group.visible = true; refl.visible = true;
       const hq = new THREE.Quaternion(); kag.bones.head.getWorldQuaternion(hq); const fwd = V(0, 0, 1).applyQuaternion(hq).normalize();
-      const drift = (t - 25.7)*.004; look(G1.c.clone().addScaledVector(fwd, db - drift), G1.c.clone().addScaledVector(up, -lift*db), SH[4].mm); return; }
+      const drift = (t - 25.7)*.004; look(G1.c.clone().addScaledVector(fwd, db - drift), G1.c.clone().addScaledVector(up, -lift*db), SH[4].mm, 0, .0006); grade({ con: .05, warm: -.3, vig: .14 }); focus(G1.c, .007, .011); return; }
     /* P1_S06 32-40: at the counter the worker changes the channel without looking at him. Kagari doesn't react; he picks up the keys */
     if (t < 40){ const lt = t - 32, click = 2.0; tvPic(lt < click ? "news" : "weather", t); scr.uStatic.value = lt >= click && lt < click + .32 ? 1 - (lt - click)/.4 : 0;
       inside(t, dt, snap, 1); worker(t, dt, snap, sm(0, .6, lt + .4)); remote.rotation.z = lt > click - .05 && lt < click + .12 ? .08 : 0;
       kag.group.visible = true; place(kag, LA, 6.2, 0, -1.92, 0);
       const reach = sm(3.5, 5.2, lt), lift = sm(5.9, 7.4, lt); holdKeys(lt > 5.45);
       pose(kag, "idle", t, { upperArmR: [lerp(-.05, -1.05, reach) + lift*.45, -.15, lerp(-.1, .1, reach)], foreArmR: [lerp(-.25, -.35, reach) - lift*.9, 0, 0], handR: [lerp(0, .5, reach), 0, 0], spine: [lerp(0, .22, reach) - lift*.15, 0, 0], head: [.15, 0, 0] }, "flat", snap, dt);
-      look(toLA(7.62, 1.2, -.62), toLA(1.6, 1.36, -3.55), SH[5].mm); return; }
+      if (LA.across) LA.across.pass(lt > 4.4 && lt < 7.2 ? (lt - 4.4)/2.8 : -1, true);   // another car, the other way, as he takes the keys
+      const hand = V(); kag.bones.handR.getWorldPosition(hand);
+      look(toLA(7.62, 1.2, -.62), toLA(1.6, 1.36, -3.55), SH[5].mm, 0, .0022); grade({ con: .04, warm: -.15, sat: 1, vig: .1 }); focus(hand, .0035, .01); return; }
     /* P1_S07 40-50: outside in the rain, the same red hatchback, older. Kagari gets in, the engine starts, the pop-up headlights flip open */
     if (t < 50){ const lt = t - 40; setLoc("out"); scr.uStatic.value = 0; ST.update(t, snap ? 1 : dt);
       lens({ wet: .75, sheet: .55, drops: .0, streak: .55, hal: .7 });
       const walk = clamp(lt/2.6), turn = sm(2.6, 3.2, lt), sit = sm(3.3, 4.6, lt);
       const px = lerp(6.4, 3.45, walk), pz = lerp(-4.12, -3.98, walk), seat = seatST;
       ST.car.door(-1, sm(2.5, 3.2, lt) - sm(4.7, 5.3, lt)); ST.L.dome.intensity = .9*sm(2.6, 3.0, lt)*(1 - .6*sm(5.2, 6.4, lt)); // the dome light comes on with the door
-      if (sit < .02){ place(kag, ST, px, 0, pz, walk < 1 ? -PI/2 : lerp(-PI/2, 0, turn)); pose(kag, walk < 1 ? "walk" : "idle", t, { head: [.05, 0, 0] }, "neutral", snap, dt); }
+      if (sit < .02){ place(kag, ST, px, 0, pz, walk < 1 ? -PI/2 : lerp(-PI/2, 0, turn)); const up = sm(2.55, 2.95, lt)*(1 - sm(3.02, 3.3, lt)); pose(kag, walk < 1 ? "walk" : "idle", t, { head: [.05 - .42*up, -.1*up, 0], neck: [-.12*up, 0, 0] }, "neutral", snap, dt); } // a beat: he looks up into the rain before he gets in
       else if (sit < .995){ place(kag, ST, lerp(3.45, seat.x, sit), lerp(0, seat.y, sit), lerp(-3.98, seat.z, sit), lerp(0, -PI/2, sit)); pose(kag, "drive", t, null, "flat", snap, dt); }
       else { kag.exprLock = "flat"; ST.car.seatRig(kag, "drive", t); }
       kag.group.visible = true;
       const run = lt > 5.5, lit = lt > 6.8; EP.lights(ST.car, lit);
       ST.car.group.position.y = run ? Math.sin(t*61)*.0035 + (lt < 6.0 ? Math.sin((lt - 5.5)*25)*.012*(6 - lt)*2 : 0) : 0;
       if (snap) ST.car.update(t, 1); headlamps(lit, snap); // a seek lands with the lamps already where they would be
-      look(toST(.15, .6, .65), toST(3.5, 1.12, -3.3), SH[6].mm); return; }
+      look(toST(.15, .6, .65), toST(3.5, 1.12, -3.3), SH[6].mm, 0, .0026); grade({ con: .07, warm: -.6, sat: .94, vig: .12, lift: -.003 });
+      const hd = V(); kag.bones.head.getWorldPosition(hd); focus(hd, .0022, .009); return; }
     /* P1_S08 50-55: hold on the headlight in the rain. From inside, faint, the TV: the vehicle was never recovered */
     { setLoc("out"); ST.update(t, snap ? 1 : dt); lens({ wet: .85, sheet: .4, drops: .35, streak: .7, hal: .8 });
       kag.group.visible = true; kag.exprLock = "flat"; ST.car.seatRig(kag, "drive", t); ST.car.door(-1, 0); ST.L.dome.intensity = .35;
       EP.lights(ST.car, true); ST.car.group.position.y = Math.sin(t*61)*.003; if (snap) ST.car.update(t, 1); headlamps(true, snap);
-      const pod = podPos(1); const lt = t - 50; look(toST(.42 - lt*.012, .44, -1.08), V(pod.x, pod.y - .04, pod.z), SH[7].mm); }
+      const pod = podPos(1); const lt = t - 50; look(toST(.42 - lt*.012, .44, -1.08), V(pod.x, pod.y - .04, pod.z), SH[7].mm, 0, .0018); grade({ con: .08, warm: -.45, sat: .96, vig: .16 }); focus(pod, .006, .011); }
   };
   const podPos = s => { ST.car.group.updateMatrixWorld(true); return ST.car.lampWorld(s, V()); }; // the lit lamp's centre, in world space
   // where Kagari's rig stands once he is in the driver's seat, in the street set's space (the walk-in eases to it, then the car holds him)
