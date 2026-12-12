@@ -70,7 +70,8 @@ const PLAYER = (() => {
   AU.local = null; const auKey = src => src.replace(/\.[a-z0-9]+$/i, "");
   const auURL = src => AU.local ? AU.local[auKey(src)] : (window.AUDIO_BASE || "audio/") + src + (/\.[a-z0-9]+$/.test(src) ? "" : (window.AUDIO_SFX || ".mp3"));
   function auPick(files){ const m = {}; let n = 0; for (const f of files){ if (!/\.(mp3|wav|ogg|m4a)$/i.test(f.name)) continue; const path = (f.webkitRelativePath || f.name).split("/"), dir = path.length > 1 ? path[path.length - 2] : (/^[AGKS]\d\d/.test(f.name) ? "vo" : "sfx");
-      if (dir !== "vo" && dir !== "sfx") continue; m[dir + "/" + f.name.replace(/\.[a-z0-9]+$/i, "")] = f; n++; }
+      const base = f.name.replace(/\.[a-z0-9]+$/i, ""); if (path.length < 2){ for (const d of ["vo", "sfx", "tr"]) if (!m[d + "/" + base]) m[d + "/" + base] = f; n++; continue; } // loose files: any folder
+      if (dir !== "vo" && dir !== "sfx" && dir !== "tr") continue; m[dir + "/" + base] = f; n++; }
     if (!n) return 0; AU.local = m; AU.off = false; AU.on = true; AU.buf = {}; auAll(); if (G.part && G.part.sounds) auLoad(G.part.sounds); return n; }
   function auCtx(){ if (AU.off) return null; if (AU.ctx) return AU.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     AU.ctx = new C(); AU.master = AU.ctx.createGain(); AU.master.gain.value = .9; AU.master.connect(AU.ctx.destination); return AU.ctx; }
