@@ -64,13 +64,13 @@ for (const s of srcs){ let file;
     // Version 6 checks: walk-in rooms are open along their paths, and platform waiters board a standing train
     const TW = g.TOWN || vm.runInContext("typeof TOWN !== 'undefined' ? TOWN : null", g), hit = (x, z) => (TW.coll || []).some(b => x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3 && b.y0 < 1.5);
     const walk = (o, pts) => { const bad = []; for (let i = 1; i < pts.length; i++){ const [ax, az] = pts[i - 1], [bx, bz] = pts[i]; for (let k = 0; k <= 20; k++){ const lx = ax + (bx - ax)*k/20, lz = az + (bz - az)*k/20, wx = o[0] - lz, wz = o[1] + lx; if (hit(wx, wz)) { bad.push([lx.toFixed(1), lz.toFixed(1)]); break; } } } return bad.length ? bad : "open"; };
-    const paths = { bathhouse: walk([-72.5, -103], [[0, 2], [0, -1.2], [-3.65, -1.4], [-3.65, -5], [-3.9, -7], [-3.9, -10.2], [-2, -10.2]]), garage: walk([196, -101], [[2, 2], [2, -9], [5.0, -9.5], [5.0, -12], [6.2, -12.4]]) };
+    const paths = { bathhouse: walk([-72.5, -103], [[0, 2], [0, -1.2], [-3.65, -1.4], [-3.65, -5], [-3.9, -7], [-3.9, -10.2], [-2, -10.2]]), garage: walk([196, -101], [[3.4, 2.4], [2.6, 0], [2, -2], [2, -9], [5.0, -9.5], [5.0, -12], [6.2, -12.4]]) };
     if (T.PL.inCar) T.toggleCar(); for (let i = 0; i < 5; i++) await frame(); T.teleport(TW.poi.bathIn.x, TW.poi.bathIn.z); for (let i = 0; i < 10; i++) await frame(); const inBath = [T.PL.p.x.toFixed(1), T.PL.p.z.toFixed(1), T.placeNow];
     T.teleport(TW.poi.garageIn.x, TW.poi.garageIn.z); for (let i = 0; i < 10; i++) await frame(); const inGarage = [T.PL.p.x.toFixed(1), T.PL.p.z.toFixed(1), T.placeNow];
     T.teleport(0, TW.RAIL.z1 + 6); const W = T.STAFF.filter(s => s.role === "waiting"); let seenBoard = 0, seenGone = 0, back = 0;
     for (let i = 0; i < 260*20; i++){ await frame(1/20); if (i % 20 === 0){ seenBoard = Math.max(seenBoard, W.filter(s => s.st === "board").length); seenGone = Math.max(seenGone, W.filter(s => s.st === "gone").length); } }
     back = W.filter(s => s.st === "wait").length;
-    report.v6 = { paths, inBath, inGarage, waiters: W.length, maxWalkingToTrain: seenBoard, maxAboard: seenGone, waitingAtEnd: back, staff: T.STAFF.length };
+    report.v6 = { street: TW.street, paths, inBath, inGarage, waiters: W.length, maxWalkingToTrain: seenBoard, maxAboard: seenGone, waitingAtEnd: back, staff: T.STAFF.length };
     let meshes = 0, tris = 0; T.scene.traverse(o => { if (o.isMesh){ meshes++; const g2 = o.geometry; tris += (g2.index ? g2.index.count : (g2.attributes.position ? g2.attributes.position.count : 0))/3*(o.isInstancedMesh ? o.count : 1); } });
     Object.assign(report, { mode: T.G.mode, quality: T.G.quality, place: T.placeNow, player: [T.PL.p.x.toFixed(1), T.PL.p.z.toFixed(1)], meshes, triangles: Math.round(tris), fog: vm.runInContext("typeof TK !== 'undefined' && TK.FOG ? TK.FOG.H : null", g), extra: T.v6 ? T.v6() : null });
   } else { for (let i = 0; i < 200; i++) await frame(); report.models = vm.runInContext("typeof MODELS !== 'undefined' ? Object.keys(MODELS).length : '?'", g); if (g.LAB && g.LAB.test) report.lab = await g.LAB.test(frame); }

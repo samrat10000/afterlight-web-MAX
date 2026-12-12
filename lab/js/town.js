@@ -1195,6 +1195,9 @@ PLACE.garage = () => {
       c.lampG(U1, mat((x0 + x1)/2, 2.54, (z0 + z1)/2, 0, 0, 0, 1.2, .04, .2), "#f4f8ff"); T.lamps.push({ x: c.pt(6.6, 2.2, -12.6), col: "#eef6ff", r: 5 }); c.coll(4.6, -d + .4, 5.4, -d + 1.1); }
     for (let x = -w/2 + 2; x < w/2 - 1; x += 3) c.lampG(U1, mat(x, h - .25, -d/2, 0, 0, 0, 1.2, .05, .14), "#f4f8ff");
     T.lamps.push({ x: c.pt(0, 3.5, -4), col: "#eef4ff", r: 10 }); T.lamps.push({ x: c.pt(-w/4, 3.2, -10), col: "#eef4ff", r: 9 });
+    // out front: traffic cones in a row and the A-board with today's offer
+    for (let k = 0; k < 3; k++){ const x = 5.2 + k*1.1; c.geo(gK("ConeGeometry", .17, .62, 12), "#e8602a", "s", S.plastic, mat(x, .36, 1.6)); c.geo(gCyl(.1, .12, .09, 12), "#f2f0ea", "s", S.paint, mat(x, .42, 1.6)); c.geo(U1, "#e8602a", "s", S.plastic, mat(x, .025, 1.6, 0, 0, 0, .4, .05, .4)); }
+    for (const s of [-1, 1]) c.geo(U1, "#2a2622", "", S.wood, mat(1.9, .5, 1.6 + s*.13, 0, -s*.24, 0, .6, 1.0, .03)); c.geo(U1, "#e8e0cc", "", S.paint, mat(1.9, .52, 1.6 + .15, 0, -.24, 0, .46, .6, .005)); c.coll(1.55, 1.35, 2.25, 1.85); c.coll(4.9, 1.3, 7.7, 1.9);
     // the people: a mechanic at the bench, the manager in the office
     const mk = c.pt(w/2 - 1.6, 0, -7.4), mf = c.pt(w/2 - .7, 0, -7.4); T.staff.push({ kind: "worker", x: mk.x, z: mk.z, ry: Math.atan2(mf.x - mk.x, mf.z - mk.z), act: "idle", talk: true, role: "mechanic" });
     const ok = c.pt(6.75, 0, -12.6), of = c.pt(7.5, 0, -12.6); T.staff.push({ kind: "halcyonB", x: ok.x, z: ok.z, ry: Math.atan2(of.x - ok.x, of.z - ok.z), act: "read", talk: true, role: "office" });
@@ -1452,6 +1455,28 @@ function buildSmall(){
       if (k){ const px = x + .5 + k[0]*.42, pz = z + .5 + k[1]*.42, c = new Ctx(px, pz, Math.atan2(-k[0], -k[1]), groundAt(px, pz)); weeds(c, 3 + Math.floor(rnd()*3), .8); T.small.kerb = (T.small.kerb || 0) + 1; } }
   } }
 
+// Version 6 street life: parked scooters, utility cabinets, rubbish points under their green nets. Its own random stream, so nothing
+// placed before it moves
+function buildStreetLife(){ let sd = 0x5eed6; const r = () => { sd |= 0; sd = sd + 0x6D2B79F5 | 0; let q = Math.imul(sd ^ sd >>> 15, 1 | sd); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0)/4294967296; };
+  const pk = a => a[Math.floor(r()*a.length)], D = [[1, 0], [-1, 0], [0, 1], [0, -1]], used = new Set(), n = T.street = { scooter: 0, cabinet: 0, rubbish: 0 };
+  const scooter = c => { const col = pk(["#e8e4da", "#c8352a", "#2a4a7a", "#3a6a5a", "#e0b030", "#1d1f24"]), z = .42;
+    for (const x of [-.6, .6]){ c.geo(gK("TorusGeometry", .2, .065, 8, 16), "#151515", "", S.rubber, mat(x, .27, z)); c.geo(gCyl(.1, .1, .1, 10), "#9a9c9e", "m", S.metal, mat(x, .27, z, 0, Math.PI/2)); }
+    c.geo(blk(.9, .26, .34, .45), col, "s", S.paint, mat(-.05, .5, z)); c.geo(blk(.5, .1, .3, .45), "#1d1d1f", "s", S.leather, mat(-.2, .7, z)); c.geo(blk(.22, .46, .3, .45), col, "s", S.paint, mat(.46, .62, z, 0, 0, -.25));
+    c.geo(gCyl(.02, .02, .58, 6), "#2a2a2a", "m", S.metal, mat(.56, .98, z, 0, Math.PI/2)); c.geo(blk(.12, .1, .14, .5), "#e8e6de", "s", S.plastic, mat(.66, .86, z)); c.lampG(U1, mat(.725, .86, z, 0, 0, 0, .01, .06, .08), "#fff4d8");
+    if (r() < .5) c.geo(U1, "#3a3a3a", "m", S.metal, mat(.7, .74, z, 0, 0, 0, .26, .2, .3)); c.geo(gCyl(.012, .012, .3, 5), "#3a3a3a", "m", S.metal, mat(-.1, .15, z + .16, 0, 0, .5));
+    c.coll(-.85, z - .3, .85, z + .3); n.scooter++; };
+  const cabinet = c => { c.geo(U1, "#9a9a92", "", S.concrete, mat(0, .05, .3, 0, 0, 0, .8, .1, .5)); c.geo(blk(.66, 1.2, .38, .2), pk(["#a8ada8", "#b8b4a4", "#8a9a8a"]), "s", S.paint, mat(0, .7, .3));
+    for (let k = 0; k < 4; k++) c.geo(U1, "#6a6e6a", "", S.metal, mat(0, .25 + k*.05, .495, 0, 0, 0, .4, .015, .01)); c.geo(U1, "#e8d040", "", S.paint, mat(.18, 1.05, .495, 0, 0, 0, .14, .12, .005)); c.geo(U1, "#f2f0e8", "", S.paint, mat(-.15, .85, .495, 0, 0, 0, .18, .1, .005));
+    c.coll(-.4, .05, .4, .55); n.cabinet++; };
+  const rubbish = c => { for (let k = 0; k < 5 + Math.floor(r()*4); k++){ const s = .9 + r()*.5; c.geo(gK("IcosahedronGeometry", .22, 1), pk(["#e8ebe6", "#dfe6ea", "#e8e0c8", "#cfd8d0"]), "s", S.plastic, mat((r() - .5)*1.1, .18*s, .3 + r()*.35, r()*3, 0, 0, s, .8*s, s)); }
+    c.geo(blk(1.5, .5, .9, .6), "#2f6a3a", "", S.cloth, mat(0, .24, .45, 0, 0, 0, 1, 1, 1)); c.geo(gCyl(.025, .025, 1.1, 6), "#6a6a6a", "m", S.metal, mat(.85, .55, .1));
+    c.geo(U1, "#f2f0e8", "", S.paint, mat(.85, 1.0, .12, 0, 0, 0, .42, .3, .02)); c.geo(U1, "#2a6a3a", "", S.paint, mat(.85, 1.1, .135, 0, 0, 0, .42, .07, .005)); n.rubbish++; };
+  for (let z = GZ0 + 2; z < GZ1 - 2; z += 2) for (let x = GX0 + 2; x < GX1 - 2; x += 2){ const v = grid[gi(x, z)]; if (v !== C.WALK && v !== C.STREET && v !== C.LANE) continue;
+    let d = null; for (const q of D){ if (grid[gi(x + q[0], z + q[1])] === C.BLD){ d = q; break; } } if (!d) continue;
+    const kind = v === C.LANE ? (r() < .03 ? "rubbish" : r() < .02 ? "scooter" : null) : v === C.STREET ? (r() < .045 ? "scooter" : null) : (r() < .022 ? "scooter" : r() < .012 ? "cabinet" : r() < .006 ? "rubbish" : null);
+    if (!kind) continue; const key = Math.floor(x/8) + "," + Math.floor(z/8); if (used.has(key)) continue; used.add(key);
+    const px = x + .5 + d[0]*.25, pz = z + .5 + d[1]*.25, c = new Ctx(px, pz, Math.atan2(-d[0], -d[1]), groundAt(px, pz)); ({ scooter, cabinet, rubbish })[kind](c); } }
+
 /* ============================================================
    BUILD: everything in order; the client calls the steps one per frame so the loading line can move.
 ============================================================ */
@@ -1464,7 +1489,7 @@ T.steps = () => [
   ["The river and the paddies", () => { buildRiver(); buildPaddies(); buildFar(); }],
   ["The hills", () => { buildTerrain(); }],
   ["The forest", () => { buildForest(); buildPaths(); }],
-  ["The small things", () => { buildSmall(); }],
+  ["The small things", () => { buildSmall(); buildStreetLife(); }],
 ];
 // walking lines for the crowd and the loops the traffic drives
 function buildPaths(){

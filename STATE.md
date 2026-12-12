@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: Claude (Duet), Version 6 realism pass: lab, city, docs; Claude (Duet, Episode 1 thread), the Episode 1 player: episode/ only
+Working now: Claude (Duet, Episode 1 thread), the Episode 1 player: episode/ only
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
@@ -22,15 +22,27 @@ Working now: Claude (Duet), Version 6 realism pass: lab, city, docs; Claude (Due
   The corner shop is walk-in (Version 4): open door, fridge wall, three aisles, till with a clerk who turns to talk when you stand close; "Inside the corner shop" is on the map.
   Headless play test passes (boot, walk, drive, 60 s of rain at night, map jump, rift, low detail: 0 errors).
   NOT yet seen in a real browser (no WebGL here).
+- Version 6 (12-12, realism pass, research in `docs/RESEARCH-REALISM.md`): new shared `js/post.js` (lab and town) gives height fog with
+  sun haze patched into three's fog chunks, MSAA 4x on WebGL2 or FXAA, halation, chromatic aberration, light shafts from the sun,
+  wet-street streaks under lamps, lens rain drops, a rain sheet, a graded film look (S-curve, split tone, letterbox in the cinematic
+  cameras), and lamp light cones. The town's sky now feeds a PMREM environment at high detail. Safety: failed post passes switch off
+  and the fog patch is undone if scene shaders fail; under 24 fps for 6 s the town drops to Lighter once and says so.
+  Walk-in Halcyon garage (lift bay, racking, compressor, benches, pegboards, engine hoist, office with the manager, a mechanic) and
+  bathhouse (shoe lockers, attendant's counter, men's changing room, tiled bath hall, wash stations, two tubs, mountain mural);
+  "Inside the garage" and "Inside the bathhouse" are on the map. Platform waiters walk to the doors and board a standing train, and new
+  ones arrive after it leaves. Street life: about 37 parked scooters, 10 utility cabinets, 40 netted rubbish points (own random stream).
+  `tools/headless.js city|lab <three pkg>` runs the pages in Node with real three geometry (no GPU): 0 errors, paths through both rooms open,
+  11 of 12 waiters board. Shaders are NOT compiled here and nothing is seen yet: first job is a real browser look.
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
 ## Next
-Version 6 (only when Sam asks; Claude stopped after the Version 5 push as agreed): the screens pass once they can be seen in a
-real browser, walk-in rooms in the Halcyon garage and the bathhouse, platform waiters who board the train, and anything Sam
-flags after seeing the pages.
+awaiting Sam: open both pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow. Version 7, after that look:
+tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
+into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
+cinematic cameras; better walk and idle animation for the crowd; the screens pass.
 
 ## Open
 - The images are still in this repo's git history (about 1.4 GB). Rewriting history to drop them is Sam's call.
