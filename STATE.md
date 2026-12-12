@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: Claude (Duet), Version 6 realism pass: lab, city, docs
+Working now: Claude (Duet), Version 6 realism pass: lab, city, docs; Claude (Duet, Episode 1 thread), the Episode 1 player: episode/ only
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
