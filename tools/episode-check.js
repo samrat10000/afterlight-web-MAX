@@ -28,6 +28,15 @@ const g = { console: { log: console.log, warn: (...a) => { warns.push(a.join(" "
   addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop, addListener: noop }), localStorage: { _m: {}, getItem(k){ return this._m[k] ?? null; }, setItem(k, v){ this._m[k] = String(v); } },
   navigator: { userAgent: "node", clipboard: { writeText: () => Promise.resolve() } }, location: { search: "", hash: "", href: "http://x/" }, history: { replaceState: noop }, Image: class { set src(v){ setTimeout(() => this.onload && this.onload()); } },
   MutationObserver: class { observe(){} disconnect(){} }, ResizeObserver: class { observe(){} disconnect(){} }, IntersectionObserver: class { observe(){} disconnect(){} }, HTMLCanvasElement: class {}, ImageData: class {}, Blob: class {}, URL: { createObjectURL: () => "blob:x", revokeObjectURL: noop }, getComputedStyle: () => ({ getPropertyValue: () => "" }) };
+// sound: a stand-in AudioContext that logs each start, and fetch that reads the assets/ submodule's audio (durations from the WAV size; MP3s count as 3 s)
+const AUD = path.join(__dirname, "..", "assets/audio/ep01/"), started = [];
+g.AUDIO_BASE = AUD; g.AUDIO_SFX = ".wav";
+g.fetch = url => Promise.resolve(fs.existsSync(url) ? { ok: true, arrayBuffer: () => Promise.resolve({ url, size: fs.statSync(url).size }) } : { ok: false, status: 404 });
+const node = () => ({ gain: { value: 1, setTargetAtTime(){} }, frequency: { value: 0 }, connect: noop, disconnect: noop });
+g.AudioContext = class { constructor(){ this.state = "running"; this.destination = node(); } get currentTime(){ return now/1000; } resume(){ this.state = "running"; return Promise.resolve(); }
+  createGain(){ return node(); } createBiquadFilter(){ return node(); }
+  decodeAudioData(b, ok){ ok({ url: b.url, duration: /\.wav$/.test(b.url) ? (b.size - 44)/96000 : 3 }); }
+  createBufferSource(){ const n = node(); n.start = (w, off) => { started.push({ src: path.relative(AUD, n.buffer.url), off: +off.toFixed(2) }); }; n.stop = noop; return n; } };
 g.window = g; g.self = g; g.globalThis = g; vm.createContext(g);
 const run = (file, code) => vm.runInContext(code, g, { filename: file });
 const srcs = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
@@ -78,6 +87,7 @@ for (const s of srcs){ let file;
     out.shots[s.id] = rows; }
   // play straight through once at 30 fps to catch anything that only breaks while easing
   P.seek(0); P.play(true); for (let i = 0; i < Math.ceil(part.dur*30) + 20; i++) await frame(1/30);
+  out.sounds = { listed: (part.sounds || []).length, started: started.length, first: started.slice(0, 40).map(x => x.src + "@" + x.off) };
   out.playedTo = +P.G.t.toFixed(2); out.ended = P.G.ended; out.ms = Date.now() - t0;
   let meshes = 0, tris = 0; P.ctx.scene.traverse(o => { if (o.isMesh){ meshes++; const q = o.geometry; tris += (q.index ? q.index.count : (q.attributes.position ? q.attributes.position.count : 0))/3; } });
   Object.assign(out, { meshes, triangles: Math.round(tris) });
