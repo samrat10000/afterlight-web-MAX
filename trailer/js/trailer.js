@@ -43,15 +43,15 @@ EP.PARTS[1] = (ctx) => {
   const LK = EP.lookout(); LK.group.position.set(-12000, 0, 0); root.add(LK.group);
   // the crossing: the set's level crossing, a wet road across it, the rift on the far side, the hatchback, rain, the signal lamp light
   const CR = { group: new THREE.Group() }; CR.group.name = "crossing"; CR.group.position.set(2000, 0, 0); root.add(CR.group);
-  { const g = CR.group; CR.cross = SET.crossing(); g.add(CR.cross.group); CR.cross.setState("ringing");
+  { const g = CR.group; CR.own = new THREE.Group(); g.add(CR.own); CR.cross = SET.crossing(); CR.own.add(CR.cross.group); CR.cross.setState("ringing");
     const wet = new THREE.MeshStandardMaterial({ color: TK.lin("#15171c"), roughness: .16, metalness: .2 });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), wet); ground.rotation.x = -PI/2; ground.position.y = -.06; ground.receiveShadow = true; g.add(ground);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 90), new THREE.MeshStandardMaterial({ color: TK.lin("#22242a"), roughness: .12, metalness: .2 })); road.rotation.x = -PI/2; road.position.set(3.5, -.04, 0); road.receiveShadow = true; g.add(road);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), wet); ground.rotation.x = -PI/2; ground.position.y = -.06; ground.receiveShadow = true; CR.own.add(ground);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 90), new THREE.MeshStandardMaterial({ color: TK.lin("#22242a"), roughness: .12, metalness: .2 })); road.rotation.x = -PI/2; road.position.set(3.5, -.04, 0); road.receiveShadow = true; CR.own.add(road);
     // the far side: poles, a low wall, dark houses so the frame has depth behind the rift
     const dark = TK.lin("#1a1c22"); for (let i = 0; i < 14; i++){ const b = new THREE.Mesh(new THREE.BoxGeometry(5 + H(i)*5, 4 + H(i, 2)*6, 5), new THREE.MeshStandardMaterial({ color: dark, roughness: .9 }));
-      const side = i % 2 ? 1 : -1; b.position.set(3.5 + side*(9 + H(i, 3)*14), b.geometry.parameters.height/2 - .05, -14 - i*5.5); g.add(b);
-      if (H(i, 5) > .4){ const w = new THREE.Mesh(new THREE.PlaneGeometry(.9, .7), EP.glowTexMat(EP.roomTex("warm", i), 1.2)); w.position.set(b.position.x - side*(b.geometry.parameters.width/2 + .01), 2.2 + H(i, 6)*2, b.position.z + 1); w.rotation.y = side*PI/2; g.add(w); } }
-    for (let z = 8; z > -70; z -= 11){ const pole = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, 8, 8), new THREE.MeshStandardMaterial({ color: TK.lin("#3a3a3c"), roughness: .8 })); pole.position.set(-1.2, 4, z); g.add(pole); }
+      const side = i % 2 ? 1 : -1; b.position.set(3.5 + side*(9 + H(i, 3)*14), b.geometry.parameters.height/2 - .05, -14 - i*5.5); CR.own.add(b);
+      if (H(i, 5) > .4){ const w = new THREE.Mesh(new THREE.PlaneGeometry(.9, .7), EP.glowTexMat(EP.roomTex("warm", i), 1.2)); w.position.set(b.position.x - side*(b.geometry.parameters.width/2 + .01), 2.2 + H(i, 6)*2, b.position.z + 1); w.rotation.y = side*PI/2; CR.own.add(w); } }
+    for (let z = 8; z > -70; z -= 11){ const pole = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, 8, 8), new THREE.MeshStandardMaterial({ color: TK.lin("#3a3a3c"), roughness: .8 })); pole.position.set(-1.2, 4, z); CR.own.add(pole); }
     CR.rift = FXM.rift(); CR.rift.setState("hairline"); CR.rift.group.position.set(3.5, -.2, -7); CR.rift.group.scale.set(1.5, 2.6, 1); g.add(CR.rift.group);
     CR.tear = new THREE.Mesh(new THREE.PlaneGeometry(.6, 5.4), new THREE.MeshBasicMaterial({ map: FX.glowTex(), color: TK.lin("#d9a8ff").multiplyScalar(2.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     CR.tear.material.toneMapped = false; CR.tear.position.set(3.5, 2.4, -6.9); g.add(CR.tear);
@@ -62,8 +62,12 @@ EP.PARTS[1] = (ctx) => {
     g.add(new THREE.HemisphereLight(0x4a5a80, 0x08080c, .32));
     CR.rain = SET.rainKit(g, [26, 12, 30], false, 900, "#aebdd6"); CR.rain.grp.position.set(3.5, 0, -2);
     CR.col = CRE.collector(); CR.col.group.position.set(3.5, 0, -4.2); CR.col.group.rotation.y = 0; CR.col.group.scale.setScalar(1.6); g.add(CR.col.group);
-    CR.colHead = CR.col.group.getObjectByName("head") || CR.col.group; CR.eyes = CRE.eyes(); const eg = CR.eyes.group || CR.eyes; eg.children[0].visible = false; CR.colHead.add(eg); eg.scale.setScalar(.6); eg.position.set(0, .28 - 1.6*.6, 1.42);
-    eg.traverse(o => { if (o.material && o.material.transparent){ o.material = o.material.clone(); o.material.depthTest = false; o.renderOrder = 5; if (o.isSprite) o.material.opacity = .18; } }); }
+    CR.colHead = CR.col.group.getObjectByName("head") || CR.col.group;
+    CR.eyes = [-1, 1].map(sx => { const e = EP.eyeball(); e.group.scale.setScalar(.27); e.group.position.set(sx*.42, .25, 1.2); e.group.rotation.y = sx*.12; CR.colHead.add(e.group); return e; });
+    CR.eyeMid = new THREE.Object3D(); CR.eyeMid.position.set(0, .25, 1.45); CR.colHead.add(CR.eyeMid); }
+  // the crossing shots happen at the real Lantern Crossing (town.js, lane x -150 over the line at z 21) inside the lookout's town
+  if (LK.town && LK.town.group && LK.town.group.name === "town"){ const tp = LK.town.group.position, gy = TOWN.groundAt ? TOWN.groundAt(-150, 21) : 0;
+    CR.group.position.copy(LK.group.position).add(tp).add(V(-150 - 3.5, gy, 21)); CR.own.visible = false; CR.inTown = true; }
   // Kagari, his blank card, his phone
   const kag = CAST.kagari(); kag.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const card = new THREE.Mesh(new THREE.BoxGeometry(.086, .054, .0012), new THREE.MeshStandardMaterial({ color: TK.lin("#f1ede4"), roughness: .38, metalness: 0 }));
@@ -80,7 +84,7 @@ EP.PARTS[1] = (ctx) => {
   /* ---------- lightning: midpoint-displaced channels with branches, drawn as a hard core and a wide glow, 3 to 5 return strokes;
      the flash lights the whole set for a few frames (a cool directional light, the sky, the exposure) ---------- */
   class Poly extends THREE.Curve { constructor(p){ super(); this.p = p; } getPoint(t, o = new THREE.Vector3()){ const n = this.p.length - 1, f = t*n, i = Math.min(n - 1, Math.floor(f)); return o.copy(this.p[i]).lerp(this.p[i + 1], f - i); } }
-  const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.4, 3.0), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); coreM.toneMapped = false;
+  const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.95, .97, 1.0), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); coreM.toneMapped = false;
   const glowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, .62, 1.3), transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); glowM.toneMapped = false;
   const glowM2 = glowM.clone(); glowM2.opacity = .035; glowM2.toneMapped = false;
   function channel(a, b, seed, rough = .3, depth = 8){ let pts = [a.clone(), b.clone()]; let amp = a.distanceTo(b)*rough; let s = seed;
@@ -111,16 +115,16 @@ EP.PARTS[1] = (ctx) => {
     if (bones) for (const n in bones){ const b = rig.bones[n]; if (!b) continue; const v = bones[n]; b.rotation.set(v[0], v[1], v[2]); } };
   const place = (rig, parent, x, y, z, yaw) => { if (rig.group.parent !== parent) parent.add(rig.group); rig.group.position.set(x, y, z); rig.group.rotation.set(0, yaw, 0); rig.group.visible = true; };
   let BOLT = false; const lens = (o) => { const P = PLAYER.post; if (!P || !P.lens) return; const L = P.lens.uniforms; L.uWet.value = o.wet || 0; L.uSheet.value = o.sheet || 0; L.uDrops.value = o.drops || 0; L.uStreak.value = o.streak ?? .3; if (L.uHal) L.uHal.value = BOLT ? 0 : (o.hal ?? .35); if (BOLT) L.uStreak.value = 0; };
-  const fogs = { cr: new THREE.FogExp2(TK.lin("#0b0f1a"), .03), la: null, hrn: new THREE.FogExp2(TK.lin("#0a0c16"), .0035), ey: new THREE.FogExp2(TK.lin("#06070c"), .05) };
+  const fogs = { cr: new THREE.FogExp2(TK.lin("#0b0f1a"), .016), la: null, hrn: new THREE.FogExp2(TK.lin("#0a0c16"), .0035), ey: new THREE.FogExp2(TK.lin("#06070c"), .05) };
   const sets = [LA, MT, HR, CR, LK], FOGUP = V(0, 1, 0), FOGC = new THREE.Color(0, 0, 0);
-  const setLoc = (S, fog, bg) => { sets.forEach(s => { s.group.visible = s === S; }); scene.fog = fog || null; scene.background = TK.lin(bg || "#05060a");
+  const setLoc = (S, fog, bg) => { sets.forEach(s => { s.group.visible = s === S || (S === CR && s === LK && CR.inTown); }); scene.fog = fog || null; scene.background = TK.lin(bg || "#05060a");
     if (TK.setFog) TK.setFog(false, .03, .25, -1, 3, FOGUP, FOGC); TK.LOOK.wet.value = S === CR ? 1 : S === LA ? .35 : 0; };
   const far = f => { if (cam.far !== f){ cam.far = f; cam.updateProjectionMatrix(); } };
   const lights = (car, on) => EP.lights(car, on);
   const seatKag = (car, t) => { car.seatRig(kag, "drive", t); kag.group.visible = true; };
 
   /* ---------- the shots ---------- */
-  const crossNight = (t, dt, snap, k) => { setLoc(CR, fogs.cr, "#070a12"); far(400); CR.cross.update(t); CR.rift.update(t); CR.rain.tick(t);
+  const crossNight = (t, dt, snap, k) => { setLoc(CR, fogs.cr, "#070a12"); if (LK.town.rift) LK.town.rift.group.visible = false; if (LK.stars) LK.stars.visible = false; far(400); CR.cross.update(t); CR.rift.update(t); CR.rain.tick(t);
     CR.sig.intensity = (sn(t*PI*2*1.1) > 0 ? 3 : .2); CR.col.group.visible = false; lens({ wet: .6, drops: .45, sheet: .2, streak: .4 }); };
   const apply = (t, dt, snap) => { T = t; const fl = flashAt(t); BOLT = false; STRIKES.forEach(s => { s.g.visible = boltOn(s, t); if (s.g.visible) BOLT = true; });
     flashL.intensity = fl*9; renderer.toneMappingExposure = 1.05 + fl*.6; kag.group.visible = false; card.visible = false; phone.visible = false; phoneLight.intensity = 0;
@@ -128,14 +132,14 @@ EP.PARTS[1] = (ctx) => {
     /* 1 · 0-3: the hook. Low on the wet road; three strikes, the bells, the rift tears open on the third */
     if (t < 3.0){ const k = t/3.0; crossNight(t, dt, snap, k);
       CR.rift.setState(t < 2.25 ? "hairline" : t < 2.6 ? "spreading" : "web"); const open = sm(2.2, 2.8, t); CR.tear.visible = open > .02; CR.tear.scale.set(.25 + open*1.6 + sn(t*11)*.08, open*1.3, 1); CR.tear.material.opacity = open*(.75 + sn(t*13)*.15);
-      CR.rl.intensity = open*16 + fl*4; CR.hl.intensity = 0;
+      CR.rl.intensity = open*7 + fl*3; CR.hl.intensity = 0;
       const O = CR.group.position; look(V(1.0 - k*.3, .55 + k*.15, 9.5 - k*1.6).add(O), V(3.3, 2.5 + k*.6, -7).add(O), 24, -.02, .0018); grade({ con: .1, warm: -.6, sat: .9, vig: .2 });
       focus(V(2003.5, 1.5, -2), .0016, .006); return; }
     /* 2 · 3-7.6: ten years ago. The hatchback, lamps up, rolls over the tracks toward the tear and into it; white-violet at the end */
     if (t < 7.6){ const lt = t - 3, k = lt/4.6; crossNight(t, dt, snap, k); CR.rift.setState("web");
       const c = CR.car, z = lerp(9.5, -6.6, ioS(k)*.88 + k*.12); c.group.visible = sm(.86, .97, k) < .95; c.group.position.set(3.75, 0, z); lights(c, true); c.update(t, snap ? 1 : Math.max(dt, .016));
       CR.tear.visible = true; CR.tear.scale.set(1.3 + sn(t*9)*.08 + k*.9, 1 + k*.3, 1); CR.tear.material.opacity = .8 + sn(t*13)*.15;
-      CR.rl.intensity = 14 + sn(t*5)*3 + k*20; CR.hl.intensity = 9; CR.hl.position.set(3.75, .9, z - 1.6); CR.hl.target.position.set(3.6, .3, z - 9);
+      CR.rl.intensity = 7 + sn(t*5)*2 + k*9; CR.hl.intensity = 9; CR.hl.position.set(3.75, .9, z - 1.6); CR.hl.target.position.set(3.6, .3, z - 9);
       const O = CR.group.position; look(V(6.2 - k*.9, .85 + k*.25, z + lerp(4.6, 7.8, k)).add(O), V(3.6, 1.0 + k*.6, z - 3.4).add(O), 32, .01, .0015);
       grade({ con: .1, warm: -.5, sat: .95, vig: .18 }); focus(wp(c.group).add(V(0, .8, 0)), .0012, .006);
       const w = sm(7.0, 7.6, t); renderer.toneMappingExposure += w*3.5; return; }
@@ -182,11 +186,11 @@ EP.PARTS[1] = (ctx) => {
       look(pp.clone().addScaledVector(nrm, .34).addScaledVector(upv, -.05), pp, 70, 0, .001); cam.up.copy(upv); cam.lookAt(pp); cam.rotateZ(.06); grade({ con: .12, warm: -.1, sat: 1, vig: .26 }); focus(pp, .01, .016); return; }
     /* 6b · 22.4-24.6: the crossing again. Two flashes; in them, the Collector on the tracks, his yellow slit eyes */
     if (t < 24.6){ const k = (t - 22.4)/2.2; crossNight(t, dt, snap, k); CR.col.group.visible = true; CR.rift.setState("open"); CR.tear.visible = true; CR.tear.material.opacity = .4;
-      CR.rl.intensity = 3 + fl*6; CR.hl.intensity = 0; if (CR.col.update) CR.col.update(t); if (CR.eyes.update) CR.eyes.update(t);
-      lens({ wet: .1, streak: 0, hal: .15 }); if (CR.col.setState) CR.col.setState("attack"); const hp = wp(CR.colHead); look(hp.clone().add(V(-1.1 + k*.4, -.6, 7.2 - k*1.6)), hp.clone().add(V(0, .1, 1.6)), 34, 0, .0012); grade({ con: .14, warm: -.6, sat: .9, vig: .24 }); focus(hp, .002, .008);
+      CR.rl.intensity = 3 + fl*6; CR.hl.intensity = 0; if (CR.col.update) CR.col.update(t); const op = sm(22.85, 23.35, t)*(t > 24.05 && t < 24.25 ? 1 - Math.sin((t - 24.05)/.2*PI) : 1); CR.eyes.forEach(e => e.update(t, op, .06 + sm(23.6, 24.4, t)*.4));
+      lens({ wet: .1, streak: 0, hal: .15 }); if (CR.col.setState) CR.col.setState("attack"); const em = wp(CR.eyeMid), fw = V(0, 0, 1).applyQuaternion(CR.colHead.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(); look(em.clone().addScaledVector(fw, 3.6 - k*1.3).add(V(.25 - k*.2, -.12, 0)), em, 30, 0, .0009); grade({ con: .16, warm: -.5, sat: .95, vig: .3 }); focus(em, .004, .01);
       renderer.toneMappingExposure = .85 + fl*1.4; return; }
     /* 7 · 24.6-30: the lookout. Kagari by the car at the guard rail, the town far below, the rift over it; lights on at 26.4; crane up and back; title at 27.6 */
-    { const lt = t - 24.6, k = lt/5.4; setLoc(LK, LK.fog, "#05060c"); far(5000); LK.update(t); lens({ hal: .5, streak: .3, drops: .08 });
+    { const lt = t - 24.6, k = lt/5.4; setLoc(LK, LK.fog, "#05060c"); far(5000); LK.update(t); if (LK.town.rift) LK.town.rift.group.visible = true; if (LK.stars) LK.stars.visible = true; lens({ hal: .5, streak: .3, drops: .08 });
       const O = LK.group.position, c = heroCar; c.group.visible = true; c.group.position.set(-2.2, LK.h(-2.2, -7), -7); c.group.rotation.set(0, PI, 0); lights(c, t > 26.4); c.update(t, snap ? 1 : Math.max(dt, .016));
       place(kag, LK.group, .9, LK.h(.9, -9.4), -9.4, PI + .1); pose(kag, "idle", t, { head: [.04, .1, 0], upperArmR: [-.05, 0, -.1], upperArmL: [-.05, 0, .1] }, "determined", snap, dt);
       const hd = wp(kag.bones.head), town = wp(LK.town.group);
@@ -197,12 +201,12 @@ EP.PARTS[1] = (ctx) => {
 
   /* ---------- words, sound, title ---------- */
   const captions = [
-    { t0: 3.3, t1: 8.0, who: "NARRATOR", line: "Ten years ago, a man drove into the light at Lantern Crossing." },
-    { t0: 8.1, t1: 11.1, who: "NARRATOR", line: "Two hundred and four people didn't come home." },
-    { t0: 11.9, t1: 16.5, who: "NARRATOR", line: "His son got tested at thirteen. Nothing. A blank card." },
-    { t0: 16.6, t1: 20.6, who: "NARRATOR", line: "So he drives. He carries. He keeps his head down." },
-    { t0: 20.9, t1: 23.3, who: "NARRATOR", line: "Tonight, the light came back." },
-    { t0: 25.3, t1: 27.3, who: "NARRATOR", line: "And it remembers his name." }];
+    { t0: 2.9, t1: 7.3, who: "NARRATOR", line: "Ten years ago, a man drove into the light at Lantern Crossing." },
+    { t0: 7.9, t1: 11.0, who: "NARRATOR", line: "Two hundred and four people didn't come home." },
+    { t0: 11.3, t1: 17.5, who: "NARRATOR", line: "His son got tested at thirteen. Nothing. A blank card." },
+    { t0: 17.6, t1: 22.6, who: "NARRATOR", line: "So he drives. He carries. He keeps his head down." },
+    { t0: 22.7, t1: 24.9, who: "NARRATOR", line: "Tonight, the light came back." },
+    { t0: 25.4, t1: 27.3, who: "NARRATOR", line: "And it remembers his name." }];
   const fade = (a, b, c, d) => t => sm(a, b, t)*(1 - sm(c, d, t));
   const sounds = [
     { src: "tr/drone.mp3", t0: 0, t1: 27.6, vol: t => 1.6*fade(0, 2, 26.8, 27.6)(t) },
@@ -223,8 +227,8 @@ EP.PARTS[1] = (ctx) => {
     { src: "sfx/popup", t0: 26.4, vol: .6 }, { src: "sfx/engine", t0: 26.45, t1: 30, loop: true, vol: t => .22*fade(26.45, 26.8, 29.2, 30)(t) },
     { src: "tr/thunder.mp3", t0: 25.95, vol: .45, lp: 900 },
     { src: "tr/boom.mp3", t0: 27.6, vol: 1 }, { src: "sfx/motif", t0: 27.8, vol: .7 },
-    { src: "tr/TN1.mp3", t0: 3.3, vol: 1 }, { src: "tr/TN2.mp3", t0: 8.1, vol: 1.05 }, { src: "tr/TN3.mp3", t0: 11.9, vol: 1.05 },
-    { src: "tr/TN4.mp3", t0: 16.6, vol: 1.05 }, { src: "tr/TN5.mp3", t0: 20.9, vol: 1.05 }, { src: "tr/TN6.mp3", t0: 25.3, vol: 1 }];
+    { src: "tr/TN1.mp3", t0: 2.9, vol: 1 }, { src: "tr/TN2.mp3", t0: 7.9, vol: 1 }, { src: "tr/TN3.mp3", t0: 11.3, vol: 1 },
+    { src: "tr/TN4.mp3", t0: 17.6, vol: 1 }, { src: "tr/TN5.mp3", t0: 22.7, vol: 1 }, { src: "tr/TN6.mp3", t0: 25.4, vol: 1 }];
   const cues = [];
   const cards = [{ id: "title", t0: 27.6, t1: 30.2, fin: .08, fout: .01, cls: "tagcard trcard", html: `<div class="title"><i>AFTERLIGHT</i><span>Episode 1 · The Last Train</span></div>` }];
   const black = t => (t < .1 ? 1 - t/.1 : 0) + (t > 7.45 && t < 7.62 ? 0 : 0) + (t > 27.55 ? .55*sm(27.55, 27.7, t) : 0) + (t > 29.4 ? sm(29.4, 30, t)*.45 : 0);
@@ -235,7 +239,7 @@ EP.PARTS[1] = (ctx) => {
   const probe = id => { const h = r => wp(r.bones.head);
     return ({ T1_hook: { tear: wp(CR.tear) }, T2_drive: { car: wp(CR.car.group).add(V(0, .7, 0)) }, T3_shrine: { hall: MT.group.position.clone().add(V(0, MT.H0 + 4, 8)), torii: MT.group.position.clone().add(V(0, MT.stairH(MT.stairZ1 - 1.5) + 4, MT.stairZ1 - 1.5)) },
       T4a_card: { card: wp(card) }, T4b_face: { kagariHead: h(kag) }, T5a_road: { car: wp(driveCar.group) }, T5b_lamps: { lamp: driveCar.lampWorld(1) }, T6a_alert: { phone: wp(phone) },
-      T6b_eyes: { collectorHead: wp(CR.colHead) }, T7_hero: { kagariHead: h(kag), town: wp(LK.town.group).add(V(0, 60, 0)) } })[id] || {}; };
+      T6b_eyes: { eyes: wp(CR.eyeMid) }, T7_hero: { kagariHead: h(kag), town: wp(LK.town.group).add(V(0, 10, -60)) } })[id] || {}; };
 
   return { title: "Trailer", dur: 30, shots: SH, captions, cues, sounds, cards, black, apply, probe, root, kag,
     dispose(){ scene.remove(root); scene.remove(flashL); scene.fog = null; } };

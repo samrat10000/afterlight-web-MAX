@@ -41,6 +41,18 @@ All in ASSESTS-MAX `audio/ep01/tr/` (assets submodule). Method for voices: docs/
 - episode-check now skips meshes inside hidden groups (it used to report the hidden Collector as a blocker).
 - In Chrome: Right = +1 s, `.` = +1 frame, `]` = next shot (click the stage first so keys reach it); slider clicks snap badly.
 
+## Round 5-6 (Sam: voice sounds AI, buildings are blocks, eyes and road lack detail)
+- Narration: 4 new Bill takes (Multilingual v2 s50 / s35, v3 x2 with tags), `python tools/pickvo.py OUT takes...` cuts each take into the 6 lines
+  (cut points fitted to line lengths), puts each through a small-room + mic + room-noise chain, scores with earshot
+  (AudioSet `Speech synthesizer` vs `Male speech`) and keeps the most human take per line. Synth score went from 0.08-0.51 to 0.00-0.21.
+  The room chain alone halves the score: dry TTS is what reads as AI. Lines re-timed to 2.9 / 7.9 / 11.3 / 17.6 / 22.7 / 25.4 s.
+- The box skyline is gone: the lookout builds the whole real town (`TOWN.steps()`, about 17 s) below the ridge, lit at night,
+  with a big rift; the crossing shots (T1, T2, T6b) play at the real Lantern Crossing (lane x -150, line z 21) in that same town (`CR.inTown`).
+- `EP.eyeball()` (terrain.js): shader eye (amber fibrous iris, slit pupil that dilates, veined sclera, wet glint), blinking lids, socket; two on the Collector's head.
+- `dressRoad()` (terrain.js): W-beam rail, lattice slope walls + gutter, poles with crossarms/insulators/transformers and sagging wires,
+  curve mirrors, signs, chevrons, asphalt texture, pampas and grass, cedar walls (no shadows: they blacked out the road), far ridges, a vending machine.
+- Load is slow now (town build). If it matters: build the town in chunks after the first frame.
+
 ## Open
 - Sam has not watched it yet. Town in T7 is still the box skyline (fog hides most of it). Hill road could use more light and detail.
 - The old `showcase/` stays as it is; the trailer is the one to post.
