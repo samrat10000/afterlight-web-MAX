@@ -3,6 +3,8 @@
 Updated: 2026-12-12 (Claude, Duet)
 Working now: nobody (12-12 Claude Duet handed off; hill country NOT started in code, plan in docs/HILL-COUNTRY-PLAN.md)
 
+**Start here: docs/HANDOFF.md (one page, every area).**
+
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
 - Phase 2 UI kit + model lab: built (`lab/`), published (see `docs/ARTIFACTS.md`).
