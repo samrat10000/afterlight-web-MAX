@@ -1,5 +1,6 @@
 # Log (newest first, one line each: date · agent · what)
 
+- 2026-12-12 · Claude (Duet) · Kagari and Mina's home: walk-in two-storey Japanese house (genkan, living room, Kagari's room, kitchen, stair, Mina's room with skylight and balcony), on the map, 3 lab models (124); test page published, main pages not yet
 - 2026-12-12 · Claude (Duet) · black town fixed: the sky shader fed to PMREM wrote linear into an RGBE target; lit-surface probe added; pages republished
 - 2026-12-12 · Claude (Duet) · Version 6 speed pass: town shadow kept until the light moves, out-of-view people skipped, surface noise baked to a texture (lab and town); pre-built town ruled out on size
 - 2026-12-12 · Claude (Duet) · Version 6 realism pass: research file, shared post.js (height fog, MSAA/FXAA, halation, shafts, wet streaks, lens rain, graded film look, auto drop to Lighter), walk-in garage and bathhouse, waiters board the train, street life, Node headless test harness

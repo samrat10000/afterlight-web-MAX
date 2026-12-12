@@ -1,12 +1,12 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude, Duet)
-Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.js, lab town copy, catalog)
+Working now: (nobody)
 
 ## Status
 - Phase 1 analysis + build plan: done (`docs/BUILD-PLAN.md`).
 - Phase 2 UI kit + model lab: built (`lab/`), published (see `docs/ARTIFACTS.md`).
-  121 models + 19 in-show screens. Version 4 added four crowd kinds (K-06 office commuter, K-07 rail crew,
+  124 models + 19 in-show screens (P-13 to P-15: Kagari and Mina's home whole, roofs off, ground floor). Version 4 added four crowd kinds (K-06 office commuter, K-07 rail crew,
   K-08 hill neighbour with a cane, K-09 corner store clerk). Version 3 added 12 named places (station, Lantern Crossing up and down, tunnel mouth,
   shrine, long stair, school, corner store, laundromat, Halcyon garage, bathhouse, pagoda), built from town.js's own
   PLACE / buildStation / buildShrine / buildStair / crossing / portal / layTrack. Version 2 added 33 town buildings, 17 street pieces and 4 town cars, built by
@@ -47,13 +47,25 @@ Working now: Claude (Duet), Kagari and Mina's home interior (city town.js/play.j
   sky shader wrote plain linear colour into PMREM's RGBE target, read back about 2^127 times too bright. ENV now uses its own sky
   material that writes linearToOutputTexel. New PROBE in play.js renders a white test ball into a 4 x 4 target after load and after
   env rebuilds; if it reads black it switches off the sky env, then baked surfaces, then height fog. Sam checked the fix: looks right.
+- Kagari and Mina's home (12-12, town.js PLACE.home, about 90 m west of Lantern Crossing): a two-storey Japanese house you walk into.
+  Ground floor: genkan (shoe stone, step up, shoe shelf, Mina's yellow rain boots, Kagari's work boots, Halcyon lanyard on a hook),
+  hall (house phone, school calendar, bath and toilet doors), living room (kotatsu with mandarins and two mugs, TV, old chest of drawers,
+  folded washing), kitchen behind a navy noren (rice cooker on keep-warm with Kagari's note, kettle, hood, drying rack with two of
+  everything), Kagari's tatami room on the side garden (ledger and run sheet on the desk, car parts on newspaper, engawa with a wind
+  chime). A steep 12-step stair goes up to Mina's room (skylight over the bed, telescope on the sill, a balcony open to the sky).
+  Tatami, shoji, painted fusuma, sliding-door tracks, warm lights,
+  plot with gate (Ishida nameplate), carport with one empty spot, small garden. "Kagari's home" and "Inside Kagari's home" are on the map.
+  Story proposals awaiting Sam: the location, the Ishida nameplate, Haru's framed photo with the wine-red glasses on the tansu
+  (easy to remove), the empty glasses case, the calendar's run days, the empty carport spot, Kagari downstairs and Mina upstairs.
+  No mother, no butsudan, no handwriting of Haru's. Headless: 0 errors, a 26-point walk through every room, up the stair, onto the
+  balcony. Not seen in a browser. Test page "AFTERLIGHT town set · home test" (docs/ARTIFACTS.md) starts at the gate; the main town and lab pages are not republished yet.
 - Hinterland + Konoha work copied in as `reference/hinterland/` (reference only).
 - Sam's images (673 PNG/JPG, 1.4 GB) moved 12-12 to their own repo github.com/samrat10000/ASSESTS-MAX and come back
   as the assets/ submodule (tracks main, same paths as before). Plain clone = code only; `--recursive` or
   `git submodule update --init assets` = with the art.
 
 ## Next
-awaiting Sam: open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
+awaiting Sam: walk the home test page (rooms, stair, look, the story proposals above) and say what to change; then the home goes onto the main town and lab pages. Also open the V6 speed pages in Chrome (desktop and phone) and say what looks wrong, too dark, too foggy or too slow (and whether shadows ever jump when the hour changes). The Episode 1 thread is fixing the car (seat, see-through windshield, a real car shape) in vehicles.js and cast.js. Version 7, after that look:
 tune the post chain from real screenshots; scanned CC0 textures (Poly Haven, ambientCG) into ASSESTS-MAX under textures/ and bundled
 into the pages, which needs those hosts allowed for downloads here; screen-space AO (SAOPass) and depth of field (BokehPass) for the
 cinematic cameras; better walk and idle animation for the crowd; the screens pass.
