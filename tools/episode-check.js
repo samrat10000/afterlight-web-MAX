@@ -78,12 +78,14 @@ for (const s of srcs){ let file;
     P1_S08: () => ({ podL: ndc(ST.car.lampWorld(1)), headInCar: inCar(), lights: ST.car.pods[1].rotation.x < -.9 }) };
   // Kagari's head top in the car's own space: under the headliner (inner roof about 1.53) and inside the cabin's width when seated
   const inCar = () => { const hb = ST.car.group.worldToLocal(wp(K.bones.head)); return { x: +hb.x.toFixed(2), y: +hb.y.toFixed(2), z: +hb.z.toFixed(2) }; };
+  const RC = new T.Raycaster(); RC.camera = cam; const occl = (p) => { cam.updateMatrixWorld(true); const o = cam.position, d = p.clone().sub(o), L = d.length(); RC.set(o, d.normalize()); RC.near = .02; RC.far = L;
+    const hit = RC.intersectObjects(P.ctx.scene.children, true).find(h => h.object.visible && h.object.isMesh && !(h.object.material && h.object.material.transparent && h.object.material.opacity < .5)); return hit && hit.distance < L - .35 ? (hit.object.name || (hit.object.parent && hit.object.parent.name) || "mesh") + "@" + hit.distance.toFixed(2) + "/" + L.toFixed(2) : null; };
   const inRoom = p => p.x > .05 && p.x < 7.95 && p.z < -.05 && p.z > -5.95 && p.y > .05 && p.y < 3.0;
   const t0 = Date.now();
   for (const s of part.shots){ const rows = [];
     for (const f of [.02, .5, .98]){ const t = s.t0 + (s.t1 - s.t0)*f; P.seek(t); await frame(1/60); await frame(1/60);
       const c = cam.position, inside = P1 && s.id < "P1_S07" ? inRoom(c) : null;
-      rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...(P1 ? subjects[s.id](t) : Object.fromEntries(Object.entries(part.probe(s.id)).map(([k, v]) => [k, typeof v === "object" && v && v.isVector3 ? ndc(v) : v]))), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
+      rows.push({ t: +t.toFixed(2), cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], fov: +cam.fov.toFixed(1), camInsideRoom: inside, ...(P1 ? subjects[s.id](t) : Object.fromEntries(Object.entries(part.probe(s.id)).map(([k, v]) => [k, typeof v === "object" && v && v.isVector3 ? Object.assign(ndc(v), { occ: occl(v) }) : v]))), dof: P.dofInfo, caption: (part.captions.find(q => t >= q.t0 && t < q.t1) || {}).line || "" }); }
     out.shots[s.id] = rows; }
   // play straight through once at 30 fps to catch anything that only breaks while easing
   P.seek(0); P.play(true); for (let i = 0; i < Math.ceil(part.dur*30) + 20; i++) await frame(1/30);

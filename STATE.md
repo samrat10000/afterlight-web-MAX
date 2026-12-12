@@ -1,7 +1,7 @@
 # afterlight-web-MAX · STATE
 
 Updated: 2026-12-12 (Claude)
-Working now: nobody. 12-12 Claude: published Episode 1 page now carries Part 1 voices and effects; Part 2 wired in locally (NOT published yet: look at it in a browser first). Hill country NOT started (docs/HILL-COUNTRY-PLAN.md). Showcase overhaul: ask Sam what to change.
+Working now: nobody. 12-12 Claude: Episode 1 Parts 1 and 2 published WITH all voices (anchor, Kade, Kagari, narrator Bill) and sound; how voices are made and wired: docs/HANDOFF-VOICES.md. Next: Sam listens once; Part 2 laughs have no sound; Parts 3 to 7 the same way (voices G02, S01, K04-K06, G03 already recorded). Hill country not started. Showcase overhaul: ask Sam.
 
 **Start here: docs/HANDOFF.md (one page, every area).**
 

@@ -96,19 +96,20 @@ EP.PARTS[2] = (ctx) => {
   const captions = [
     { t0: 9.4, t1: 10.6, who: "KADE", line: "Rank?" }, { t0: 10.9, t1: 12.4, who: "KAGARI", line: "None." },
     { t0: 15.0, t1: 17.6, who: "KADE", line: "Then you're carrying. Try not to drop anything." }, { t0: 18.3, t1: 21.0, who: "KADE", line: "It's worth more than you are." },
-    { t0: 21.9, t1: 24.8, who: "NARRATOR", line: "Dim isn't an official word." }, { t0: 25.4, t1: 29.2, who: "NARRATOR", line: "It's on his pay slip anyway." },
-    { t0: 31.2, t1: 33.6, who: "NARRATOR", line: "Line four." },
+    { t0: 21.9, t1: 24.5, who: "NARRATOR", line: "Dim isn't an official word." }, { t0: 25.4, t1: 27.6, who: "NARRATOR", line: "It's on his pay slip anyway." },
+    { t0: 31.2, t1: 32.8, who: "NARRATOR", line: "Line four." },
     { t0: 53.6, t1: 55.2, who: "KADE", line: "Bring the car." }, { t0: 55.2, t1: 57.2, who: "KADE", line: "And keep your lights off in there." }];
   const fade = (a, b, c, d) => t => sm(a, b, t)*(1 - sm(c, d, t));
   /* the sound: rain on the metal roof and at the door through the garage shots (heavier at the door in the wides), quieter under the
      inserts; the hum of the tubes; Kade's and Kagari's lines (K01, G01, K02, K03, the _v2 takes); the phones' notification in a ragged
-     chorus; the keys at the catch. The narrator is not recorded (Sam 12-06): captions only */
+     chorus; the keys at the catch. The narrator is Bill (N03a-c, 12-12) */
   const inG = t => (t < 21.5 || t >= 34) ? 1 : 0;
   const sounds = [
-    { src: "sfx/rain", t0: 0, t1: 60, loop: true, lp: 2600, vol: t => (inG(t) ? .62 : .14)*fade(0, .8, 59.2, 60)(t) },
-    { src: "sfx/hum", t0: 0, t1: 60, loop: true, vol: t => (inG(t) ? .1 : 0)*fade(0, 1.4, 59.2, 60)(t) },
+    { src: "sfx/rain", t0: 0, t1: 60, loop: true, lp: 2600, vol: t => (inG(t) ? .22 : .06)*fade(0, .8, 59.2, 60)(t) },
+    { src: "sfx/hum", t0: 0, t1: 60, loop: true, vol: t => (inG(t) ? .05 : 0)*fade(0, 1.4, 59.2, 60)(t) },
     { src: "vo/K01_v2.mp3", t0: 9.4, vol: 1 }, { src: "vo/G01_v2.mp3", t0: 10.9, vol: .95 },
     { src: "vo/K02_v2.mp3", t0: 15.0, vol: 1 },
+    { src: "vo/N03a_v2.mp3", t0: 21.9, vol: 1.25 }, { src: "vo/N03b_v2.mp3", t0: 25.4, vol: 1.25 }, { src: "vo/N03c_v2.mp3", t0: 31.2, vol: 1.25 }, // narrator (Bill), split per line onto the inserts
     { src: "sfx/popup", t0: 43.85, vol: .55 }, { src: "sfx/popup", t0: 43.97, vol: .4, lp: 3000 }, { src: "sfx/popup", t0: 44.12, vol: .45, lp: 2200 }, { src: "sfx/popup", t0: 44.3, vol: .35, lp: 1800 },
     { src: "sfx/popup", t0: 47.7, vol: .7 },
     { src: "vo/K03_v2.mp3", t0: 53.6, vol: 1 },
@@ -164,7 +165,8 @@ EP.PARTS[2] = (ctx) => {
       pose(kade, "idle", t, { upperArmR: [lerp(-.05, -1.15, up), 0, lerp(-.08, -.1, up)], foreArmR: [lerp(-.3, -1.05, up), 0, 0], handR: [0, 0, sn(t*3.1)*.12*up], head: [-.04 + sn(t*.7)*.015, -.1, .03], spine: [-.03, 0, 0], upperArmL: [.15, 0, .3], foreArmL: [-1.7, 0, 0], handL: [0, 0, -.4] },
         talk(lt, [[.5, 2.0], [2.3, 3.2], [3.85, 5.6]]) || "smirk", snap, dt); kadeKeys.visible = up > .05;
       const hd = wp(kade.bones.head), fw = V(Math.sin(kade.group.rotation.y), 0, Math.cos(kade.group.rotation.y)), side = V(fw.z, 0, -fw.x);
-      look(hd.clone().addScaledVector(fw, 1.55).addScaledVector(side, .22).add(V(0, .04, 0)), hd.clone().add(V(0, -.09, 0)).addScaledVector(side, -.02), SH[2].mm, 0, .0011);
+      const hnd = wp(kade.bones.handR), aim = hd.clone().lerp(hnd, .2).add(V(0, -.02, 0)); // frame the face and the dangling keys together
+      look(aim.clone().addScaledVector(V(.42, 0, .91), 2.4).add(V(0, .06, 0)), aim, SH[2].mm, 0, .0011);
       grade({ con: .06, warm: -.2, sat: 1.02, vig: .14 }); focus(hd, .007, .012); return; }
     /* P2_S04 21.5-34: the world cuts. A schoolyard in the rain; the Bureau kiosk; the live raid chart; the pay slip, line four */
     if (t < 25){ const lt = t - 21.5, k = lt/3.5; setLoc(YD); YD.update(t, k);
@@ -181,7 +183,7 @@ EP.PARTS[2] = (ctx) => {
     /* P2_S05a 34-37: the team by the lockers, laughing at the joke. Nia, in the middle, isn't */
     if (t < 37){ garage(t, dt, snap); teamAt(t, dt, snap, "laugh"); niaAt(t, dt, snap, "idle", 0);
       place(kag, KAG_S02.x, KAG_S02.z, -PI/2 + .42); pose(kag, "idle", t, null, "flat", snap, dt); kadeIdle(t, dt, snap, KADE_S02, PI/2 - .42, "smile");
-      look(V(4.15, 1.5, -2.55), V(5.25, 1.3, -6.05), 40, 0, .0016); grade({ con: .05, warm: -.2, sat: 1, vig: .1 }); focus(wp(nia.bones.head), .0018, .008); return; }
+      look(V(4.9, 1.5, -1.9), V(5.32, 1.3, -6.0), 40, 0, .0016); grade({ con: .05, warm: -.2, sat: 1, vig: .1 }); focus(wp(nia.bones.head), .0018, .008); return; }
     /* P2_S05 37-43.5: CU on Nia. Only her eyes move: from the old car to Kagari */
     if (t < 43.5){ const lt = t - 37; garage(t, dt, snap); teamAt(t, dt, snap, lt < 1.2 ? "laugh" : "idle"); const e = sm(2.9, 3.7, lt); niaAt(t, dt, snap, "idle", e);
       place(kag, KAG_S02.x, KAG_S02.z, -PI/2 + .42); pose(kag, "idle", t, null, "flat", snap, dt); kadeIdle(t, dt, snap, KADE_S02, PI/2 - .42, "smirk");
@@ -192,7 +194,7 @@ EP.PARTS[2] = (ctx) => {
       phones.forEach(p => { const on = lt > .35 + p.userData.delay; p.visible = up > .3; p.userData.light.intensity = on ? 1.2 : 0; const s = p.children[0] && p.children[0].userData ? null : null;
         p.position.x = -.01 + (on && lt < 1.6 ? sn(lt*90 + p.userData.delay*30)*.0025 : 0); });       // the buzz
       place(kag, KAG_S02.x, KAG_S02.z, -PI/2 + .42); pose(kag, "idle", t, null, "neutral", snap, dt); kadeIdle(t, dt, snap, V(3.6, 0, -4.4), .9, "flat");
-      look(V(5.9, 1.36, -3.08), V(4.95, 1.22, -6.0), SH[9].mm, 0, .0016); grade({ con: .06, warm: -.3, sat: 1, vig: .14 }); focus(wp(nia.bones.head), .0015, .008); return; }
+      look(V(5.15, 1.45, -2.75), V(5.3, 1.22, -6.0), SH[9].mm, 0, .0016); grade({ con: .06, warm: -.3, sat: 1, vig: .14 }); focus(wp(nia.bones.head), .0015, .008); return; }
     /* P2_S06 47.5-53: ECU on Kagari's phone in his hand, oblique: RIFT: LAST TRAIN, CLASS B */
     if (t < 53){ const lt = t - 47.5; garage(t, dt, snap); teamAt(t, dt, snap, "phones"); niaAt(t, dt, snap, "phones", 1); phones.forEach(p => { p.visible = true; p.userData.light.intensity = 1.2; });
       place(kag, KAG_S02.x, KAG_S02.z, -PI/2 + .42); pose(kag, "phone", t, { upperArmL: [-.05, 0, .08], foreArmL: [-.3, 0, 0], head: [.38, 0, 0], neck: [.1, 0, 0] }, "worried", snap, dt);

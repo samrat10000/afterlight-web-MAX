@@ -1,6 +1,6 @@
 # AFTERLIGHT web: one-page hand-off (12-12)
 
-Read `AGENTS.md`, then `STATE.md`, then this page. Kagari is **he/him** (never "Sam" on screen). Sam's locked rules are in
+Read `AGENTS.md`, then `STATE.md`, then this page. Voices and sound: `docs/HANDOFF-VOICES.md`. Kagari is **he/him** (never "Sam" on screen). Sam's locked rules are in
 `docs/DECISIONS.md`. Sam wants speed: short replies, finished work, no questions that the repo can answer.
 
 ## Where the code is
@@ -14,7 +14,7 @@ Read `AGENTS.md`, then `STATE.md`, then this page. Kagari is **he/him** (never "
 ## Areas
 | Area | State | Next |
 |---|---|---|
-| Episode 1 player (`episode/`) | Part 1 done and reviewed ("It looks cool"), P1_S06 restaged as two shots | Part 2 wired in (12-12); look at it in a browser, fix, publish; then Parts 3 to 7 the same way |
+| Episode 1 player (`episode/`) | Part 1 done and reviewed ("It looks cool"), P1_S06 restaged as two shots | Parts 1 and 2 published with all voices (12-12), seen in Chrome; Parts 3 to 7 the same way |
 | Episode Part 2 | `episode/js/sets2.js` (garage, schoolyard, kiosk, raid chart, pay slip, phone alert) and `episode/js/part2.js` (12 shots, 60 s) written and parse, never run | Steps in `docs/HANDOFF-EPISODE.md`: add both scripts to `episode/index.html`, set Part 2 to 60 s in EP.INFO, run episode-check, fix, publish |
 | Voices and sounds | Done 12-12: the published page carries Part 1's voices and effects (own audio/ folder, built with `EP_AUDIO=1 sh tools/episode-dist.sh <dir>` + audio fetched from ASSESTS-MAX audio/ep01); plays on the Play click, Add sound button no longer shown. Narrator not recorded | Someone must listen once. Parts 2+ use K/G/S voice takes already in the build |
 | Showcase film (`showcase/`) | Built and published | Sam says it looks bad and needs a real overhaul; ask Sam what to change before touching it |

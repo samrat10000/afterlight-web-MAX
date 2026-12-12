@@ -92,7 +92,7 @@ EP.PARTS[1] = (ctx) => {
     { t0: 55.5, t1: 58.9, who: "NEWS ANCHOR, FROM THE TV INSIDE", line: "…the vehicle was never recovered." }];
   /* the sound (Sam's files, ASSESTS-MAX audio/ep01): the news anchor's three lines from the TV, the laundromat bed (rain on the glass,
      washers, the tube hum), the remote, the static, the keys; outside the rain opens up, the car door, the engine, the motif. The
-     narrator's lines are not recorded yet (Sam 12-06), so they stay as captions. lp = a low-pass, for a TV speaker or a closed window */
+     the narrator is Bill (Sam's pick, test C settings: Eleven v4, stability 40%, similarity 75%, [warm, slow]). lp = a low-pass, for a TV speaker or a closed window */
   const fade = (a, b, c, d) => t => sm(a, b, t)*(1 - sm(c, d, t));
   const sounds = [
     { src: "sfx/rain", t0: 0, t1: 44.5, loop: true, lp: 1400, vol: t => .2*fade(0, 1.2, 43.9, 44.5)(t) },
@@ -100,7 +100,8 @@ EP.PARTS[1] = (ctx) => {
     { src: "sfx/hum", t0: 0, t1: 44.5, loop: true, vol: t => .06*fade(.3, 1.6, 43.9, 44.5)(t) },
     { src: "sfx/static", t0: .2, vol: .22, lp: 5000 },                                   // the CRT warming up
     { src: "vo/A01_v2.mp3", t0: 3.5, vol: 1, lp: 4200 }, { src: "vo/A02_v2.mp3", t0: 10.5, vol: 1, lp: 4200 },
-    { src: "vo/N01_v2.mp3", t0: 18, vol: 1 },                                                  // narrator (Bill, test C): lines 1 and 2; lines 3 and 4 are not recorded yet
+    { src: "vo/N01_v2.mp3", t0: 18, vol: 1 },                                                  // narrator (Bill, test C take): lines 1 and 2
+    { src: "vo/N02a_v2.mp3", t0: 28.2, vol: 1.25 }, { src: "vo/N02b_v2.mp3", t0: 31.6, vol: 1.25 },        // narrator lines 3 and 4 (Bill, s40, 12-12 take, split per line)
     { src: "sfx/click", t0: 35.4, vol: .8 }, { src: "sfx/static", t0: 35.42, vol: .45, lp: 5000 },
     { src: "sfx/keys", t0: 41.45, vol: .85 },
     { src: "sfx/rain", t0: 44.5, t1: 59.5, loop: true, vol: t => .4*fade(44.5, 44.9, 58.7, 59.5)(t) },
